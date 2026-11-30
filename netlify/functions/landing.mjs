@@ -8,7 +8,7 @@ import { siteBrandKit, ratingOf } from "../lib/site-render.mjs";
 import { isBillingPaused } from "../lib/late-payment.mjs";
 import { sellsNationally } from "../lib/market-research-shared.mjs";
 import { CLICK_KEYS, UTM_KEYS, STORE_FORWARD_KEYS } from "../lib/attribution.mjs";
-import { intakeOf } from "../lib/booking.mjs";
+import { intakeOf, contactWaysOf } from "../lib/booking.mjs";
 import { bookingWidgetHTML, bookingWidgetJS, BOOKING_WIDGET_CSS } from "../lib/booking-widget.mjs";
 import { brandFonts, withFont, fontLinks, brandAccents, beforeAfterPairs, beforeAfterHTML, BEFORE_AFTER_CSS, BEFORE_AFTER_JS } from "../lib/brand-style.mjs";
 
@@ -73,7 +73,12 @@ export function landingTheme(cl) {
   // It also means setting the colour updates EVERY page immediately, with no regeneration,
   // because a landing page is built from this record on each request rather than stored.
   // A brand kit (KB brand-kit) is the most deliberate of all, so it goes first.
-  const raw = (cl && cl.brandKit && cl.brandKit.primary) || (cl && cl.brandColor) || lp.brandColor || "";
+  // 🔴 THEN THEIR OWN PUBLISHED BRANDING (Bryson, 2026-11-30: "the landing pages also need to take the colors from any
+  // existing websites or branding they have published and put into their client portal"): the colour saved from their
+  // portal or the OS (brand.color), then the colour read off their own current website (siteBrand, refreshed by
+  // site-brand-watch), BEFORE the generator's guess. Anything set by hand above still wins.
+  const raw = (cl && cl.brandKit && cl.brandKit.primary) || (cl && cl.brandColor) || (cl && cl.brand && cl.brand.color)
+    || (cl && cl.siteBrand && cl.siteBrand.primary) || lp.brandColor || "";
   const m = /^#?([0-9a-fA-F]{6})$/.exec(String(raw).trim());
   const brand = m ? `#${m[1].toLowerCase()}` : "#4f6bed";
   const n = parseInt(brand.slice(1), 16);
@@ -253,10 +258,19 @@ export function renderLandingPage(cl, opts = {}) {
 
   const mediaHero = (lp.heroPath && media.find((m) => m.path === lp.heroPath)) || media.find((m) => m.category === "photo") || media.find((m) => m.category === "logo");
   const hero = mediaHero || (lp.heroUrl ? { url: lp.heroUrl, category: "photo", path: "__web" } : null);
-  const logoUrl = lp.logo || cl.brandLogo || "";
+  // Their own logo: set on the page, uploaded (brandLogo, also set by the portal's Brand kit), in their library, or the
+  // one on their current website (siteBrand). Only an https address is ever used.
+  const libLogo = ((cl.mediaLibrary || []).find((m) => m && m.category === "logo" && /^https:\/\//.test(String(m.url || ""))) || {}).url;
+  const siteLogo = cl.siteBrand && /^https:\/\//.test(String(cl.siteBrand.logo || "")) ? cl.siteBrand.logo : "";
+  const logoUrl = lp.logo || cl.brandLogo || libLogo || (cl.brand && /^https:\/\//.test(String(cl.brand.logoUrl || "")) ? cl.brand.logoUrl : "") || siteLogo || "";
   const bullets = Array.isArray(lp.bullets) ? lp.bullets : [];
   // Their own number in hand-off mode: the tracking number dies with the rental.
-  const phone = HO ? String(HO.phone || "") : (cl.callTrackingNumber || "");
+  // 🔴 PHONE, FORM OR BOTH (Bryson, 2026-11-30; booking.mjs contactWaysOf, KB landing-contact-ways). Form only: the
+  // number is never shown. Phone only: the tracking number when there is one (so calls are counted), else their own.
+  // A hand-off page and a shop page keep exactly what they had.
+  const WAYS = HO || String(cl.storeUrl || "").trim() ? { mode: "both", phone: true, form: true } : contactWaysOf(cl);
+  const phone = HO ? String(HO.phone || "") : !WAYS.phone ? "" : (cl.callTrackingNumber || (WAYS.mode === "phone" ? String(cl.businessPhone || "") : ""));
+  const phoneOnly = WAYS.mode === "phone" && !!phone;
   // 🔴 A NATIONAL BUSINESS MUST NOT BE ADVERTISED AS SERVING ONE TOWN. Bryson,
   // 2026-08-24, asked exactly the right question: "if i put gilbert, arizona would it
   // limit the ad to gilbert, arizona or show that I only services gilbert? because
@@ -301,9 +315,10 @@ export function renderLandingPage(cl, opts = {}) {
   // client's own form. Not chosen = exactly the page it was before.
   const I = intakeOf(cl);
   const intakeSet = !HO && !String(cl.storeUrl || "").trim() && !!(cl.intake && cl.intake.how);
-  const bookHere = intakeSet && I.how === "book";
-  const callHere = intakeSet && I.how === "call";
-  const cta = intakeSet && I.how !== "quote" ? I.label : (lp.ctaText || (String(cl.storeUrl || "").trim() ? "Shop Now" : "Get My Free Quote"));
+  const bookHere = !phoneOnly && intakeSet && I.how === "book";
+  const callHere = phoneOnly || (intakeSet && I.how === "call");
+  const cta = phoneOnly ? (String((cl.intake && cl.intake.callLabel) || "").trim().slice(0, 30) || "Call now")
+    : intakeSet && I.how !== "quote" ? I.label : (lp.ctaText || (String(cl.storeUrl || "").trim() ? "Shop Now" : "Get My Free Quote"));
   // 🔴 WHERE A CLIENT'S PHOTOS GO, AND WHICH ONES GET USED. Bryson, 2026-09-02: *"make sure
   // on the see the results page that there is at least 4-6 good images and if there is less
   // to make sure that they are all used [...] make sure the images are put in the right
@@ -359,7 +374,8 @@ export function renderLandingPage(cl, opts = {}) {
   const tagged = shopping ? withTags(storeUrl, cl) : null;
   const storeHref = tagged ? tagged.href : "";
   const destination = storeHref || booking;
-  const ctaHref = callHere ? `tel:${esc(I.phone.replace(/[^0-9+]/g, ""))}` : destination ? esc(destination) : "#lead-form";
+  // A call button rings the TRACKING number when there is one, so the call is counted against the ad.
+  const ctaHref = callHere ? `tel:${esc(String(phone || I.phone).replace(/[^0-9+]/g, ""))}` : destination ? esc(destination) : "#lead-form";
   // 🔴 SAME TAB FOR A PURCHASE. A booking opens in a new tab so the visitor keeps the page they
   // were reading; a purchase is the end of the journey and a second tab only splits the session,
   // which some shop analytics then read as two visitors.
@@ -810,7 +826,7 @@ a{color:inherit}
     .filter(fresh)
     .map((t) => `<span><b>${esc(t)}</b></span>`).join("");
   const trustH = trustBits ? `<div class="trust an" style="animation-delay:.24s">${trustBits}</div>` : "";
-  const ctasH = `<div class="ctarow an" style="animation-delay:.18s"><a class="cta" href="${ctaHref}"${ctaAttr}>${esc(cta)}</a>${phone ? `<a class="cta ghost" href="${telHref}">Call ${esc(phone)}</a>` : ""}</div>`;
+  const ctasH = `<div class="ctarow an" style="animation-delay:.18s"><a class="cta" href="${ctaHref}"${ctaAttr}>${esc(cta)}</a>${phone && !callHere ? `<a class="cta ghost" href="${telHref}">Call ${esc(phone)}</a>` : ""}</div>`;
   // 🔴 A RAW .slice(0, 40) PRINTED THE OWNER'S TYPED NOTE, CHOPPED MID-WORD, ON A LIVE
   // PAGE. Same defect already fixed in the ad writers. `fitPhrase` trims to a whole
   // thought and returns nothing when it cannot, so the badge is HIDDEN rather than
@@ -909,7 +925,13 @@ a{color:inherit}
     <div class="formsub">Pick a package and a time. It takes about a minute.${I.phone ? ` Rather call? <a href="tel:${esc(I.phone.replace(/[^0-9+]/g, ""))}">${esc(I.phone)}</a>` : ""}</div>
     ${bookingWidgetHTML(cl, { btnClass: "cta", headClass: "bk-h" })}
   </div>`;
-  const formCardHTML = bookHere ? bookCardHTML : `<div class="fcard reveal" id="lead-form">
+  // Phone only: where the form would be, one big call button instead (same card, so every layout keeps its shape).
+  const callCardHTML = `<div class="fcard reveal" id="lead-form">
+    <div class="formtitle">${esc(cta)}</div>
+    <div class="formsub">The fastest way to reach us. Call and we'll answer your questions and get you booked.</div>
+    <a class="cta" href="${telHref}" style="display:flex;justify-content:center;width:100%;margin-top:14px">Call ${esc(phone)}</a>
+  </div>`;
+  const formCardHTML = phoneOnly ? callCardHTML : bookHere ? bookCardHTML : `<div class="fcard reveal" id="lead-form">
     <div class="formtitle">${esc(cta)}</div>
     <div class="formsub">Takes 20 seconds. We'll be in touch shortly.</div>
     ${HO ? `<form id="lf" name="leads" method="POST" data-netlify="true" netlify-honeypot="company-website" action="?sent=1">
@@ -940,7 +962,7 @@ a{color:inherit}
   // nothing to put there and would render an empty panel beside the headline. It falls back to
   // the split layout, which is the same page without the hole.
   if (useCapture && !shopping) {
-    const callLine = phone ? `<div class="ctarow an" style="animation-delay:.2s"><a class="cta ghost" href="${telHref}">Call ${esc(phone)}</a></div>` : "";
+    const callLine = phone && !phoneOnly ? `<div class="ctarow an" style="animation-delay:.2s"><a class="cta ghost" href="${telHref}">Call ${esc(phone)}</a></div>` : "";
     heroSection = `<section class="hero"><div class="wrap hero-g has-img"><div>${eyebrowH}${headlineH}${subH}${trustH}${callLine}</div><div class="hero-form reveal">${formCardHTML}</div></div></section>`;
   } else if (useOverlay) {
     heroSection = `<section class="hero hero-ov" style="--heroimg:url('${esc(hero.url)}')"><div class="hero-ov-scrim"></div><div class="wrap hero-ovc">${eyebrowH}${headlineH}${subH}${ctasH}${trustH}</div></section>`;
@@ -1064,11 +1086,11 @@ a{color:inherit}
   const bottomBlock = shopping
     ? `<section class="formsec"><div class="wrap" style="text-align:center"><h2 class="form-copy-h2" style="font-size:clamp(22px,3vw,30px);font-weight:850;color:${P.headline};margin-bottom:8px">${esc(lp.closingHeadline || "Ready when you are")}</h2><p style="color:${P.muted};margin-bottom:20px">${esc(lp.closingLine || "Takes a minute, and it ships straight to you.")}</p><a class="cta" href="${ctaHref}"${ctaAttr}>${esc(cta)}</a></div></section>`
     : useCapture
-    ? `<section class="formsec"><div class="wrap" style="text-align:center"><h2 class="form-copy-h2" style="font-size:clamp(22px,3vw,30px);font-weight:850;color:${P.headline};margin-bottom:8px">Ready to get started?</h2><p style="color:${P.muted};margin-bottom:20px">No pressure and no obligation. Get your free quote today.</p><a class="cta" href="#lead-form">${esc(cta)}</a></div></section>`
+    ? `<section class="formsec"><div class="wrap" style="text-align:center"><h2 class="form-copy-h2" style="font-size:clamp(22px,3vw,30px);font-weight:850;color:${P.headline};margin-bottom:8px">Ready to get started?</h2><p style="color:${P.muted};margin-bottom:20px">${phoneOnly ? "No pressure and no obligation. Give us a call." : "No pressure and no obligation. Get your free quote today."}</p><a class="cta" href="${phoneOnly ? ctaHref : "#lead-form"}">${esc(cta)}</a></div></section>`
     : `<section class="formsec"><div class="wrap"><div class="form-g">
   <div class="form-copy reveal">
     <h2>Ready to get started?</h2>
-    <p>${bookHere ? "Pick a package and a time, and it's booked. No back and forth." : "Fill out the form and we'll get right back to you. No pressure, no obligation."}</p>
+    <p>${phoneOnly ? "Give us a call and we'll take it from there. No pressure, no obligation." : bookHere ? "Pick a package and a time, and it's booked. No back and forth." : "Fill out the form and we'll get right back to you. No pressure, no obligation."}</p>
     <ul class="rlist">${readyList.map((t, i) => `<li><span class="rk">${i + 1}</span><span>${esc(t)}</span></li>`).join("")}</ul>
   </div>
   ${formCardHTML}
@@ -1531,7 +1553,7 @@ ${convId ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${esc
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(convId)});</script>` : ""}
 ${metaPixelTag}
 <footer class="foot"><div class="wrap">${esc(name)}${area ? ` · Serving ${esc(area)}` : reach ? ` · ${esc(reach)}` : ""}${phone ? ` · <a href="${telHref}">${esc(phone)}</a>` : ""}</div></footer>
-<nav class="mcta">${phone ? `<a class="call" href="${telHref}">Call</a>` : ""}<a class="quote" href="${ctaHref}"${ctaAttr}>${esc(cta)}</a></nav>
+<nav class="mcta">${phone && !callHere ? `<a class="call" href="${telHref}">Call</a>` : ""}<a class="quote" href="${ctaHref}"${ctaAttr}>${esc(cta)}</a></nav>
 <script>
 (function(){
 ${galleryJS}

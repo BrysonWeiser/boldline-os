@@ -39,7 +39,7 @@
 //     fabricated testimonials, counts, ratings or years in business.
 
 import { termsOf } from "./website-deal.mjs";
-import { bookingOn, bookingConfig, intakeOf } from "./booking.mjs";
+import { bookingOn, bookingConfig, intakeOf, contactWaysOf, shownPhoneOf } from "./booking.mjs";
 import { bookingWidgetHTML, bookingWidgetJS, BOOKING_WIDGET_CSS } from "./booking-widget.mjs";
 import { brandFonts, withFont, fontLinks, brandAccents, beforeAfterPairs, beforeAfterHTML, BEFORE_AFTER_CSS, BEFORE_AFTER_JS } from "./brand-style.mjs";
 
@@ -1014,7 +1014,7 @@ function header(cl, base, pageId, C, pages = SITE_PAGES) {
   // The top bar stays readable: extra pages join it only while it holds seven links or fewer; past that
   // they live in the menu and the footer, which always list every page.
   const top = (pages.length <= 7 ? pages : pages.filter((p) => !p.extra)).filter((p) => p.nav !== false);
-  const phone = (cl && (cl.businessPhone || cl.callTrackingNumber)) || "";
+  const phone = shownPhoneOf(cl);
   return `<header class="hd${top.length > 5 ? " many" : ""}"><div class="wrap">
 ${linkTo(base, "home", `${logo ? `<img src="${esc(logo)}" alt="" width="34" height="34">` : ""}<span>${esc(C.name)}</span>`, "brand")}
 <nav class="nav" aria-label="Main">${top.map((p) => linkTo(base, p.id, esc(p.label), "", p.id === pageId ? ' aria-current="page"' : "")).join("")}</nav>
@@ -1030,7 +1030,7 @@ ${phone ? `<a href="tel:${esc(digits(phone))}">${esc(phone)}</a>` : ""}</div>`;
 // client who bought the site outright (own-site-setup.mjs); hosted sites take payment through their Book page.
 const payLinkOf = (cl) => (/^https:\/\/[^\s"'<>]+$/.test(String((cl && cl.__payLink) || "")) ? cl.__payLink : "");
 function footer(cl, base, C, pages = SITE_PAGES) {
-  const phone = (cl && (cl.businessPhone || cl.callTrackingNumber)) || "";
+  const phone = shownPhoneOf(cl);
   const email = String((cl && cl.website && cl.website.publicEmail) || "").trim();
   const addr = String((cl && cl.businessAddress) || "").trim();
   return `<footer class="ft"><div class="wrap">
@@ -1039,7 +1039,7 @@ function footer(cl, base, C, pages = SITE_PAGES) {
 <div><h4>Contact</h4>${phone ? `<a href="tel:${esc(digits(phone))}">${esc(phone)}</a>` : ""}${email ? `<a href="mailto:${esc(email)}">${esc(email)}</a>` : ""}${payLinkOf(cl) ? `<a href="${esc(payLinkOf(cl))}" target="_blank" rel="noopener">Pay online</a>` : ""}${addr ? `<p>${esc(addr)}</p>` : ""}</div>
 <div class="fine">&copy; ${new Date().getFullYear()} ${esc(C.name)}. All rights reserved.</div>
 </div></footer>
-<div class="pill">${ctaBtn(C, base)}${phone ? `<a class="btn ghost" href="tel:${esc(digits(phone))}" aria-label="Call ${esc(phone)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span class="pl-t">Call</span></a>` : ""}</div>`;
+<div class="pill">${ctaBtn(C, base)}${phone && !(C.intake && C.intake.how === "call") ? `<a class="btn ghost" href="tel:${esc(digits(phone))}" aria-label="Call ${esc(phone)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span class="pl-t">Call</span></a>` : ""}</div>`;
 }
 
 // The rating chip: only a REAL rating with a real count, never estimated (KB website-builder). From the business's own
@@ -1318,7 +1318,7 @@ function cinemaHome(cl, C, base, photos, pk, story, built, theme, photos0) {
 // and after, steps, questions, review, closing panel, his added sections) as they are, restyled by the design.
 const ARROW_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
 function editorialHome(cl, C, base, photos, storyPh, story, built, theme, photos0) {
-  const R = C.rating, phone = (cl && (cl.businessPhone || cl.callTrackingNumber)) || "";
+  const R = C.rating, phone = shownPhoneOf(cl);
   const pick = (i) => (photos.length ? photos[i % photos.length] : null);
   const ed = {
     hero: () => { const ph = photos[0];
@@ -1384,20 +1384,20 @@ ${ctaBand(C, base)}`;
 }
 
 function contactBody(theme, cl, C, base) {
-  const phone = (cl && (cl.businessPhone || cl.callTrackingNumber)) || "";
+  const phone = shownPhoneOf(cl);
   const email = String((cl && cl.website && cl.website.publicEmail) || "").trim();
   const addr = String((cl && cl.businessAddress) || "").trim();
   const hours = clean((cl && cl.website && cl.website.hours) || (cl && cl.websiteIntake && cl.websiteIntake.hours), 160);
   const map = addr ? `<iframe class="map rv" loading="lazy" title="Map" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(addr)}&amp;output=embed"></iframe>` : "";
   return `${pageHero(theme, C.cta.headline, C.cta.sub, "Contact", C.pagePh)}
 <section class="sec" style="padding-top:20px"><div class="wrap split" style="align-items:start">
-<div class="rv"><form id="sf" class="form" novalidate>
+${!contactWaysOf(cl).form ? `<div class="rv"><h3 class="disp" style="font-size:30px">${esc(C.cta.headline || "Talk to us")}</h3><p style="color:var(--mute);margin:10px 0 18px">The fastest way to reach us is a quick call.</p><a class="btn" href="tel:${esc(digits(phone))}">Call ${esc(phone)}</a></div>` : `<div class="rv"><form id="sf" class="form" novalidate>
 <label>Your name<input name="nm" autocomplete="name" required></label>
 <label>Phone<input name="ph" type="tel" autocomplete="tel" inputmode="tel"></label>
 <label>Email<input name="em" type="email" autocomplete="email"></label>
 ${isHealth(cl) ? "" : `<label>How can we help?<textarea name="msg" rows="4"></textarea></label>`}
 <p class="err" role="alert"></p><button class="btn" type="submit">${esc(C.cta.send)}</button></form>
-<div class="thanks" id="sthx"><h3 class="disp" style="font-size:30px">Thanks, we got it.</h3><p style="color:var(--mute);margin-top:8px">We'll be in touch shortly.</p></div></div>
+<div class="thanks" id="sthx"><h3 class="disp" style="font-size:30px">Thanks, we got it.</h3><p style="color:var(--mute);margin-top:8px">We'll be in touch shortly.</p></div></div>`}
 <div><dl class="info rv d1">${phone ? `<dt>Call</dt><dd><a href="tel:${esc(digits(phone))}">${esc(phone)}</a></dd>` : ""}${email ? `<dt>Email</dt><dd><a href="mailto:${esc(email)}">${esc(email)}</a></dd>` : ""}${payLinkOf(cl) ? `<dt>Pay</dt><dd><a href="${esc(payLinkOf(cl))}" target="_blank" rel="noopener">Pay online</a></dd>` : ""}${addr ? `<dt>Visit</dt><dd>${esc(addr)}</dd>` : ""}${hours ? `<dt>Hours</dt><dd>${esc(hours)}</dd>` : ""}${C.area ? `<dt>Service area</dt><dd>${esc(C.area)}</dd>` : ""}</dl>
 ${map ? `<div style="margin-top:30px">${map}</div>` : ""}</div></div></section>`;
 }
@@ -1406,7 +1406,7 @@ ${map ? `<div style="margin-top:30px">${map}</div>` : ""}</div></div></section>`
 // packages are in the page; open times come from /book as the customer picks.
 function bookBody(theme, cl, C) {
   const cfg = bookingConfig(cl);
-  const phone = (cl && (cl.businessPhone || cl.callTrackingNumber)) || "";
+  const phone = shownPhoneOf(cl);
   const DN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const t12 = (m) => { const h = Math.floor(m / 60), mm = m % 60; return `${((h + 11) % 12) + 1}${mm ? ":" + String(mm).padStart(2, "0") : ""}${h < 12 ? "am" : "pm"}`; };
   const hours = cfg.hours.map((h, i) => h ? `${DN[i]} ${t12(h[0])} to ${t12(h[1])}` : "").filter(Boolean);
@@ -1460,7 +1460,7 @@ ${ctaBand(C, base)}`;
 
 // Structured data so Google understands who the business is.
 function jsonLd(cl, C, base) {
-  const phone = (cl && (cl.businessPhone || cl.callTrackingNumber)) || "";
+  const phone = shownPhoneOf(cl);
   const o = { "@context": "https://schema.org", "@type": "LocalBusiness", name: C.name, url: `${base}/` };
   if (phone) o.telephone = phone;
   if (cl && cl.businessAddress) o.address = String(cl.businessAddress);
