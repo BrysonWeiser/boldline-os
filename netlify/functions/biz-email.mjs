@@ -6,7 +6,7 @@
 // 🔴 Only the test send writes, and only `emailSenderStatus` (server-owned; the OS never saves over it).
 import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
-import { BRAND_READ_PROMPT, BRAND_FILE_TYPES, parseBrandRead } from "../lib/brand-kit.mjs";
+import { sniffBrand, readBrandFile } from "../lib/brand-read.mjs";
 import { humanize } from "../lib/humanize.mjs";
 import { SUPABASE_URL, sendEmail } from "../lib/report-shared.mjs";
 import { isOwned } from "../lib/owned.mjs";
@@ -16,25 +16,6 @@ import { bizEmailHTML, bizEmailText } from "../lib/biz-email-shell.mjs";
 import { EMAIL_RE, brandFromHTML, safePublicUrl, buildCustomerEmail, sendAsBusiness, customerEmailsOf } from "../lib/biz-email.mjs";
 
 const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-
-// Fetch a public page, following at most three redirects by hand so every hop passes the same check.
-async function fetchPage(url) {
-  let u = safePublicUrl(url);
-  for (let hop = 0; u && hop < 4; hop++) {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
-    try {
-      const r = await fetch(u, { redirect: "manual", signal: ctl.signal, headers: { "user-agent": "Mozilla/5.0 (compatible; brand-check)", accept: "text/html" } });
-      if (r.status >= 300 && r.status < 400 && r.headers.get("location")) { u = safePublicUrl(new URL(r.headers.get("location"), u).href); continue; }
-      if (!r.ok) return { error: `The site answered ${r.status}.` };
-      const reader = r.body.getReader(); const parts = []; let n = 0;
-      while (n < 1500000) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; }
-      try { reader.cancel(); } catch (e) {}
-      return { html: Buffer.concat(parts.map((p) => Buffer.from(p))).toString("utf8"), url: u };
-    } catch (e) { return { error: "The site did not answer in time." }; }
-    finally { clearTimeout(t); }
-  }
-  return { error: "That address has to be a public website starting with https://." };
-}
 
 const SAMPLE = (now) => ({ id: "sample", packageId: "sample", packageName: "Full Detail", price: "$199", minutes: 180,
   start: new Date(now + 26 * 36e5).toISOString(), end: new Date(now + 29 * 36e5).toISOString(), name: "Sam Sample", email: "sample@example.com",
@@ -50,9 +31,8 @@ export default async (req) => {
   let body = {}; try { body = await req.json(); } catch (e) {}
 
   if (body.action === "sniff") {
-    const page = await fetchPage(body.url);
-    if (page.error) return json({ ok: false, error: page.error });
-    return json({ ok: true, brand: brandFromHTML(page.html, page.url), website: page.url });
+    const r = await sniffBrand(body.url);
+    return json(r.ok ? { ok: true, brand: r.brand, website: r.website } : { ok: false, error: r.error });
   }
 
   const { data: row, error } = await db.from("clients").select("id, data").eq("id", String(body.clientId || "")).maybeSingle();
@@ -94,26 +74,9 @@ export default async (req) => {
   // Read the colours and typefaces out of an uploaded brand file (KB brand-kit). The file was uploaded to this
   // business's own storage folder a moment ago; only a path inside that folder is accepted.
   if (body.action === "read-brand") {
-    const path = String(body.path || "");
-    if (!path.startsWith(`${row.id}/brand-file/`) || path.includes("..")) return json({ ok: false, error: "That file could not be found." }, 400);
-    const kind = BRAND_FILE_TYPES[String(body.type || "")];
-    if (!kind) return json({ ok: false, error: "Use a PDF, PNG, JPG or WEBP file." }, 400);
-    const { data: pub } = db.storage.from("client-media").getPublicUrl(path);
-    const block = { type: kind, source: { type: "url", url: pub.publicUrl } };
-    const anthropic = new Anthropic();
-    let lastErr = null;
-    for (const model of ["claude-sonnet-5-5", "claude-sonnet-5"]) {
-      try {
-        const msg = await anthropic.messages.create({ model, max_tokens: 1200, messages: [{ role: "user", content: [block, { type: "text", text: BRAND_READ_PROMPT }] }] });
-        const text = (msg.content || []).filter((c) => c.type === "text").map((c) => c.text).join("");
-        const read = parseBrandRead(text);
-        read.colors = read.colors.map((c) => ({ ...c, name: humanize(c.name) }));   // house rule: NEVER use a dash in anything shown
-        if (!read.colors.length && !read.headingFont && !read.bodyFont) return json({ ok: false, error: "No brand colours or fonts were found in that file. Type them in instead." });
-        return json({ ok: true, ...read });
-      } catch (e) { lastErr = e; }
-    }
-    console.error("read-brand failed:", lastErr && lastErr.message);
-    return json({ ok: false, error: "The file could not be read just now. Try again in a minute, or type the colours in." });
+    const r = await readBrandFile(db, row.id, body.path, body.type);
+    const { status, ...rest } = r;
+    return json(rest, status || 200);
   }
 
   if (body.action === "sample") {

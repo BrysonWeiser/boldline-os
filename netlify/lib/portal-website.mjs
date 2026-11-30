@@ -9,7 +9,7 @@
 // record or from site_visits; nothing is estimated or invented, and when a number is not available yet the
 // tab says so rather than showing a zero that looks like a failure.
 
-import { dealOf, termsOf, amountsOf, buildTotal, monthlyTotal, isSigned, firstPaid, fullyPaid, agreementLive, exempt } from "./website-deal.mjs";
+import { dealOf, termsOf, amountsOf, buildTotal, monthlyTotal, isSigned, firstPaid, fullyPaid, agreementLive, exempt, completeCovered } from "./website-deal.mjs";
 import { needsStatus, intakeOf, INTAKE_FIELDS } from "./website-needs.mjs";
 import { setupOf, setupWords } from "./own-site-setup.mjs";
 
@@ -24,12 +24,21 @@ export const CARE_EDITS_PER_MONTH = 2;
 // anything regarding website stuff unless of course they are paying for it"). A website agreement out or
 // signed, or the website-only package. A site draft sitting on an ads client's record (built as a demo, or
 // a deal that fell through) is NOT a reason to show them a Website tab.
-export const hasWebsite = (cl) => !!(cl && !exempt(cl) && (agreementLive(cl) || cl.packageId === "w-site"));
+// 🔴 AND A COMPLETE CLIENT ONCE THEY SIGN (Bryson, 2026-11-30: "make sure once a client signs a website agreement even if
+// they were an ad client before that the website tab pops up"). A Complete client's website is in their ONE agreement
+// (the Contract tab), never a separate website agreement, so `agreementLive` never saw it and they got no Website tab.
+export const hasWebsite = (cl) => !!(cl && !exempt(cl) && (agreementLive(cl) || cl.packageId === "w-site" || (completeCovered(cl) && !!cl.contractSigned)));
 
 // Where it stands, in one line for the client.
 export function websiteStatus(cl) {
   const d = dealOf(cl), w = (cl && cl.website) || {}, a = d.agreement;
   if (w.published && d.launchedAt) return { key: "live", label: "Live", text: "Your website is live." };
+  // Complete: the website is part of their plan, built free, nothing separate to sign or pay for it.
+  if (completeCovered(cl)) {
+    if (!cl.contractSigned) return { key: "sign", label: "Waiting for your signature", text: "Check your email for your agreement from DocuSign. Your website is built as soon as it's signed." };
+    if (!w.content) return { key: "build", label: "Being built", text: "Your website is included in your Complete plan, and we're building it now. You'll get a link to see it before anything goes live." };
+    return { key: "review", label: "Ready for you to look at", text: "Have a look using the link below and tell us what you'd like changed. It goes live once you're happy with it." };
+  }
   if (!a || !["sent", "delivered", "completed"].includes(a.status)) return { key: "none", label: "Getting started", text: "Your website agreement is on its way to you." };
   if (!isSigned(cl)) return { key: "sign", label: "Waiting for your signature", text: "Check your email for the agreement from DocuSign. Signing takes a minute." };
   if (!firstPaid(cl)) return { key: "pay", label: "Signed, thank you", text: termsOf(cl).mgmt === "own" ? "Your invoice is in your email. Your website files are ready here the moment it's paid." : "Your first invoice is in your email. We start building as soon as it's paid." };
@@ -161,7 +170,7 @@ export function websitePortalHTML(cl, ctx = {}) {
   const monthly = monthlyTotal(t);
   const care = d.careSub || {};
   const careLine = monthly > 0 ? `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.06);font-size:12.5px"><span style="color:#D1D5DB">Monthly plan &middot; ${money(monthly)}/mo</span><span style="color:${care.status === "past_due" ? "#F59E0B" : "#9CA3AF"}">${care.status === "active" ? "Active" : care.status === "past_due" ? "Payment failed, Stripe will retry" : care.status === "canceled" ? "Ended" : "Starts when it goes live"}</span></div>` : "";
-  const payCard = isSigned(cl) ? `<div class="card"><div class="lbl">Payments</div><div style="font-size:12px;color:#9CA3AF;margin-bottom:6px">Build total ${money(buildTotal(t))}${t.extraPages ? `, including ${t.extraPages} extra page${t.extraPages > 1 ? "s" : ""}` : ""}${t.blog ? ", including your blog" : ""}.</div>${lines}${careLine}</div>` : "";
+  const payCard = !completeCovered(cl) && isSigned(cl) ? `<div class="card"><div class="lbl">Payments</div><div style="font-size:12px;color:#9CA3AF;margin-bottom:6px">Build total ${money(buildTotal(t))}${t.extraPages ? `, including ${t.extraPages} extra page${t.extraPages > 1 ? "s" : ""}` : ""}${t.blog ? ", including your blog" : ""}.</div>${lines}${careLine}</div>` : "";
 
   // Visitors. Only once the site is live; before that there is nothing honest to show.
   let visitCard = "";

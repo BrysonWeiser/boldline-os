@@ -119,6 +119,8 @@ export default async (req) => {
 
   const client = data.data;
   const nextData = { ...client, mediaLibrary: [entry, ...(client.mediaLibrary || [])] };
+  // A logo becomes THE logo everywhere one is read (website, landing page, emails), the same as the OS Brand kit does.
+  if (category === "logo" && /^image\//.test(String(body.contentType || "image/")) ) { nextData.brandLogo = entry.url; nextData.brand = { ...(client.brand || {}), logoUrl: entry.url }; }
   const { error: updateError } = await supabaseAdmin.from("clients").update({ data: nextData, updated_at: new Date().toISOString() }).eq("id", data.id);
   if (updateError) {
     console.error("Media save failed:", updateError);
