@@ -14,6 +14,7 @@
 // "Done" is read from the record, never ticked by hand, so the list can never say something is in when it
 // is not. Mirrored in index.html (WN-MIRROR); `verify-website-needs` runs both copies against each other.
 
+import { isLogoImg, isPhotoImg } from "./media-roles.mjs";
 const s = (v) => String(v == null ? "" : v).trim();
 
 // The written answers the portal collects, with how long each may be.
@@ -36,8 +37,8 @@ export function cleanIntake(input, current = {}, at = new Date().toISOString()) 
   return { intake: out, changed };
 }
 
-const photosOf = (cl) => ((cl && cl.mediaLibrary) || []).filter((m) => m && m.category === "photo").length;
-const hasLogo = (cl) => ((cl && cl.mediaLibrary) || []).some((m) => m && m.category === "logo");
+const photosOf = (cl) => ((cl && cl.mediaLibrary) || []).filter(isPhotoImg).length;
+const hasLogo = (cl) => ((cl && cl.mediaLibrary) || []).some(isLogoImg);
 const cs = (cl) => (cl && cl.campaignSetup) || {};
 const bv = (cl) => (cl && cl.brandVoice) || {};
 const web = (cl) => (cl && cl.website) || {};

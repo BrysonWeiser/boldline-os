@@ -29,7 +29,7 @@ export function bizBrand(cl) {
     // Brand colour as words: a light colour (a gold, a yellow) is unreadable as text on white.
     ink: textOn(color) === "#FFFFFF" ? color : "#374151",
     logo: https(b.logoUrl) || https(c.brandLogo) || https(c.landingPage && c.landingPage.logo)
-      || https(((c.mediaLibrary || []).find((m) => m && m.category === "logo") || {}).url),
+      || https(((c.mediaLibrary || []).find((m) => m && (m.category === "logo" || (m.category === "photo" && m.both))) || {}).url),
     website, phone: String(c.businessPhone || c.callTrackingNumber || "").trim(), email: String(c.email || "").trim(),
     area: String(c.businessAddress || (c.campaignSetup || {}).serviceArea || "").trim(),
   };

@@ -4,6 +4,7 @@
 // and a picture's main colours in the browser, a PDF or picture read by the AI), the logo and colour from their
 // website, fonts, the logo, and before and after pairs. Written for the client: plain words, no emojis, no dashes.
 // Saves go to portal.mjs (brandKit / readBrand / sniffBrand / beforeAfter), which checks everything again. KB brand-kit.
+import { logoEntryOf } from "./media-roles.mjs";
 import { parseColor } from "./brand-kit.mjs";
 
 const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -13,7 +14,7 @@ export function brandKitCardHTML(cl) {
   const c = cl || {}, k = c.brandKit || {}, br = c.brand || {};
   const start = { primary: k.primary || (c.website && c.website.brandColor) || c.brandColor || br.color || "", secondary: k.secondary || "", accent: k.accent || "" };
   const lib = c.mediaLibrary || [];
-  const logo = (lib.find((m) => m && m.category === "logo") || {}).url || c.brandLogo || br.logoUrl || "";
+  const logo = (logoEntryOf(c) || {}).url || c.brandLogo || br.logoUrl || "";
   const pairs = c.beforeAfter || [];
   const slot = ([f, l, d], i) => {
     const v = parseColor(start[f]);
@@ -31,6 +32,7 @@ export function brandKitCardHTML(cl) {
     + `<div class="bk-p bk-s">Any font from Google Fonts, typed exactly as it's named there. If a name isn't found, your design's own font is used.</div>`
     + `<button class="btn" onclick="bkSave(this)">Save my brand kit</button><div id="bk-save-msg" class="bk-msg"></div>`
     + `<div class="bk-h">Logo</div><div class="bk-row" style="align-items:center"><div class="bk-logo" id="bk-logo">${logo ? `<img src="${esc(logo)}" alt="">` : "<span>No logo yet</span>"}</div><label class="bk-btn"><span id="bk-logo-l">${logo ? "Replace my logo" : "Upload my logo"}</span><input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" onchange="bkLogo(this)" hidden></label></div>`
+    + `<div class="bk-note" style="font-size:12px;color:#9CA3AF;margin-top:6px;line-height:1.5">Already uploaded your logo as a photo? In Your Photos &amp; Video, switch it to Logo, or Both to use it as your logo and a photo.</div>`
     + `<div class="bk-p bk-s">A PNG or SVG with a see-through background looks best.</div><div id="bk-logo-msg" class="bk-msg"></div>`
     + `<div class="bk-h">Before and after</div><div class="bk-p bk-s">A before photo and an after photo of the same job. They show on your website and landing page as a slider.</div>`
     + `<div id="bk-pairs">${pairs.map((p) => `<div class="bk-pair" data-id="${esc(p.id)}"><img src="${esc(p.before)}" alt=""><img src="${esc(p.after)}" alt=""><span>${esc(p.caption || "")}</span><button class="media-del" onclick="bkPairDel(this)" title="Remove">✕</button></div>`).join("")}</div>`

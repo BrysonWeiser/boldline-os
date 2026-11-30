@@ -38,6 +38,7 @@
 //  5. NO INVENTED PROOF. Reviews are only ever real ones he typed in, or a link to Google. No
 //     fabricated testimonials, counts, ratings or years in business.
 
+import { isPhotoImg, logoEntryOf } from "./media-roles.mjs";
 import { termsOf } from "./website-deal.mjs";
 import { bookingOn, bookingConfig, intakeOf, contactWaysOf, shownPhoneOf } from "./booking.mjs";
 import { bookingWidgetHTML, bookingWidgetJS, BOOKING_WIDGET_CSS } from "./booking-widget.mjs";
@@ -231,12 +232,12 @@ const realReviews = (cl) => (((cl && cl.website && cl.website.reviews) || []).sl
 
 // Photos: the client's own first, then the background images picked for the site.
 function photosFor(cl) {
-  const own = ((cl && cl.mediaLibrary) || []).filter((m) => m && m.category === "photo" && httpsUrl(m.url)).map((m) => ({ url: httpsUrl(m.url), alt: clean(m.label || "", 80), own: true }));
+  const own = ((cl && cl.mediaLibrary) || []).filter((m) => isPhotoImg(m) && httpsUrl(m.url)).map((m) => ({ url: httpsUrl(m.url), alt: clean(m.label || "", 80), own: true }));
   const stock = (((cl && cl.website && cl.website.stock) || [])).filter((s) => s && httpsUrl(s.url)).map((s) => ({ url: httpsUrl(s.url), alt: clean(s.alt || "", 80), own: false }));
   return own.concat(stock);
 }
 // Their uploaded logo, else the one on their current website (siteBrand).
-const logoOf = (cl) => { const m = ((cl && cl.mediaLibrary) || []).find((x) => x && x.category === "logo" && httpsUrl(x.url)); return m ? httpsUrl(m.url) : httpsUrl(cl && cl.siteBrand && cl.siteBrand.logo); };
+const logoOf = (cl) => { const m = logoEntryOf(cl); return (m && httpsUrl(m.url)) || httpsUrl(cl && cl.siteBrand && cl.siteBrand.logo); };
 
 // ── Palettes ──────────────────────────────────────────────────────────────────────────────
 // The 3D backdrop's colors: a base set per scene, leaned toward the client's own color.
