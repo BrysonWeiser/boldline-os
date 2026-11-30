@@ -103,3 +103,22 @@ pitch previews (KB demo-sites) DROPPED the client's Brand kit, typed colour and 
 - Spot-checked live: servpro.com orange, rotorooter.com navy + red, stanleysteemer.com yellow, twomenandatruck.com
   yellow; chemdry.com gives nothing (all toolkit colours), so its preview keeps the design's own.
 - `tests/verify-site-brand.mjs` (24 checks, 4 mutations caught).
+
+## 2026-11-30: the CLIENT PORTAL gets the full Brand kit (Bryson: "they need to be able to add their brand colors and see all the options I see. Right now they only see the option to upload images")
+- Card: `netlify/lib/portal-brand.mjs` (`brandKitCardHTML`, `BRAND_KIT_CSS`, `BRAND_KIT_JS`), in the Account tab above
+  "Your Photos & Video". Same options as the OS card: 3 colour slots (picker + typed code, red when bad), Get colours
+  from a file (SVG/picture in the browser, PDF/picture read by the AI), Pull from website, fonts, logo, before and
+  after pairs. Plain words, no dashes, no emojis.
+- Server: shared `netlify/lib/brand-read.mjs` (fetchPage, sniffBrand, readBrandFile, cleanBrandKit, applyBrandKit,
+  underDailyCap). The OS's biz-email `sniff`/`read-brand` now call it too. Portal POST actions: `brandKit` (cleaned,
+  applied exactly like the OS save, commLog + blue alert), `readBrand` (own brand-file folder only, 10/day),
+  `sniffBrand` (10/day; takes their site's logo if they have none), `beforeAfter` add (both photos must already be in
+  their library) / remove. media.mjs `confirm` with category logo now also sets `brandLogo` + `brand.logoUrl`.
+  Daily caps live on `cl.portalUse`. Preview can't save (portal fetch wrapper blocks POST).
+- Known trade-off: `brandKit` is not server-owned (the OS card writes it), so if Bryson has the client open in the OS
+  while they change their kit, his next OS save can put back the older kit. Reload the client before editing it.
+- Guard: tests/verify-portal-brand-kit.mjs (23 checks, mutations caught). Driven at 390/768/1280/1600, no sideways scroll.
+- Same day: the portal Website tab now also appears for a COMPLETE client once their agreement is signed
+  (`hasWebsite` in portal-website.mjs; their website is in the one Complete agreement, so `agreementLive` never saw it).
+  Their tab says the site is included and shows no build payments. Ads clients already got the tab as soon as a
+  website agreement was sent.

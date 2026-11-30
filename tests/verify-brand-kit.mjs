@@ -39,9 +39,9 @@ ok("names and fonts come back as plain words", !/[<>"]/.test(R.colors[0].name) &
 ok("an answer that is not JSON gives nothing, never an error", K.parseBrandRead("sorry, I can't").colors.length === 0 && K.parseBrandRead("").headingFont === "");
 ok("at most eight colours", K.parseBrandRead(JSON.stringify({ colors: Array.from({ length: 12 }, (_, i) => ({ hex: `#0000${String(i).padStart(2, "0")}` })) })).colors.length === 8);
 ok("the AI is told to use printed codes and never invent fonts", /use the printed HEX exactly/.test(K.BRAND_READ_PROMPT) && /Never guess a font/.test(K.BRAND_READ_PROMPT) && !/[—–]/.test(K.BRAND_READ_PROMPT));
-const F = src("netlify/functions/biz-email.mjs");
-ok("🔴 the reader only opens a file in this business's own folder", /if \(!path\.startsWith\(`\$\{row\.id\}\/brand-file\/`\) \|\| path\.includes\("\.\."\)\)/.test(F));
-ok("only PDF and picture files go to the AI", K.BRAND_FILE_TYPES["application/pdf"] === "document" && K.BRAND_FILE_TYPES["image/png"] === "image" && !K.BRAND_FILE_TYPES["image/svg+xml"] && /const kind = BRAND_FILE_TYPES\[String\(body\.type \|\| ""\)\];/.test(F));
+const F = src("netlify/functions/biz-email.mjs") + src("netlify/lib/brand-read.mjs");   // the reader moved to lib/brand-read.mjs (2026-11-30, shared with the portal)
+ok("🔴 the reader only opens a file in this business's own folder", /if \(!path\.startsWith\(`\$\{clientId\}\/brand-file\/`\) \|\| path\.includes\("\.\."\)\)/.test(F) && /readBrandFile\(db, row\.id, body\.path, body\.type\)/.test(F));
+ok("only PDF and picture files go to the AI", K.BRAND_FILE_TYPES["application/pdf"] === "document" && K.BRAND_FILE_TYPES["image/png"] === "image" && !K.BRAND_FILE_TYPES["image/svg+xml"] && /const kind = BRAND_FILE_TYPES\[String\(type \|\| ""\)\];/.test(F));
 ok("🔴 only for a business he owns, signed in", F.indexOf('body.action === "read-brand"') > F.indexOf("!isOwned(row.data)") && /db\.auth\.getUser\(jwt\)/.test(F));
 ok("the file goes to the AI by its address, and a cheaper model reads it", /source: \{ type: "url", url: pub\.publicUrl \}/.test(F) && /for \(const model of \["claude-sonnet-5-5", "claude-sonnet-5"\]\)/.test(F));
 ok("a brand file is uploaded but never added to the photo library", /bkUpload\(client, file, "brand-file", \{ confirm:false \}\)/.test(UI) && /if \(!confirm\) return \{ path: sign\.path \};/.test(UI));
