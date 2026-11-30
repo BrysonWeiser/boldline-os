@@ -51,3 +51,8 @@ steps given; collaborator must accept from the invited account.
   itself / Ads for service businesses | AZ". Name -> "Bryson | BoldLine Media"; link Instagram via Edit profile instead
   of typing it; website link needs a Business account (Settings and privacy > Account > Switch to Business account).
   Highlights resend scheduled 6pm Phoenix (trig_018Cqm2enpUeuHfLJiKPnZDS).
+- Correction 2026-11-30: @bryson.weiser socials are his PERSONAL BRAND (lifestyle + all his businesses), not a
+  BoldLine page. Bio options given: "Building my businesses and my life, in public / Founder, BoldLine Media | AZ"
+  (pick), "Entrepreneur | AZ / Building BoldLine Media and whatever comes next", "Building businesses in AZ /
+  Founder, BoldLine Media / The wins, the Ls, all of it". Name stays "Bryson Weiser". Keep BoldLine sales posts on
+  @boldlinemedia; cross-post via Collab.
