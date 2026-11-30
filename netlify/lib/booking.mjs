@@ -70,12 +70,33 @@ export function bookingConfig(cl) {
 // A choice that cannot work yet falls back to the quote form, so a button never leads nowhere. The phone
 // number shows on the site whatever is picked. Changing it is never a round of website changes (agreement WA-3).
 export const INTAKE_WAYS = ["quote", "book", "link", "call"];
+
+// ── 🔴 HOW PEOPLE CAN REACH THEM: PHONE, FORM, OR BOTH (Bryson, 2026-11-30: "for landing pages we have the option (same
+// for websites) to only have a phone number to call and not just a phone number and a form there needs to be the option
+// to have both or just one or the other"). One setting per business, `cl.contactWays`, for its landing page AND website:
+//   both   the phone number and the form (how every page worked before this)
+//   phone  the phone number only: no form anywhere, every main button calls
+//   form   the form only: the phone number is never shown and no button calls
+// A choice that can't work falls back to both, so a page is never left with no way to reach them: phone only with no
+// phone number on the record shows the form too. KB landing-contact-ways.
+export const CONTACT_WAYS = ["both", "phone", "form"];
+export function contactWaysOf(cl) {
+  const want = CONTACT_WAYS.includes(cl && cl.contactWays) ? cl.contactWays : "both";
+  const hasPhone = !!String((cl && (cl.businessPhone || cl.callTrackingNumber)) || "").trim();
+  const mode = want === "phone" && !hasPhone ? "both" : want;
+  return { mode, wanted: want, phone: mode !== "form", form: mode !== "phone" };
+}
+// The phone number a page may show, or "" when the business wants the form only.
+export const shownPhoneOf = (cl) => (contactWaysOf(cl).phone ? String((cl && (cl.businessPhone || cl.callTrackingNumber)) || "").trim() : "");
+
 export function intakeOf(cl) {
   const i = (cl && cl.intake) || {};
-  const phone = String((cl && (cl.businessPhone || cl.callTrackingNumber)) || "").trim();
+  const ways = contactWaysOf(cl);
+  const phone = ways.phone ? String((cl && (cl.businessPhone || cl.callTrackingNumber)) || "").trim() : "";
   const link = httpsUrl(i.link);
   // Before this setting existed, booking was switched on with booking.on.
-  const want = INTAKE_WAYS.includes(i.how) ? i.how : (cl && cl.booking && cl.booking.on ? "book" : "quote");
+  // Phone only: every main button calls. Form only: nothing calls (call falls back to the form below).
+  const want = ways.mode === "phone" ? "call" : INTAKE_WAYS.includes(i.how) ? i.how : (cl && cl.booking && cl.booking.on ? "book" : "quote");
   const how = want === "book" && bookingConfig(cl).packages.length === 0 ? "quote"
     : want === "link" && !link ? "quote"
     : want === "call" && !phone ? "quote"

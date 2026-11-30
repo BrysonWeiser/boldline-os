@@ -138,7 +138,7 @@ export function currentSiteOf(subject) {
   const s = subject || {}, d = s.data || {};
   const live = s.websiteDeal && s.websiteDeal.domain && s.websiteDeal.domain.live;
   const list = [s.domain, d.website, d.url, typeof s.website === "string" ? s.website : "", s.websiteUrl, s.currentWebsite,
-    s.websiteIntake && s.websiteIntake.domain, !live && s.websiteDeal && s.websiteDeal.domain && s.websiteDeal.domain.host];
+    s.websiteIntake && s.websiteIntake.domain, s.brand && s.brand.website, !live && s.websiteDeal && s.websiteDeal.domain && s.websiteDeal.domain.host];
   for (const v of list) {
     const t = String(v || "").trim();
     if (!t || /^(none|unknown|n\/a)$/i.test(t) || /boldline/i.test(t)) continue;

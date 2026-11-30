@@ -133,7 +133,8 @@ ok("the website learns the packages, never anyone else's booking", Object.keys(B
   ok("the quote form stays on the Contact page whatever is picked", ["quote", "book", "link", "call"].every((how) => /id="sf"/.test(renderSite(base({ intake: { how, link: "https://x.example/b" } }), "contact", { base: "https://desertgloss.example", theme: "aurora" }))));
   // The OS card shows the same outcome the site renders
   const a = UI.indexOf("const osIntake = "), b2 = UI.indexOf("function BookingCard(");
-  const osI = new Function(`${UI.slice(a, b2)}\nreturn osIntake;`)();
+  const w0 = UI.indexOf("const osContactWays = "), w1 = UI.indexOf("function ContactWaysRow(");
+  const osI = new Function(`${UI.slice(w0, w1)}\n${UI.slice(a, b2)}\nreturn osIntake;`)();
   const cases = [plain, link, call, base(), base({ intake: { how: "book" }, booking: { packages: [] } }), base({ intake: { how: "link", link: "http://x.example" } }), base({ intake: { how: "call" }, businessPhone: "" })];
   ok("🔴 the OS card and the website agree on where the buttons go", cases.every((c) => osI(c).how === B.intakeOf(c).how && osI(c).wanted === B.intakeOf(c).wanted));
   ok("the agreement says this is never a round of changes", /It never counts as a round of changes and is never charged separately\./.test(src("netlify/lib/website-deal.mjs")));

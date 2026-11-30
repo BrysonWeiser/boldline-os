@@ -233,6 +233,11 @@
 
 # Daily: drafts a reply to each new Google review (waits for Bryson's approval) and, from Tuesday on, next Monday's
 # Google post (goes up Monday 8am via gbp-post-run unless held). This job publishes nothing. 15:41 UTC = 8:41am Phoenix (no daylight saving). KB google-listing.
+# Each client's own website colours, logo and fonts (siteBrand), so their landing page is in their colours. 13:17 UTC =
+# 6:17am Phoenix. At most 8 a run, each re-read every 30 days. KB landing-contact-ways.
+[functions."site-brand-watch"]
+  schedule = "17 13 * * *"
+
 [functions."gbp-watch"]
   schedule = "41 15 * * *"
 

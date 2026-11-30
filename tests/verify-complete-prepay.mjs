@@ -68,7 +68,7 @@ ok("it is tagged, and gets a real invoice and receipt", /prepay: "1"/.test(pre) 
 ok("the amount is the year's", /first 12 months paid in advance` \},\s*unit_amount: dollars\(prepayAmount\),/.test(SB) && /prepay && !\(prepayAmount > 0\)/.test(SB));
 ok("🔴 webhook: a paid year is a saved card, never a hand-off", /if \(obj\.metadata\?\.prepay === "1"\) \{[\s\S]{0,300}patch\.billingStatus = "card_on_file";[\s\S]{0,400}\} else if \(obj\.metadata\?\.oneTime === "1"/.test(WH));
 ok("🔴 webhook: a paid invoice with no subscription keeps the client on card_on_file", /if \(event\.type === "invoice\.paid" && !invSub && !cl\.stripeSubscriptionId\) patch\.billingStatus = "card_on_file";/.test(WH));
-ok("the record is the server's, never overwritten by a browser save", /const SERVER_OWNED_KEYS=\[[^\]]*"completePrepay"\]/.test(S));
+ok("the record is the server's, never overwritten by a browser save", /const SERVER_OWNED_KEYS=\[[^\]]*"completePrepay"[,\]]/.test(S));
 ok("OS: the tick and the button", S.includes("Pay the first year up front: {wdMoney(pp.total)}") && S.includes("Collect the ${money(prepay.total)} for Year One →") && /prepay:!!prepay,prepayAmount:prepay\?prepay\.total:0,/.test(S));
 ok("lead invoices still run for them in year one", (await import("../netlify/functions/lead-invoice-run.mjs")).dueForInvoice({ stripeCustomerId: "cus_1", billingStatus: "card_on_file" }));
 
