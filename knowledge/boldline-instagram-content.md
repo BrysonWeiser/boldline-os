@@ -33,3 +33,26 @@ steps given; collaborator must accept from the invited account.
   upgrade) 3 how you pay (fee per qualified lead, no monthly fee for ads, ad budget on your own card, 3 months then month
   to month, 30 days' notice) 4 who it's for (detailers, tint, handymen, epoxy, home services) + DM "LEADS" /
   boldlinemedia.com. Caption: one short line + 5 hashtags.
+- 2026-11-25 profile review (after archiving): 2 posts + Collab reel; Welcome post still pinned; bio "We build client
+  acquisition systems / Ads + Landing Pages + Follow-Up / Based in Arizona · Working nationwide / Book a call below";
+  highlights "Clients" and "Results" (advise renaming until real client results exist); profile pic logo with small
+  text. Suggested bio: "Google and Meta ads for service businesses / You pay per qualified lead, no monthly ad fee /
+  Arizona based, working nationwide / Book a free call below". Pin carousel + reel, unpin/archive Welcome; profile pic
+  = plain B mark (brand/gbp/1-logo.jpg); engage prospects Instagram suggests (e.g. couture.detailing).
+- 2026-11-25 highlights restarted: made 4 highlights (scratchpad hl/Highlights, source hl/hl.html): How it works (5:
+  ads that make your phone ring / we build it / nothing live without your OK / pay per qualified lead, ad budget on
+  your card, 3 months then month to month / DM "LEADS"), Websites (3: sample sites labelled made-up, what you get,
+  $1,500 + $100/mo or free on Complete $500/mo -> $375, DM "WEBSITE"), FAQ (3: qualified lead, $500/mo ad minimum,
+  you own the ad account, locked in?, nationwide, DM), About (2: his face "Hey, I'm Bryson", system + human check).
+  Covers: gold ring icons (checklist, browser, ?, B). Old "Clients"/"Results" highlights to be deleted.
+- 2026-11-30 TikTok (@bryson.weiser, personal: 84 followers, 0 likes, bio "az / instagram - brysonweiser"). Bio
+  options given (TikTok limit 80 chars): "I help service businesses get more calls / Founder, BoldLine Media | AZ" (pick),
+  "Founder, BoldLine Media / Ads for service businesses. Pay per lead. / AZ", "Building an agency that almost runs
+  itself / Ads for service businesses | AZ". Name -> "Bryson | BoldLine Media"; link Instagram via Edit profile instead
+  of typing it; website link needs a Business account (Settings and privacy > Account > Switch to Business account).
+  Highlights resend scheduled 6pm Phoenix (trig_018Cqm2enpUeuHfLJiKPnZDS).
+- Correction 2026-11-30: @bryson.weiser socials are his PERSONAL BRAND (lifestyle + all his businesses), not a
+  BoldLine page. Bio options given: "Building my businesses and my life, in public / Founder, BoldLine Media | AZ"
+  (pick), "Entrepreneur | AZ / Building BoldLine Media and whatever comes next", "Building businesses in AZ /
+  Founder, BoldLine Media / The wins, the Ls, all of it". Name stays "Bryson Weiser". Keep BoldLine sales posts on
+  @boldlinemedia; cross-post via Collab.
