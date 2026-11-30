@@ -100,3 +100,47 @@ export function adImagesFor(client, groupKey) {
   const g = wanted || groups[0];
   return { images: g.items, group: g, fellBack: !!groupKey && !wanted };
 }
+
+// ─── LOGO, PHOTO, OR BOTH ─────────────────────────────────────────────────────
+//
+// Bryson, 2026-11-30: "I also want an easy way to move images from regular images to logo and vise versa I also
+// want the option to be able to use one image for both the logo and a regular image". KB media-image-use.
+//
+// An image keeps its `category` ("photo" or "logo"); `both: true` means it also counts as the other one. Every
+// reader asks these two questions instead of comparing the category itself, so a "both" image is a photo on the
+// website gallery AND the logo in the header. THE logo is the one the record points at (`brandLogo`, set when a
+// logo is uploaded or chosen), falling back to the newest logo in the library.
+export const IMAGE_USES = ["photo", "logo", "both"];
+const catOf = (m) => String((m || {}).category || "");
+export const isLogoImg = (m) => !!m && (catOf(m) === "logo" || (catOf(m) === "photo" && !!m.both));
+export const isPhotoImg = (m) => !!m && (catOf(m) === "photo" || (catOf(m) === "logo" && !!m.both));
+export const imageUseOf = (m) => (catOf(m) !== "photo" && catOf(m) !== "logo") ? "" : m.both ? "both" : catOf(m);
+export function logoEntryOf(cl) {
+  const logos = ((cl && cl.mediaLibrary) || []).filter((m) => isLogoImg(m) && m.url);
+  return logos.find((m) => cl.brandLogo && m.url === cl.brandLogo) || logos[0] || null;
+}
+
+// Change what one image is used for. Returns the next record, or { error }.
+export function applyImageUse(cl, path, use) {
+  const c = cl || {};
+  if (!IMAGE_USES.includes(use)) return { error: "Pick photo, logo, or both." };
+  const lib = c.mediaLibrary || [];
+  const cur = lib.find((m) => m && m.path === path);
+  if (!cur || !imageUseOf(cur)) return { error: "That image could not be found." };
+  const nextEntry = { ...cur, category: use === "both" ? (catOf(cur) || "photo") : use };
+  if (use === "both") nextEntry.both = true; else delete nextEntry.both;
+  const next = { ...c, mediaLibrary: lib.map((m) => (m === cur ? nextEntry : m)) };
+  if (use !== "photo") return pointLogoAt(next, nextEntry.url);
+  return c.brandLogo === cur.url ? dropLogo(next, cur.url) : next;
+}
+
+// The chosen image becomes THE logo everywhere one is read (website, landing page, emails, portal).
+const pointLogoAt = (c, url) => ({ ...c, brandLogo: url, brand: { ...(c.brand || {}), logoUrl: url } });
+// An image that WAS the logo stops being one: the next logo in the library takes over, or there is none.
+export function dropLogo(c, url) {
+  const nextLogo = (c.mediaLibrary || []).find((m) => isLogoImg(m) && m.url && m.url !== url);
+  if (nextLogo) return pointLogoAt(c, nextLogo.url);
+  const out = { ...c }; delete out.brandLogo;
+  if (out.brand && out.brand.logoUrl === url) { out.brand = { ...out.brand }; delete out.brand.logoUrl; }
+  return out;
+}

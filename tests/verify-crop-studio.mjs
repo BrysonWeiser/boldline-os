@@ -52,7 +52,7 @@ const ok = (name, cond, why = "") => { if (cond) pass++; else { fail++; console.
     /lp\.heroPath === media\.path\s*\?\s*\{ landingPage: \{ \.\.\.lp, heroPath: sign\.path, heroUrl: "" \} \}/.test(SRC),
     "the hero is found by path and the category is never checked, so a retired original stays the hero");
   ok("and cropping any other photo leaves the hero alone",
-    /: null;/.test(SRC) && /onDone\(next, patch\)/.test(SRC));
+    /: null;/.test(SRC) && /onDone\(next, \(patch \|\| logoPatch\) \? \{ \.\.\.\(patch \|\| \{\}\), \.\.\.\(logoPatch \|\| \{\}\) \} : null\)/.test(SRC));
   ok("the screen applies whatever the editor hands back",
     /onDone=\{\(lib,patch\)=>\{ onUpdate\(\{\.\.\.client, mediaLibrary:lib, \.\.\.\(patch\|\|\{\}\)\}\)/.test(UI));
   ok("the client is never asked to confirm anything, since this is the owner's tool",

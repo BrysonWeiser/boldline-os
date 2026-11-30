@@ -23,6 +23,7 @@
 //    (those sites block it, and going round that breaks their rules: KB meta-parked-work item 5).
 // The copy writer's "don't invent anything" rule still holds: only what the research actually found is passed in.
 
+import { isLogoImg } from "./media-roles.mjs";
 import { randomBytes } from "node:crypto";
 
 export const DEMO_DAYS = 30;
@@ -126,7 +127,7 @@ export function pitchClientOf(row, pitch = {}) {
     // official brand, still wins over everything.
     ...(c.brandKit ? { brandKit: c.brandKit } : {}), ...(c.brandColor && !pitch.brand ? { brandColor: c.brandColor } : {}),
     ...(c.landingPage && c.landingPage.brandColor && !pitch.brand ? { landingPage: { brandColor: c.landingPage.brandColor } } : {}),
-    mediaLibrary: [...(c.mediaLibrary || []).filter((m) => m && m.category === "logo"), ...demoMediaLibrary(pitch, (c.website || {}).brandName || c.reviewSenderName || c.name)],
+    mediaLibrary: [...(c.mediaLibrary || []).filter(isLogoImg).map((m) => ({ ...m, category: "logo", both: undefined })), ...demoMediaLibrary(pitch, (c.website || {}).brandName || c.reviewSenderName || c.name)],
     ...(pitch.brand || c.siteBrand ? { siteBrand: pitch.brand || c.siteBrand } : {}),
     website: { content: pitch.content || null, stock: pitch.stock || [], theme: pitch.theme || DEMO_THEME_DEFAULT, published: false,
       blocks: demoVideoBlocks(pitch, (c.website || {}).brandName || c.reviewSenderName || c.name), ...((c.website || {}).rating ? { rating: c.website.rating } : {}),

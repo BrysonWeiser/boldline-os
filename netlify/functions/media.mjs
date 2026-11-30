@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { gbpReady, loadConn, accessToken, addPhoto, photoAllowed, PHOTO_CATS } from "../lib/gbp.mjs";
 import { dispatchAlert } from "../lib/alerts-shared.mjs";
+import { applyImageUse, dropLogo } from "../lib/media-roles.mjs";
 
 const BUCKET = "client-media";
 
@@ -16,7 +17,7 @@ export default async (req) => {
   const token = url.searchParams.get("token");
   const action = url.searchParams.get("action");
   if (!token) return json({ ok: false, error: "Missing token" }, 400);
-  if (action !== "sign" && action !== "confirm" && action !== "delete" && action !== "google") return json({ ok: false, error: "Invalid action" }, 400);
+  if (action !== "sign" && action !== "confirm" && action !== "delete" && action !== "google" && action !== "use") return json({ ok: false, error: "Invalid action" }, 400);
 
   let body;
   try {
@@ -86,17 +87,32 @@ export default async (req) => {
     return json({ ok: true }, 200);
   }
 
+  // ── Photo, logo, or both (Bryson, 2026-11-30: "an easy way to move images from regular images to logo and vise versa
+  // ... use one image for both"). Only an image already in THIS client's library; nothing is uploaded or removed, and
+  // an image made the logo becomes THE logo everywhere. The portal preview can't reach it (every POST refused). KB
+  // media-image-use.
+  if (action === "use") {
+    const next = applyImageUse(data.data || {}, path, String(body.use || ""));
+    if (next.error) return json({ ok: false, error: next.error }, 400);
+    const { error: useErr } = await supabaseAdmin.from("clients").update({ data: next, updated_at: new Date().toISOString() }).eq("id", data.id);
+    if (useErr) { console.error("Media use save failed:", useErr); return json({ ok: false, error: "save failed" }, 500); }
+    return json({ ok: true, mediaLibrary: next.mediaLibrary, brandLogo: next.brandLogo || "", brand: next.brand || {} }, 200);
+  }
+
   if (action === "delete") {
     const { error: removeError } = await supabaseAdmin.storage.from(BUCKET).remove([path]);
     if (removeError) console.error("Media storage remove failed (entry still unlinked):", removeError);
     const client = data.data;
-    const nextData = { ...client, mediaLibrary: (client.mediaLibrary || []).filter((m) => m.path !== path) };
+    const gone = (client.mediaLibrary || []).find((m) => m && m.path === path);
+    let nextData = { ...client, mediaLibrary: (client.mediaLibrary || []).filter((m) => m.path !== path) };
+    // Deleting the logo hands the job to the next logo, or leaves none, never a link to a file that no longer exists.
+    if (gone && gone.url && client.brandLogo === gone.url) nextData = dropLogo(nextData, gone.url);
     const { error: updateError } = await supabaseAdmin.from("clients").update({ data: nextData, updated_at: new Date().toISOString() }).eq("id", data.id);
     if (updateError) {
       console.error("Media delete save failed:", updateError);
       return json({ ok: false, error: "save failed" }, 500);
     }
-    return json({ ok: true, mediaLibrary: nextData.mediaLibrary }, 200);
+    return json({ ok: true, mediaLibrary: nextData.mediaLibrary, brandLogo: nextData.brandLogo || "", brand: nextData.brand || {} }, 200);
   }
 
   const { data: pub } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(path);

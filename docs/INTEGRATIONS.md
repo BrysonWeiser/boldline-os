@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 257 task-keyed entries under `knowledge/`. They surface automatically via the
+> 258 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**257 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**258 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -162,6 +162,12 @@
 - **[business-taxes-accounting](../knowledge/business-taxes-accounting.md)** &mdash; &#9989; verified &middot; 2026-08-03  
   Tax/accounting guidance discussed with Bryson 2026-08-03 (general info, NOT professional tax advice). His write-offs are legit; there's a solid longer list. KEY CORRECTION: the "pay myself a $15k salary so I only make $15k on paper" idea does NOT work for a sole prop / single-member LLC — ALL net profit is taxed to him regardless of draws; the salary/distribution split only exists for an S-CORP (and only pays off ~$40–50k+ profit). WHO TO HIRE (what he'll ask for later): a small-business/self-employed CPA (primary), or a cheaper Enrolled Agent, + optional bookkeeper; the AZ business attorney can refer one; a payroll service (Gusto) only once S-corp. Legal tax AVOIDANCE (deductions + retirement + eventual S-corp) = yes; under-reporting income = illegal evasion = no. Not acted on yet — revisit + hire a CPA around the time he lands first clients / plans to quit the CNA job.  
   <sub>*task:* BoldLine business taxes, write-offs, entity structure (LLC / S-corp), and WHO to hire to handle taxes/accounting &nbsp;|&nbsp; *keywords:* taxes, tax write-off, deductions, LLC, S-corp, self-employment tax, CPA, accountant, bookkeeper, enrolled agent, quarterly estimated taxes, SEP-IRA, Solo 401k, home office, mileage, reasonable salary, distributions, Bryson quit job</sub>
+
+## Client Media
+
+- **[media-image-use](../knowledge/media-image-use.md)** &mdash; &#9989; verified &middot; 2026-11-30  
+  2026-11-30. Bryson - "I also want an easy way to move images from regular images to logo and vise versa I also want the option to be able to use one image for both the logo and a regular image". Every photo and logo now has a Photo / Logo / Both switch, in the OS Client Media gallery (three buttons per image) and in the client portal's Your Photos & Video list (a dropdown). Both = the image is the logo AND one of their photos. Choosing Logo or Both makes that image THE logo everywhere (website, landing page, emails, portal brand kit). Moving the logo back to Photo hands the logo to the next logo in the library, or leaves none. Deleting the logo does the same. Videos and reviews have no switch.  
+  <sub>*task:* switch any uploaded image between photo and logo, or use one image as both the logo and a photo, from the OS or the client portal &nbsp;|&nbsp; *keywords:* photo to logo, logo to photo, both, image use, media-image-use, applyImageUse, isLogoImg, isPhotoImg, logoEntryOf, imageUseOf, dropLogo, action=use, mediaUse, handleMediaUse, brandLogo, mediaLibrary, media-use select</sub>
 
 ## Client Portal
 

@@ -1,3 +1,4 @@
+import { isLogoImg, isPhotoImg, logoEntryOf } from "../lib/media-roles.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { findPage, clientForPage } from "../lib/landing-pages-shared.mjs";
@@ -256,11 +257,11 @@ export function renderLandingPage(cl, opts = {}) {
   const P = landingTheme(cl);
   const D = designConfig(cl);
 
-  const mediaHero = (lp.heroPath && media.find((m) => m.path === lp.heroPath)) || media.find((m) => m.category === "photo") || media.find((m) => m.category === "logo");
+  const mediaHero = (lp.heroPath && media.find((m) => m.path === lp.heroPath)) || media.find(isPhotoImg) || media.find(isLogoImg);
   const hero = mediaHero || (lp.heroUrl ? { url: lp.heroUrl, category: "photo", path: "__web" } : null);
   // Their own logo: set on the page, uploaded (brandLogo, also set by the portal's Brand kit), in their library, or the
   // one on their current website (siteBrand). Only an https address is ever used.
-  const libLogo = ((cl.mediaLibrary || []).find((m) => m && m.category === "logo" && /^https:\/\//.test(String(m.url || ""))) || {}).url;
+  const libLogo = [logoEntryOf(cl)].filter((m) => m && /^https:\/\//.test(String(m.url || ""))).map((m) => m.url)[0];
   const siteLogo = cl.siteBrand && /^https:\/\//.test(String(cl.siteBrand.logo || "")) ? cl.siteBrand.logo : "";
   const logoUrl = lp.logo || cl.brandLogo || libLogo || (cl.brand && /^https:\/\//.test(String(cl.brand.logoUrl || "")) ? cl.brand.logoUrl : "") || siteLogo || "";
   const bullets = Array.isArray(lp.bullets) ? lp.bullets : [];
@@ -334,7 +335,7 @@ export function renderLandingPage(cl, opts = {}) {
   //    set into a thinner one. A photo shown in the hero AND in the gallery is not wasted,
   //    it is used twice, which is what a small set needs. So the hero is only held back when
   //    there are enough others to fill the gallery without it.
-  const allPhotos = media.filter((m) => m.category === "photo" && m.url);
+  const allPhotos = media.filter((m) => isPhotoImg(m) && m.url);
   const heroIsUploaded = !!(hero && hero.path && hero.path !== "__web");
   const spareTheHero = allPhotos.length >= 5;
   const photos = (spareTheHero ? allPhotos.filter((m) => !hero || m.path !== hero.path) : allPhotos).slice(0, 6);

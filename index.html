@@ -4679,8 +4679,14 @@ function CropStudio({ client, media, onDone, onCancel }) {
 
       // The original is retired, never deleted. `source` is already excluded from every page
       // and every ad, so it stops showing without anything being lost.
+      // A "both" image stays both once cropped (KB media-image-use).
       const next = (conf.mediaLibrary || []).map((x) =>
-        x && x.path === media.path ? { ...x, category: "source" } : x);
+        x && x.path === media.path ? { ...x, category: "source" } : x && x.path === sign.path && media.both ? { ...x, both: true } : x);
+      // And if it was THE logo, the logo follows the crop here too, so the next save from this screen can't put the
+      // old, retired file back (the server already points the logo at a freshly uploaded logo).
+      const fresh = next.find((x) => x && x.path === sign.path);
+      const logoPatch = fresh && (cat === "logo" || client.brandLogo === media.url)
+        ? { brandLogo: fresh.url, brand: { ...(client.brand || {}), logoUrl: fresh.url } } : null;
 
       // 🔴 IF THE PHOTO BEING CROPPED IS THE PINNED HERO, THE PIN HAS TO FOLLOW IT.
       // landing.mjs resolves the hero by PATH first and does not check the category, so a
@@ -4691,7 +4697,7 @@ function CropStudio({ client, media, onDone, onCancel }) {
       const patch = lp.heroPath === media.path
         ? { landingPage: { ...lp, heroPath: sign.path, heroUrl: "" } }
         : null;
-      onDone(next, patch);
+      onDone(next, (patch || logoPatch) ? { ...(patch || {}), ...(logoPatch || {}) } : null);
     } catch (e) {
       setErr(String((e && e.message) || e));
       setBusy(false);
@@ -10746,8 +10752,11 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
   const [busy,setBusy] = useState(""); const [msg,setMsg] = useState({});
   const say = (k,t,ok) => setMsg(m=>({...m,[k]:{t,ok}}));
   const lib = client.mediaLibrary || [];
-  const logo = (lib.find(m=>m&&m.category==="logo")||{}).url || client.brandLogo || br.logoUrl || "";
-  const media = lib.filter(m=>m&&(m.category==="photo"||m.category==="video"));
+  // Photo, logo, or both (KB media-image-use): a "both" image counts as each. THE logo is the one the record points at.
+  const isLogoI = (m) => !!m && (m.category==="logo" || (m.category==="photo" && !!m.both));
+  const logos = lib.filter(m=>isLogoI(m)&&m.url);
+  const logo = (logos.find(m=>client.brandLogo&&m.url===client.brandLogo)||logos[0]||{}).url || client.brandLogo || br.logoUrl || "";
+  const media = lib.filter(m=>m&&(m.category==="photo"||m.category==="video"||(m.category==="logo"&&m.both)));
   const SLOTS = [["primary","Main colour","Buttons, links and highlights everywhere"],["secondary","Second colour","Background glows and marked numbers"],["accent","Accent colour","Small touches: stars, dots and lines"]];
   const pick = (hex) => { const c = bkParseColor(hex); if(!c) return; setKit(k=>({...k,[slot]:c})); const i = SLOTS.findIndex(x=>x[0]===slot); if(i<SLOTS.length-1) setSlot(SLOTS[i+1][0]); };
   const dirty = ["primary","secondary","accent","headingFont","bodyFont"].some(f=>String(kit[f]||"")!==String((f==="primary"?startColor:k0[f])||""));
@@ -12220,7 +12229,7 @@ const wdFmt=(iso)=>{ try{ return new Date(iso).toLocaleDateString("en-US",{month
 // WN-MIRROR-START
 const WN_S=(v)=>String(v==null?"":v).trim();
 const wnIntake=(cl)=>((cl&&cl.websiteIntake&&typeof cl.websiteIntake==="object")?cl.websiteIntake:{});
-const wnPhotos=(cl)=>((cl&&cl.mediaLibrary)||[]).filter(m=>m&&m.category==="photo").length;
+const wnPhotos=(cl)=>((cl&&cl.mediaLibrary)||[]).filter(m=>m&&(m.category==="photo"||(m.category==="logo"&&m.both))).length;
 const WN_NEEDS=[
   {id:"logo",title:"Your logo",where:"photos",ask:"Do you have a logo? Send me the best file you've got. A PNG with no background is perfect.",tip:"It goes at the top of every page. No logo yet? We'll set your business name in a clean typeface instead.",done:(cl)=>((cl&&cl.mediaLibrary)||[]).some(m=>m&&m.category==="logo")},
   {id:"photos",title:"5 to 10 photos of your work",where:"photos",ask:"Can you send me 5 to 10 photos of real jobs? Before and afters, you and your team, your truck or shop.",tip:"Real photos win more customers than stock ones. Phone photos are fine. Until yours arrive, we use stock photos.",done:(cl)=>wnPhotos(cl)>=5,progress:(cl)=>`${Math.min(wnPhotos(cl),10)} of 5 sent`},
@@ -14693,6 +14702,23 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
       setCallTrack(s=>({...s,busy:false,error:err.message||"Release failed"}));
     }
   };
+  // Photo, logo, or both, switched right on the image (Bryson, 2026-11-30: "an easy way to move images from regular
+  // images to logo and vise versa ... use one image for both"). The server makes the change and says where the logo now
+  // points, and this screen takes all three back so its next save can't undo it. KB media-image-use.
+  const handleMediaUse = async (m, use) => {
+    setMediaBusy(m.path); setMediaErr(null);
+    try {
+      const r = await fetch(`/.netlify/functions/media?action=use&token=${encodeURIComponent(client.portalToken)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:m.path,use})});
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok||!d.ok) throw new Error(d.error||"That did not save. Try again.");
+      const next = {...client, mediaLibrary:d.mediaLibrary||[], brand:d.brand||{}};
+      if(d.brandLogo) next.brandLogo = d.brandLogo; else delete next.brandLogo;
+      onUpdate(next);
+      setMediaBusy(null);
+    } catch (err) {
+      setMediaBusy(null); setMediaErr(err.message||"That did not save. Try again.");
+    }
+  };
   const handleDeleteMedia = async (m) => {
     if(!window.confirm(`Delete "${m.label}" from ${client.name}'s media library? The file is removed for good — the client loses it too.`)) return;
     setMediaBusy(m.path); setMediaErr(null);
@@ -14700,7 +14726,9 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
       const r = await fetch(`/.netlify/functions/media?action=delete&token=${encodeURIComponent(client.portalToken)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:m.path})});
       const d = await r.json();
       if(!r.ok||!d.ok) throw new Error(d.error||"Delete failed");
-      onUpdate({...client, mediaLibrary:d.mediaLibrary||[]});
+      const next = {...client, mediaLibrary:d.mediaLibrary||[], ...(d.brand?{brand:d.brand}:{})};
+      if(d.brandLogo) next.brandLogo = d.brandLogo; else if(d.brand) delete next.brandLogo;
+      onUpdate(next);
       setMediaBusy(null);
     } catch (err) {
       setMediaBusy(null); setMediaErr(err.message||"Delete failed");
@@ -15093,7 +15121,7 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
                 <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6}}>{isHouse(client)?"No media uploaded yet. Your /get-started landing page already uses your site's branding; upload photos or video here if you want them on hand for ad creatives.":`Nothing uploaded yet — ${client.name} adds photos, logo, and video from the My Info tab of their portal. Files will show up here.`}</div>
               ) : (
                 <div>
-                  <div style={{fontSize:11,color:C.textMuted,marginBottom:10,lineHeight:1.6}}>Everything {client.name} has uploaded. The AI picks what it needs from here — it's never required to use all of it. Deleting removes the file for good, on both sides.</div>
+                  <div style={{fontSize:11,color:C.textMuted,marginBottom:10,lineHeight:1.6}}>Everything {client.name} has uploaded. The AI picks what it needs from here — it.s never required to use all of it. Photo, Logo or Both on each picture changes how it.s used (Both makes it the logo and keeps it as a photo). Deleting removes the file for good, on both sides.</div>
                   {mediaErr&&<div style={{fontSize:11,color:C.red,marginBottom:8}}>{mediaErr}</div>}
                   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
                     {(client.mediaLibrary||[]).map(m=>(
@@ -15103,10 +15131,19 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
                           : <a href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt={m.label} style={{width:"100%",height:110,objectFit:"cover",display:"block",backgroundColor:"rgba(255,255,255,.04)"}}/></a>}
                         <div style={{padding:"7px 9px"}}>
                           <div style={{display:"flex",alignItems:"center",gap:5,marginBottom:3}}>
-                            <span style={{fontSize:8,fontWeight:700,textTransform:"uppercase",letterSpacing:".04em",color:C.gold,backgroundColor:"rgba(200,168,75,.1)",border:"1px solid rgba(200,168,75,.2)",borderRadius:5,padding:"1px 5px",flexShrink:0}}>{m.category}</span>
+                            <span style={{fontSize:8,fontWeight:700,textTransform:"uppercase",letterSpacing:".04em",color:C.gold,backgroundColor:"rgba(200,168,75,.1)",border:"1px solid rgba(200,168,75,.2)",borderRadius:5,padding:"1px 5px",flexShrink:0}}>{m.both?"logo + photo":m.category}</span>
                             {m.uploadedAt&&<span style={{fontSize:9,color:C.textMuted}}>{new Date(m.uploadedAt).toLocaleDateString("en-US",{month:"short",day:"numeric"})}</span>}
                           </div>
                           <div style={{fontSize:10.5,color:C.textDim,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",marginBottom:6}}>{m.label}</div>
+                          {(m.category==="photo"||m.category==="logo")&&(
+                            <div role="group" aria-label="Use this image as" style={{display:"flex",gap:3,marginBottom:5}}>
+                              {[["photo","Photo"],["logo","Logo"],["both","Both"]].map(([v,l])=>{ const on = (m.both?"both":m.category)===v; return (
+                                <button key={v} onClick={()=>!on&&handleMediaUse(m,v)} disabled={mediaBusy===m.path} aria-pressed={on}
+                                  title={v==="both"?"Use it as the logo AND as one of their photos":v==="logo"?"Use it as their logo":"Use it as one of their photos"}
+                                  style={{flex:1,padding:"4px 0",fontSize:10,fontWeight:700,borderRadius:6,cursor:on?"default":"pointer",
+                                    border:`1px solid ${on?C.gold:C.border}`,backgroundColor:on?"rgba(200,168,75,.16)":"transparent",color:on?C.gold:C.textDim}}>{l}</button>); })}
+                            </div>
+                          )}
                           {looksLikeScreenshot(m)&&(
                             <div style={{fontSize:9.5,color:C.amber,lineHeight:1.5,marginBottom:6}}>
                               Looks like a phone screenshot ({m.w}x{m.h}). It will show the whole screen on their page. Ask for the photo itself.

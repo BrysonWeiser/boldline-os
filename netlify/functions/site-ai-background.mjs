@@ -4,6 +4,7 @@
 // `data.siteAiJob` (server-owned; the OS never saves over it) and the OS polls site-ai-poll for it.
 // POST { clientId, jobId, messages: [{role, text}], draft } with the owner's session.
 // 🔴 It never touches the website itself: it returns a new DRAFT, which the OS previews and he chooses to save.
+import { isPhotoImg } from "../lib/media-roles.mjs";
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
@@ -39,7 +40,7 @@ export default async (req) => {
   const d0 = body.draft || {};
   const draft = { content: d0.content || (cl.website || {}).content || {}, layout: d0.layout || {}, blocks: Array.isArray(d0.blocks) ? d0.blocks : [], photoPick: d0.photoPick || {} };
   const photos = [
-    ...((cl.mediaLibrary || []).filter((m) => m && m.category === "photo" && /^https:\/\//.test(m.url || "")).map((m) => ({ url: m.url, own: true, label: String(m.label || "").slice(0, 60) }))),
+    ...((cl.mediaLibrary || []).filter((m) => isPhotoImg(m) && /^https:\/\//.test(m.url || "")).map((m) => ({ url: m.url, own: true, label: String(m.label || "").slice(0, 60) }))),
     ...((((cl.website || {}).stock) || []).filter((x) => x && /^https:\/\//.test(x.url || "")).map((x) => ({ url: x.url, own: false, label: String(x.alt || "").slice(0, 60) }))),
   ];
   const layout = homeLayout({ ...cl, website: { ...(cl.website || {}), layout: draft.layout, blocks: draft.blocks } });
