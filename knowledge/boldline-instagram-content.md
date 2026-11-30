@@ -45,3 +45,9 @@ steps given; collaborator must accept from the invited account.
   $1,500 + $100/mo or free on Complete $500/mo -> $375, DM "WEBSITE"), FAQ (3: qualified lead, $500/mo ad minimum,
   you own the ad account, locked in?, nationwide, DM), About (2: his face "Hey, I'm Bryson", system + human check).
   Covers: gold ring icons (checklist, browser, ?, B). Old "Clients"/"Results" highlights to be deleted.
+- 2026-11-30 TikTok (@bryson.weiser, personal: 84 followers, 0 likes, bio "az / instagram - brysonweiser"). Bio
+  options given (TikTok limit 80 chars): "I help service businesses get more calls / Founder, BoldLine Media | AZ" (pick),
+  "Founder, BoldLine Media / Ads for service businesses. Pay per lead. / AZ", "Building an agency that almost runs
+  itself / Ads for service businesses | AZ". Name -> "Bryson | BoldLine Media"; link Instagram via Edit profile instead
+  of typing it; website link needs a Business account (Settings and privacy > Account > Switch to Business account).
+  Highlights resend scheduled 6pm Phoenix (trig_018Cqm2enpUeuHfLJiKPnZDS).
