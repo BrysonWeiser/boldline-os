@@ -11034,6 +11034,9 @@ function HealthPrivacyCard({client,onUpdate}){
 
 // Google's photo kinds, as the card names them. Mirror of PHOTO_CATS in netlify/lib/gbp.mjs (verify-google-listing).
 const GBP_PHOTO_CATS = { ADDITIONAL: "Photo", PRODUCT: "Our work", AT_WORK: "At work", TEAMS: "Team", INTERIOR: "Inside", EXTERIOR: "Outside", COVER: "Cover photo", LOGO: "Logo" };
+// What Google did with words its health policy flagged during a campaign build (google-ads.mjs policyRetryPlan).
+const gPolicyNote = (r) => { const p = r && r.policy; if(!p) return "";
+  return `${p.review&&p.review.length?` Google flagged ${p.review.length===1?"one keyword":"some keywords"} for its health-ad review (${p.review.join(", ")}), so they were sent with a review request and run once Google approves them, usually within a day or two.`:""}${p.dropped&&p.dropped.length?` Google won't allow ${p.dropped.join(", ")} at all, so ${p.dropped.length===1?"it was":"they were"} left out.`:""}`; };
 function GoogleListingCard({client}){
   const [st,setSt] = useState(null);            // {ready, connected, email}
   const [link,setLink] = useState(client.gbp||null);
@@ -13408,7 +13411,7 @@ function AudienceAdPlanCard({client, onUpdate}) {
         const gcid=String(r.campaignResourceName||"").split("/").pop();
         queue("google", gcid, name, daily);
         setState("done");
-        setMsg(`Built and paused: ${r.adGroupsCreated||groups.length} ad group${(r.adGroupsCreated||groups.length)===1?"":"s"}, ${r.keywordsCreated||0} keywords, pointed at your ${chosen.label} page. It is in your Alerts — approve it there to go live. Nothing spends until you do.`);
+        setMsg(`Built and paused: ${r.adGroupsCreated||groups.length} ad group${(r.adGroupsCreated||groups.length)===1?"":"s"}, ${r.keywordsCreated||0} keywords, pointed at your ${chosen.label} page.${typeof gPolicyNote==="function"?gPolicyNote(r):""} It is in your Alerts — approve it there to go live. Nothing spends until you do.`);
       }else{
         const d = await adGenBackground({ action:"meta", ...brief });
         const vs = (d&&d.variants)||[];
@@ -18251,7 +18254,7 @@ function GoogleLaunchCard({client, onUpdate, platformCount}) {
       // The build refuses a negative that would block the landing page's own offer.
       // Said out loud, or he keeps a block he believes is in place and is not.
       const refused=(d.negativesRefused||[]);
-      setState("done"); setMsg(`✓ Campaign created PAUSED — ${d.adGroupsCreated||1} ad group${(d.adGroupsCreated||1)===1?"":"s"} (${(d.adGroupNames||[]).join(", ")}), ${d.keywordsCreated} keyword${d.keywordsCreated===1?"":"s"}, targeting ${(d.locationsTargeted||[]).join(", ")||"—"}${d.negativeKeywordsCreated?`, ${d.negativeKeywordsCreated} negative keywords`:""}.${missed.length?` ⚠ Google did not recognise: ${missed.join(", ")} — these are NOT targeted.`:""}${refused.length?` Not blocked, on purpose: ${refused.join(", ")} — those words also appear in "free quote", which is the button on the landing page this campaign points at.`:""} It's in your Alerts now — approve it there (or use "Your Live Campaigns" above) to go live. Nothing spends until you do.`);
+      setState("done"); setMsg(`✓ Campaign created PAUSED — ${d.adGroupsCreated||1} ad group${(d.adGroupsCreated||1)===1?"":"s"} (${(d.adGroupNames||[]).join(", ")}), ${d.keywordsCreated} keyword${d.keywordsCreated===1?"":"s"}, targeting ${(d.locationsTargeted||[]).join(", ")||"—"}${d.negativeKeywordsCreated?`, ${d.negativeKeywordsCreated} negative keywords`:""}.${typeof gPolicyNote==="function"?gPolicyNote(d):""}${missed.length?` ⚠ Google did not recognise: ${missed.join(", ")} — these are NOT targeted.`:""}${refused.length?` Not blocked, on purpose: ${refused.join(", ")} — those words also appear in "free quote", which is the button on the landing page this campaign points at.`:""} It's in your Alerts now — approve it there (or use "Your Live Campaigns" above) to go live. Nothing spends until you do.`);
       const gcid=String(d.campaignResourceName||"").split("/").pop();
       if(gcid&&onUpdate){
         const upd={...client, pendingActions:[

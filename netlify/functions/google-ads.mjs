@@ -604,6 +604,51 @@ async function resolveLanguages(accessToken, customerId, names) {
   return { resourceNames: [...new Set(resourceNames)], unresolved };
 }
 
+// ── 🔴 GOOGLE'S POLICY FLAGS ARE A REVIEW REQUEST, NOT A WALL (Bryson, 2026-11-30, building Springbok's campaign:
+// "createCampaign: A policy was violated ... trigger: chiropractic adjustment"). Health words trip Google's healthcare
+// policy check, and Google marks most of those flags EXEMPTIBLE: its own screens offer "request an exception", and the
+// keyword or ad then runs after a human review. The atomic mutate used to throw the whole build away on the first one.
+// Now: an exemptible keyword flag is sent with an exemption request (`exemptPolicyViolationKeys`), an exemptible ad
+// finding with `policyValidationParameter.ignorablePolicyTopics`, and a keyword Google says can NEVER run is dropped
+// (an ad that can never run is not dropped: that error still surfaces, because an ad group without its ad is useless).
+// Pure, so the test can feed it Google's real error shape. Returns { ops, notes } or null when nothing is fixable.
+export function policyRetryPlan(mutateOperations, data) {
+  const failure = data && data.error && data.error.details && data.error.details[0];
+  const errs = (failure && failure.errors) || [];
+  if (!errs.length) return null;
+  const ops = mutateOperations.map((o) => JSON.parse(JSON.stringify(o)));
+  const drop = new Set(); const notes = { review: [], dropped: [] };
+  for (const e of errs) {
+    const code = e.errorCode || {};
+    const i = (((e.location && e.location.fieldPathElements) || []).find((f) => /mutate_?operations/i.test(f.fieldName || "") && f.index != null) || {}).index;
+    if (i == null || !ops[i]) return null;                       // something we can't place: surface it as before
+    const d = e.details || {};
+    if (code.policyViolationError && ops[i].adGroupCriterionOperation) {
+      const v = d.policyViolationDetails || {};
+      const word = (v.key && v.key.violatingText) || (e.trigger && e.trigger.stringValue) || "";
+      if (v.isExemptible && v.key) {
+        const op = ops[i].adGroupCriterionOperation;
+        op.exemptPolicyViolationKeys = [...(op.exemptPolicyViolationKeys || []), v.key];
+        notes.review.push(word);
+      } else { drop.add(i); notes.dropped.push(word); }
+    } else if (code.policyFindingError && ops[i].adGroupAdOperation) {
+      const entries = ((d.policyFindingDetails && d.policyFindingDetails.policyTopicEntries) || []);
+      if (!entries.length) return null;
+      const op = ops[i].adGroupAdOperation;
+      const topics = new Set(((op.policyValidationParameter || {}).ignorablePolicyTopics) || []);
+      entries.forEach((t) => t && t.topic && topics.add(t.topic));
+      op.policyValidationParameter = { ...(op.policyValidationParameter || {}), ignorablePolicyTopics: [...topics] };
+      notes.review.push(`an ad (${entries.map((t) => t.topic).filter(Boolean).join(", ")})`);
+    } else return null;                                          // not a policy flag: a real error, surface it
+  }
+  // Never drop an ad group's LAST keyword: a group with none can't serve, so that surfaces instead.
+  const keptPerGroup = new Map();
+  ops.forEach((o, i) => { const g = o.adGroupCriterionOperation && o.adGroupCriterionOperation.create && o.adGroupCriterionOperation.create.adGroup;
+    if (g && !o.adGroupCriterionOperation.create.negative && !drop.has(i)) keptPerGroup.set(g, (keptPerGroup.get(g) || 0) + 1); });
+  for (const i of drop) { const g = ops[i].adGroupCriterionOperation.create.adGroup; if (!keptPerGroup.get(g)) return null; }
+  return { ops: ops.filter((_, i) => !drop.has(i)), notes };
+}
+
 // ── Create a full Search campaign, ALL PAUSED ─────────────────────────────────
 // One atomic googleAds:mutate using temp (negative) resource names so budget →
 // campaign → location + language + negative criteria → ad group → responsive
@@ -830,10 +875,18 @@ export async function createCampaign(accessToken, p) {
     }),
   ];
 
-  const resp = await fetch(`${ADS_BASE}/customers/${cid}/googleAds:mutate`, {
-    method: "POST", headers: baseHeaders(accessToken), body: JSON.stringify({ mutateOperations }),
-  });
-  const data = await resp.json().catch(() => ({}));
+  // Up to two retries for Google's policy flags (see policyRetryPlan): ask for review, or drop a keyword that can never run.
+  let ops = mutateOperations, resp, data; const policy = { review: [], dropped: [] };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    resp = await fetch(`${ADS_BASE}/customers/${cid}/googleAds:mutate`, {
+      method: "POST", headers: baseHeaders(accessToken), body: JSON.stringify({ mutateOperations: ops }),
+    });
+    data = await resp.json().catch(() => ({}));
+    if (resp.ok || attempt === 2) break;
+    const plan = policyRetryPlan(ops, data);
+    if (!plan) break;
+    ops = plan.ops; policy.review.push(...plan.notes.review); policy.dropped.push(...plan.notes.dropped);
+  }
   if (!resp.ok) {
     // Full failure to the function log: a campaign build that fails on the tenth
     // operation is very hard to reason about from one surfaced line.
@@ -844,6 +897,7 @@ export async function createCampaign(accessToken, p) {
   const results = data.mutateOperationResponses || [];
   const rn = (key) => { const r = results.find((x) => x && x[key]); return r && r[key] && r[key].resourceName; };
   return {
+    ...(policy.review.length || policy.dropped.length ? { policy: { review: [...new Set(policy.review)], dropped: [...new Set(policy.dropped)] } } : {}),
     campaignResourceName: rn("campaignResult"),
     budgetResourceName: rn("campaignBudgetResult"),
     adGroupResourceName: rn("adGroupResult"),
