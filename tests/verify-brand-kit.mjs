@@ -114,6 +114,13 @@ ok("🔴 the card is on his businesses' Overview tab, and every client's Assets 
 ok("reading a brand file works for every client; the customer-email actions follow the customer-email rules", /if \(body\.action !== "read-brand" && !customerEmailsSetupAllowed\(row\.data\)\)/.test(src("netlify/functions/biz-email.mjs")));
 ok("no emojis in the card", !/[\u{1F300}-\u{1FAFF}]/u.test(UI.slice(UI.indexOf("function BrandKitCard("), UI.indexOf("// ─── CUSTOMER EMAILS"))));
 
+// 🔴 Bryson, 2026-12-01: picked several photos on his phone, pressed the checkmark, and nothing uploaded. The picker's
+// file list is LIVE: clearing the input (so the same file can be picked again) empties it, so the list has to be copied
+// first. A single file was always safe because it was taken out before the clear.
+ok("🔴 several photos picked at once are copied before the picker is cleared",
+  /const f = multiple \? \[\.\.\.\(e\.target\.files\|\|\[\]\)\] : e\.target\.files\[0\]; e\.target\.value="";/.test(UI)
+  && !/multiple \? e\.target\.files :/.test(UI));
+
 if (fails.length) console.log(fails.map((f) => "  FAIL  " + f).join("\n"));
 console.log(`verify-brand-kit: ${pass} passed, ${fails.length} failed`);
 process.exit(fails.length ? 1 : 0);
