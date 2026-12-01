@@ -121,6 +121,15 @@ ok("🔴 several photos picked at once are copied before the picker is cleared",
   /const f = multiple \? \[\.\.\.\(e\.target\.files\|\|\[\]\)\] : e\.target\.files\[0\]; e\.target\.value="";/.test(UI)
   && !/multiple \? e\.target\.files :/.test(UI));
 
+// 🔴 Bryson, 2026-12-01: "i just uploaded 6 photos and now the whole os is laggy". Full-size phone photos, stored as-is
+// and shown at full size even as tiny previews. KB os-photo-weight.
+ok("🔴 a photo is shrunk before it uploads (logos and other files are not)", /const file = category === "photo" \? await osShrinkPhoto\(file0\) : file0;/.test(UI)
+  && /Math\.min\(1, 2000 \/ Math\.max\(bm\.width, bm\.height\)\)/.test(UI) && /k === 1 && blob\.size >= file\.size/.test(UI));
+ok("🔴 previews ask storage for a small copy, never the full photo", (UI.match(/typeof osThumb==="function"\?osThumb\(/g) || []).length >= 7
+  && !/<img key=\{m\.path\} src=\{m\.url\}/.test(UI));
+const SR = src("netlify/lib/site-render.mjs");
+ok("a client's website serves their photos at a sensible size", /url: sitePhoto\(httpsUrl\(m\.url\)\)/.test(SR) && /width=1600&height=1600&resize=contain/.test(SR));
+
 if (fails.length) console.log(fails.map((f) => "  FAIL  " + f).join("\n"));
 console.log(`verify-brand-kit: ${pass} passed, ${fails.length} failed`);
 process.exit(fails.length ? 1 : 0);

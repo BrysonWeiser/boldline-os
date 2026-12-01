@@ -26,6 +26,8 @@ const ok = (name, cond, extra) => { if (cond) { pass++; return; } fail++; consol
 const TOKEN = "abcdefghijklmnopqrstuvwx";
 const PID = "11111111-2222-4333-8444-555555555555";
 const STORE = "https://ahcrpxuwdyrxlethpdns.supabase.co/storage/v1/object/public/client-media/";
+// Their photos are served through storage's resizer (KB os-photo-weight), so the page carries the resized address.
+const shown = (n) => photo(n).url.replace("/object/public/", "/render/image/public/");
 const photo = (n) => ({ kind: "photo", url: `${STORE}demo/p-${PID}/${n}.jpg`, path: `demo/p-${PID}/${n}.jpg`, at: "2026-11-05T20:00:00Z" });
 const video = (n, tall) => ({ kind: "video", url: `${STORE}demo/p-${PID}/${n}.mp4`, path: `demo/p-${PID}/${n}.mp4`, tall, at: "2026-11-05T20:00:00Z" });
 const prospect = (media) => ({ id: PID, name: "Tint Ninja", niche: "Window tint", area: "Gilbert, AZ", status: "new",
@@ -35,7 +37,7 @@ const prospect = (media) => ({ id: PID, name: "Tint Ninja", niche: "Window tint"
 // ── 1. On the page ──────────────────────────────────────────────────────────────────────────────────────────────────
 {
   const html = fn.renderDemo(prospect([photo("a"), photo("b"), video("v1", true), video("v2", false)]), "", { host: lib.DEMO_HOST }).html;
-  const iA = html.indexOf(photo("a").url), iStock = html.indexOf("images.pexels.com/photos/1/stock.jpg");
+  const iA = html.indexOf(shown("a")), iStock = html.indexOf("images.pexels.com/photos/1/stock.jpg");
   ok("🔴 their own photos are on the demo, in front of the stock photos", iA > 0 && (iStock < 0 || iA < iStock), `${iA} vs ${iStock}`);
   ok("🔴 their videos get a section of their own, named for them", /Tint Ninja at work/.test(html) && html.includes(`<video src="${video("v1").url}"`) && html.includes(`<video src="${video("v2").url}"`));
   ok("🔴 a phone video (reel, TikTok) is shown tall, a wide one wide, side by side", /aspect-ratio:9\/16"><video src="[^"]*v1\.mp4"/.test(html) && /aspect-ratio:16\/9"><video src="[^"]*v2\.mp4"/.test(html) && /class="grid g2"/.test(html));
@@ -45,7 +47,7 @@ const prospect = (media) => ({ id: PID, name: "Tint Ninja", niche: "Window tint"
   for (const t of ["cinematic", "editorial"]) {
     const p = prospect([photo("a"), video("v1", true)]); p.data.demoSite.theme = t;
     const h = fn.renderDemo(p, "", { host: lib.DEMO_HOST }).html;
-    ok(`the ${t} design shows them too`, h.includes(photo("a").url) && h.includes(video("v1").url));
+    ok(`the ${t} design shows them too`, h.includes(shown("a")) && h.includes(video("v1").url));
   }
   const pc = lib.pitchClientOf({ id: "c1", data: { name: "Springbok Wellness", mediaLibrary: [{ category: "logo", url: "https://x.com/logo.png" }, { category: "photo", url: "https://x.com/ad.jpg" }] } },
     { media: [photo("p1"), video("v9", true)] });
