@@ -232,9 +232,14 @@ const realReviews = (cl) => (((cl && cl.website && cl.website.reviews) || []).sl
   .map((r) => ({ name: clean(r.name, 50), text: clean(r.text, 600), stars: Math.max(1, Math.min(5, Math.round(Number(r && r.stars) || 5))) }))
   .filter((r) => r.name && r.text));
 
+// A photo straight off a phone is 3 to 12 MB; served as-is it makes the site slow on the very phones its visitors use.
+// Our own stored photos go through storage's resizer at 1600px (the same thing the landing page does, KB
+// landing-image-weight). Anything not in our storage is left exactly as it is. KB os-photo-weight.
+const sitePhoto = (u) => { const mark = "/storage/v1/object/public/", i = u.indexOf(mark);
+  return i < 0 || /\.(svg|gif)$/i.test(u) ? u : u.slice(0, i) + "/storage/v1/render/image/public/" + u.slice(i + mark.length) + "?width=1600&height=1600&resize=contain&quality=78"; };
 // Photos: the client's own first, then the background images picked for the site.
 function photosFor(cl) {
-  const own = ((cl && cl.mediaLibrary) || []).filter((m) => isPhotoImg(m) && httpsUrl(m.url)).map((m) => ({ url: httpsUrl(m.url), alt: clean(m.label || "", 80), own: true }));
+  const own = ((cl && cl.mediaLibrary) || []).filter((m) => isPhotoImg(m) && httpsUrl(m.url)).map((m) => ({ url: sitePhoto(httpsUrl(m.url)), alt: clean(m.label || "", 80), own: true }));
   const stock = (((cl && cl.website && cl.website.stock) || [])).filter((s) => s && httpsUrl(s.url)).map((s) => ({ url: httpsUrl(s.url), alt: clean(s.alt || "", 80), own: false }));
   return own.concat(stock);
 }

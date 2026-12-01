@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 262 task-keyed entries under `knowledge/`. They surface automatically via the
+> 263 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**262 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**263 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -168,6 +168,9 @@
 - **[media-image-use](../knowledge/media-image-use.md)** &mdash; &#9989; verified &middot; 2026-11-30  
   2026-11-30. Bryson - "I also want an easy way to move images from regular images to logo and vise versa I also want the option to be able to use one image for both the logo and a regular image". Every photo and logo now has a Photo / Logo / Both switch, in the OS Client Media gallery (three buttons per image) and in the client portal's Your Photos & Video list (a dropdown). Both = the image is the logo AND one of their photos. Choosing Logo or Both makes that image THE logo everywhere (website, landing page, emails, portal brand kit). Moving the logo back to Photo hands the logo to the next logo in the library, or leaves none. Deleting the logo does the same. Videos and reviews have no switch.  
   <sub>*task:* switch any uploaded image between photo and logo, or use one image as both the logo and a photo, from the OS or the client portal &nbsp;|&nbsp; *keywords:* photo to logo, logo to photo, both, image use, media-image-use, applyImageUse, isLogoImg, isPhotoImg, logoEntryOf, imageUseOf, dropLogo, action=use, mediaUse, handleMediaUse, brandLogo, mediaLibrary, media-use select</sub>
+- **[os-photo-weight](../knowledge/os-photo-weight.md)** &mdash; &#9989; verified &middot; 2026-12-01  
+  2026-12-01. Bryson - "i just uploaded 6 photos and now the whole os is laggy". The OS Brand kit upload stored phone photos as-is (3 to 12 MB, 4000+ px) and every OS preview (brand kit strip, Client Media gallery, website builder pickers, Google photos, demo media) loaded the FULL file even at 64px. Now (1) `osShrinkPhoto` shrinks a photo to 2000px JPEG 0.86 in the browser before `bkUpload` sends it (category photo only; logos, SVG, GIF, video untouched; measured 5.6 MB -> 0.71 MB), (2) `osThumb(url, w)` rewrites our storage URLs to Supabase's `/render/image/public/` resizer for every preview, (3) site-render's `sitePhoto` serves a client's own website photos at 1600px through the same resizer (the landing page already did, KB landing-image-weight). Photos already uploaded are fixed by (2) and (3) without re-uploading.  
+  <sub>*task:* keep the OS fast after photos are uploaded - shrink photos before upload, show small previews, serve website photos at a sensible size &nbsp;|&nbsp; *keywords:* laggy, slow, photos, upload, osShrinkPhoto, osThumb, sitePhoto, render/image, resizer, thumbnail, preview, phone photo size, bkUpload</sub>
 
 ## Client Portal
 
