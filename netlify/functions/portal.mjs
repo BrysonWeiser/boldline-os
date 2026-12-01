@@ -15,7 +15,8 @@ import { websitePortalHTML, WEBSITE_PORTAL_JS, hasWebsite } from "../lib/portal-
 import { cleanIntake, needsStatus } from "../lib/website-needs.mjs";
 import { summarize } from "../lib/site-stats.mjs";
 import { supabaseStore, loadIndex, loadPost, setHeld, applyEdit } from "../lib/site-blog.mjs";
-import { termsOf, websiteAgreementHTML, dealOf, isSigned, agreementLive, tierIncludes, buildTotal, monthlyTotal, fullyPaid } from "../lib/website-deal.mjs";
+import { termsOf, websiteAgreementHTML, dealOf, isSigned, agreementLive, tierIncludes, buildTotal, monthlyTotal, fullyPaid, completeCovered } from "../lib/website-deal.mjs";
+import { agreedAddOns } from "../lib/addon-billing.mjs";
 import { publicSiteUrl } from "../lib/site-domain.mjs";
 import { dispatchAlert } from "../lib/alerts-shared.mjs";
 import { customerPayCardHTML, CUSTOMER_PAY_JS } from "../lib/portal-payments.mjs";
@@ -688,8 +689,10 @@ const makePortalHTML = (cl, pkg, notice, site = null) => {
   // 🔴 A WEBSITE-ONLY CLIENT'S ACCOUNT TAB SPEAKS ABOUT THEIR WEBSITE (Bryson, 2026-10-09). It used to show the ads
   // package ("Your Package: —"), an ad budget and the ADS agreement marked "Expired", none of which they ever had.
   const wMoney = (n) => `$${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
-  const wT = webOnly ? termsOf(cl) : null;
-  const websitePlanHTML = webOnly ? (() => {
+  // An ads client with a website agreement out or signed gets the same website card inside Your Package (below).
+  const hasWebDeal = webOnly || agreementLive(cl) || isSigned(cl);
+  const wT = hasWebDeal ? termsOf(cl) : null;
+  const websitePlanCard = hasWebDeal ? (() => {
     const inc = tierIncludes(wT), pages = inc.basePages + wT.extraPages;
     const own = wT.mgmt === "own";
     // Bought outright (WA-8, KB demo-sites): theirs to host, so the list says so instead of promising upkeep.
@@ -698,13 +701,28 @@ const makePortalHTML = (cl, pkg, notice, site = null) => {
       wT.mgmt === "hosting" ? "Changes after launch are quoted first (hosting only)" : `Up to ${inc.careEdits} small changes a month once it's live`, "Your own web address connected, and kept working",
       wT.blog ? `A blog with about ${wT.blogPosts} new articles a month` : "", wT.emailSetup ? "Business email set up on your own address" : "",
       wT.tier === "signature" ? "Designed around your own brand: your colours, fonts and layout" : ""].filter(Boolean);
-    return '<details class="acc"><summary><div><div class="at">Your Website Plan</div><div class="as">What you are on, and what it includes.</div></div><span class="car">&#9654;</span></summary><div class="abody"><div><div class="card">'
+    return '<div class="card">'
       + `<div class="lbl">${wT.tier === "signature" ? "Signature website" : "Website"}</div>`
       + `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><div class="stat"><div class="lbl">To build</div><div style="font-size:16px;font-weight:800;color:#F5F3ED">${wMoney(buildTotal(wT))}</div></div><div class="stat"><div class="lbl">Monthly</div><div style="font-size:16px;font-weight:800;color:#F5F3ED">${monthlyTotal(wT) > 0 ? `${wMoney(monthlyTotal(wT))}/mo` : wT.mgmt === "own" ? "None, it's yours" : "Waived"}</div></div></div>`
       + items.map((x) => `<div style="display:flex;gap:9px;padding:6px 0;font-size:13.5px;color:#D1D5DB;line-height:1.5"><span style="color:#10B981;flex-shrink:0">&#10003;</span><span>${x}</span></div>`).join("")
       + '<div style="font-size:12px;color:#8A90A2;margin-top:10px;line-height:1.6">Payments and anything due are on the Website tab.</div>'
-      + "</div></div></div></details>";
+      + "</div>";
   })() : "";
+  // 🔴 YOUR PACKAGE LISTS EVERYTHING THEY HAVE (Bryson, 2026-12-01: "for the clients portal make sure under 'your
+  // package' it also shows any other things they have like if they also have a website"). Before this an ads client's
+  // Package section showed only the ads package, even after they signed for a website or Google profile care. Now it
+  // also lists their website (its own plan, or included in Complete) and every add-on in a signed agreement. KB
+  // portal-package-all.
+  const pkgCard = (label, sub, items, note) => `<div class="card"><div class="lbl">${label}</div>${sub ? `<div style="font-size:12.5px;color:#C8A84B;margin-bottom:10px">${sub}</div>` : ""}`
+    + items.map((x) => `<div style="display:flex;gap:9px;padding:6px 0;font-size:13.5px;color:#D1D5DB;line-height:1.5"><span style="color:#10B981;flex-shrink:0">&#10003;</span><span>${x}</span></div>`).join("")
+    + (note ? `<div style="font-size:12px;color:#8A90A2;margin-top:10px;line-height:1.6">${note}</div>` : "") + "</div>";
+  const completeWebCard = !webOnly && completeCovered(cl) && cl.contractSigned
+    ? pkgCard("Website", "Included in your Complete plan", ["Built for you, at no extra cost", "Hosting, security and keeping it online", "Looked after as part of your plan"], "Its progress is on the Website tab.") : "";
+  const ADDON_WORDS = { gbp_care: { label: "Google Profile Care", items: ["A new post on your Google profile every week", "Your photos added to your profile", "Your hours and details kept up to date"] } };
+  const addOnCards = agreedAddOns(cl).map((a) => { const w = ADDON_WORDS[a.id]; return w ? pkgCard(w.label, `${wMoney(a.monthly)}/mo, billed on its own`, w.items, "") : ""; }).join("");
+  const extrasHTML = (!webOnly && hasWebDeal ? websitePlanCard : "") + completeWebCard + addOnCards;
+  const websitePlanHTML = webOnly ? '<details class="acc"><summary><div><div class="at">Your Website Plan</div><div class="as">What you are on, and what it includes.</div></div><span class="car">&#9654;</span></summary><div class="abody"><div>'
+    + websitePlanCard + extrasHTML + "</div></div></details>" : "";
   // 🔴 EVERY AGREEMENT IN ITS OWN CATEGORY (Bryson, 2026-11-30: "make sure any agreement that is signed website ads etc
   // is put into its own respective category under the clients agreements page"). Before this the portal showed the
   // website agreement ONLY to website-only clients, so an ads client who then signed a website agreement could not see
@@ -807,7 +825,7 @@ const makePortalHTML = (cl, pkg, notice, site = null) => {
     + (webOnly ? websitePlanHTML : ('<details class="acc"><summary><div><div class="at">Your Package</div><div class="as">What you are on, and what it includes.</div></div><span class="car">&#9654;</span></summary><div class="abody">'
     + '<div><div class="card"><div class="lbl">Your Package: ' + ((pkg && pkg.name) || "—") + '</div><div style="font-size:12.5px;color:#C8A84B;margin-bottom:12px">' + ((pkg && pkg.platform) || "") + (!pkg ? "" : planOf(cl) === "complete" ? (planPrepayOf(cl) && planFeeNowOf(cl) === planFeeOf(cl)
       ? " · Complete plan, first year paid up front ($" + planPrepayOf(cl).total.toLocaleString() + "), plus " + RW.per + " billed monthly ($" + planFeeAfterTermOf(cl).toLocaleString() + "/mo after your first year)"
-      : " · Complete plan, $" + planFeeNowOf(cl).toLocaleString() + "/mo plus " + RW.per + (planFeeAfterTermOf(cl) < planFeeNowOf(cl) ? " ($" + planFeeAfterTermOf(cl).toLocaleString() + "/mo after your first year)" : "")) : noMinimumTerms(cl) ? " · No monthly fee, you pay " + RW.per : " · $" + minimumOf(cl, pkg).toLocaleString() + "/mo minimum") + "</div>" + fHTML + (exclFeats.length > 0 ? '<div style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06)"><div class="lbl">Unlocks As You Scale</div>' + uHTML + "</div>" : "") + "</div>" + upgSection + "</div>" + "</div></details>"))
+      : " · Complete plan, $" + planFeeNowOf(cl).toLocaleString() + "/mo plus " + RW.per + (planFeeAfterTermOf(cl) < planFeeNowOf(cl) ? " ($" + planFeeAfterTermOf(cl).toLocaleString() + "/mo after your first year)" : "")) : noMinimumTerms(cl) ? " · No monthly fee, you pay " + RW.per : " · $" + minimumOf(cl, pkg).toLocaleString() + "/mo minimum") + "</div>" + fHTML + (exclFeats.length > 0 ? '<div style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06)"><div class="lbl">Unlocks As You Scale</div>' + uHTML + "</div>" : "") + "</div>" + extrasHTML + upgSection + "</div>" + "</div></details>"))
     + '<details class="acc"><summary><div><div class="at">Your Information</div><div class="as">' + (webOnly ? "Everything we build your website from. Change it any time." : "Everything we build your ads from. Change it any time.") + '</div></div><span class="car">&#9654;</span></summary><div class="abody">'
     + `<div>`
     + `<div class="card"><div class="lbl">Business Details</div><input class="inp" data-key="contactName" placeholder="Contact Name" value="${esc(cl.contactName || "")}"><input class="inp" data-key="email" placeholder="Email" value="${esc(cl.email || "")}"><input class="inp" data-key="businessPhone" placeholder="Business phone number (for call forwarding)" value="${esc(cl.businessPhone || "")}"><input class="inp" data-key="businessAddress" placeholder="Business Address" value="${esc(cl.businessAddress || "")}"><input class="inp" data-key="campaignSetup.serviceArea" placeholder="Service Area" value="${esc(cs.serviceArea || "")}"></div>`
