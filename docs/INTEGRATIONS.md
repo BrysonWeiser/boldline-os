@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 263 task-keyed entries under `knowledge/`. They surface automatically via the
+> 264 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**263 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**264 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -171,6 +171,9 @@
 - **[os-photo-weight](../knowledge/os-photo-weight.md)** &mdash; &#9989; verified &middot; 2026-12-01  
   2026-12-01. Bryson - "i just uploaded 6 photos and now the whole os is laggy". The OS Brand kit upload stored phone photos as-is (3 to 12 MB, 4000+ px) and every OS preview (brand kit strip, Client Media gallery, website builder pickers, Google photos, demo media) loaded the FULL file even at 64px. Now (1) `osShrinkPhoto` shrinks a photo to 2000px JPEG 0.86 in the browser before `bkUpload` sends it (category photo only; logos, SVG, GIF, video untouched; measured 5.6 MB -> 0.71 MB), (2) `osThumb(url, w)` rewrites our storage URLs to Supabase's `/render/image/public/` resizer for every preview, (3) site-render's `sitePhoto` serves a client's own website photos at 1600px through the same resizer (the landing page already did, KB landing-image-weight). Photos already uploaded are fixed by (2) and (3) without re-uploading.  
   <sub>*task:* keep the OS fast after photos are uploaded - shrink photos before upload, show small previews, serve website photos at a sensible size &nbsp;|&nbsp; *keywords:* laggy, slow, photos, upload, osShrinkPhoto, osThumb, sitePhoto, render/image, resizer, thumbnail, preview, phone photo size, bkUpload</sub>
+- **[photo-subjects](../knowledge/photo-subjects.md)** &mdash; &#9989; verified &middot; 2026-12-01  
+  2026-12-01. Bryson - "I need a section for me and for clients in their client portal to add picture in categories such as owner/employee images, results, customers/clients, building/tools" and "For springbok wellness they added pictures of their clinic but it's being shown as results on the landing page". Each photo now has an optional `subject` (results, team, customers, place). Picked at upload (portal "What are you uploading?" list; OS Brand kit "Photos of:" dropdown beside Upload) and changeable on every photo (portal row dropdown, merged with Logo / Logo and photo; OS Client Media "Shows:" dropdown, amber until sorted). Landing page "See the results" gallery takes only results + unsorted photos; team / customers / building photos get their own section ("Meet the team", "The people we work with", "Take a look inside", or "Get to know us" when mixed). Health practices' results gallery is titled "A closer look". Websites: About page leads with a team photo (then building), the story with a building photo, unless picked by hand. The AI page writer is told what each photo shows.  
+  <sub>*task:* sort photos by what they show (results, owner and team, customers, building and tools) in the OS and client portal, and place them correctly on landing pages and websites &nbsp;|&nbsp; *keywords:* photo categories, photo types, subject, results, team, owner, employees, customers, clients, building, tools, clinic, place, PHOTO_SUBJECTS, subjectOf, isResultsPhoto, aboutGallerySection, photoPicks, OS_PHOTO_SUBJECTS, upSubject, media-cat, USE_OPTS</sub>
 
 ## Client Portal
 

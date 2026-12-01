@@ -38,7 +38,7 @@
 //  5. NO INVENTED PROOF. Reviews are only ever real ones he typed in, or a link to Google. No
 //     fabricated testimonials, counts, ratings or years in business.
 
-import { isPhotoImg, logoEntryOf } from "./media-roles.mjs";
+import { isPhotoImg, logoEntryOf, subjectOf } from "./media-roles.mjs";
 import { termsOf } from "./website-deal.mjs";
 import { bookingOn, bookingConfig, intakeOf, contactWaysOf, shownPhoneOf } from "./booking.mjs";
 import { bookingWidgetHTML, bookingWidgetJS, BOOKING_WIDGET_CSS } from "./booking-widget.mjs";
@@ -239,7 +239,7 @@ const sitePhoto = (u) => { const mark = "/storage/v1/object/public/", i = u.inde
   return i < 0 || /\.(svg|gif)$/i.test(u) ? u : u.slice(0, i) + "/storage/v1/render/image/public/" + u.slice(i + mark.length) + "?width=1600&height=1600&resize=contain&quality=78"; };
 // Photos: the client's own first, then the background images picked for the site.
 function photosFor(cl) {
-  const own = ((cl && cl.mediaLibrary) || []).filter((m) => isPhotoImg(m) && httpsUrl(m.url)).map((m) => ({ url: sitePhoto(httpsUrl(m.url)), alt: clean(m.label || "", 80), own: true }));
+  const own = ((cl && cl.mediaLibrary) || []).filter((m) => isPhotoImg(m) && httpsUrl(m.url)).map((m) => ({ subject: subjectOf(m), url: sitePhoto(httpsUrl(m.url)), alt: clean(m.label || "", 80), own: true }));
   const stock = (((cl && cl.website && cl.website.stock) || [])).filter((s) => s && httpsUrl(s.url)).map((s) => ({ url: httpsUrl(s.url), alt: clean(s.alt || "", 80), own: false }));
   return own.concat(stock);
 }
@@ -1207,6 +1207,10 @@ export function photoPicks(cl, photos) {
   const pk = (cl && cl.website && cl.website.photoPick) || {};
   const out = {};
   PHOTO_SPOTS.forEach(([k]) => { const p = photos.find((x) => x.url === httpsUrl(pk[k])); if (p) out[k] = p; });
+  // Nothing picked by hand: the About page and the story lead with the team, then the building (KB photo-subjects).
+  const of = (...kinds) => kinds.map((k) => photos.find((x) => x.own && x.subject === k)).find(Boolean);
+  if (!out.about) { const p = of("team", "place", "customers"); if (p) out.about = p; }
+  if (!out.story) { const p = of("place", "team"); if (p && (!out.about || p.url !== out.about.url)) out.story = p; }
   return out;
 }
 const videoEmbed = (u) => {

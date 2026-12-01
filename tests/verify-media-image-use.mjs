@@ -52,10 +52,10 @@ ok("landing page: a logo moved to photo is no longer used as the logo", !/old\.p
 // 4. The portal: a picker on every photo and logo, nothing on video.
 const html = _internal.makePortalHTML({ ...both, packageId: "g-growth", portalToken: "t", stage: "onboarding" }, _internal.findPkg("g-growth"));
 const rows = html.match(/<div class="media-item"[\s\S]*?<\/div>/g) || [];
-ok("🔴 the portal shows Photo / Logo / Both on each image, set to what it is now", rows.length === 3 && /data-was="both"[^>]*>[\s\S]*<option value="both" selected>Both<\/option>/.test(rows[0]) && /data-was="logo"/.test(rows[1]));
+ok("🔴 the portal shows Photo / Logo / Both on each image, set to what it is now", rows.length === 3 && /data-was="both"[^>]*>[\s\S]*<option value="both" selected>Logo and photo<\/option>/.test(rows[0]) && /<option value="photo:results">Results<\/option>/.test(rows[0]) && /data-was="logo"/.test(rows[1]));
 ok("…and not on a video", !/media-use/.test(rows[2]) && /media-cat">video</.test(rows[2]));
 ok("a change saves at once and reverts if it can't", /function mediaUse\(sel\)\{[\s\S]*?action=use[\s\S]*?sel\.value=was/.test(html));
-ok("a freshly uploaded photo or logo gets the same picker", /if\(category==='photo'\|\|category==='logo'\)\{catSpan=document\.createElement\('select'\)/.test(html));
+ok("a freshly uploaded photo or logo gets the same picker", /if\(category==='photo'\|\|category==='logo'\)\{var cur=category==='photo'\?'photo:'\+subject:'logo';catSpan=document\.createElement\('select'\)/.test(html));
 ok("the brand kit logo shows the chosen logo, and points the way", /src="[^"]*truck\.jpg"/.test(PB.brandKitCardHTML(both)) && /switch it to Logo, or Both/.test(PB.brandKitCardHTML(both)));
 const words = (html.match(/Saved\. That image[^']*'/g) || []).join(" ");
 ok("no dashes or emojis in what the client reads", words.length > 20 && !/[—–]/.test(words) && !/[\u{1F300}-\u{1FAFF}]/u.test(words));

@@ -1,4 +1,4 @@
-import { isLogoImg, isPhotoImg, logoEntryOf } from "../lib/media-roles.mjs";
+import { isLogoImg, isPhotoImg, logoEntryOf, subjectOf, isResultsPhoto } from "../lib/media-roles.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { findPage, clientForPage } from "../lib/landing-pages-shared.mjs";
@@ -352,7 +352,12 @@ export function renderLandingPage(cl, opts = {}) {
   const allPhotos = media.filter((m) => isPhotoImg(m) && m.url);
   const heroIsUploaded = !!(hero && hero.path && hero.path !== "__web");
   const spareTheHero = allPhotos.length >= 5;
-  const photos = (spareTheHero ? allPhotos.filter((m) => !hero || m.path !== hero.path) : allPhotos).slice(0, 6);
+  // 🔴 ONLY RESULTS IN "SEE THE RESULTS" (Bryson, 2026-12-01: Springbok's clinic photos were "being shown as results").
+  // A photo marked as the team, customers or the building goes in its own section below; unsorted photos stay in the
+  // results gallery exactly as before, so nothing already live disappears. KB photo-subjects.
+  const resultsPool = allPhotos.filter(isResultsPhoto);
+  const photos = (spareTheHero && resultsPool.length >= 5 ? resultsPool.filter((m) => !hero || m.path !== hero.path) : resultsPool).slice(0, 6);
+  const aboutPhotos = allPhotos.filter((m) => subjectOf(m) && subjectOf(m) !== "results").slice(0, 6);
   // 🔴 EVERY DEFAULT IN THIS RENDERER IS A LOCAL SERVICE BUSINESS'S, and on a shop each one is a
   // promise nobody is going to keep. "Get a fast, free quote" on a page selling an $11 bottle is
   // not slightly off, it is describing a different business.
@@ -1027,7 +1032,12 @@ a{color:inherit}
 
   const stepsSection = `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">How it works</div><h2 class="sec-t">Getting started is easy</h2></div><div class="steps">${steps.map((s, i) => `<div class="step reveal" style="transition-delay:${i * 70}ms"><div class="num">${i + 1}</div><h3>${esc(s)}</h3></div>`).join("")}</div></div></section>`;
 
-  const gallerySection = photos.length >= 2 ? `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">Our work</div><h2 class="sec-t">See the results</h2></div><div class="gal ${gridFor(photos.length)}">${photos.map((p, i) => `<div class="gitem reveal" style="transition-delay:${i * 60}ms"><img src="${esc(sized(p.url, 1100))}" alt="${esc(photoAlt(p, cl.name))}"${i < GALLERY_EAGER ? '' : ' loading="lazy"'} decoding="async"></div>`).join("")}</div></div></section>` : "";
+  const galleryOf = (list, kicker, title) => `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">${esc(kicker)}</div><h2 class="sec-t">${esc(title)}</h2></div><div class="gal ${gridFor(list.length)}">${list.map((p, i) => `<div class="gitem reveal" style="transition-delay:${i * 60}ms"><img src="${esc(sized(p.url, 1100))}" alt="${esc(photoAlt(p, cl.name))}"${i < GALLERY_EAGER ? '' : ' loading="lazy"'} decoding="async"></div>`).join("")}</div></div></section>`;
+  const gallerySection = photos.length >= 2 ? galleryOf(photos, "Our work", HEALTHY ? "A closer look" : "See the results") : "";
+  // The team, customers and the building: titled for what is actually in it.
+  const aboutKinds = [...new Set(aboutPhotos.map(subjectOf))];
+  const aboutTitle = aboutKinds.length > 1 ? "Get to know us" : aboutKinds[0] === "team" ? "Meet the team" : aboutKinds[0] === "customers" ? "The people we work with" : "Take a look inside";
+  const aboutGallerySection = aboutPhotos.length >= 1 ? galleryOf(aboutPhotos, `About ${name || "us"}`, aboutTitle) : "";
 
   const offerSection = offer ? `<section class="sec"><div class="wrap"><div class="offer reveal"><div class="ok">Limited-time offer</div><h2>${esc(offer)}</h2><a class="cta" href="${ctaHref}"${ctaAttr}>${esc(cta)}</a></div></div></section>` : "";
 
@@ -1085,10 +1095,10 @@ a{color:inherit}
   const faqSection = faqs.length ? `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">FAQ</div><h2 class="sec-t">Common questions</h2></div><div class="faqwrap">${faqs.map((f, i) => `<details class="faq reveal" style="transition-delay:${i * 55}ms"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div></div></section>` : "";
 
   const orders = {
-    a: [benefitsSection, reviewsSection, stepsSection, gallerySection, faqSection, offerSection],
-    b: [benefitsSection, gallerySection, reviewsSection, offerSection, faqSection, stepsSection],
-    c: [offerSection, benefitsSection, reviewsSection, gallerySection, faqSection, stepsSection],
-    d: [benefitsSection, gallerySection, stepsSection, reviewsSection, faqSection, offerSection],
+    a: [benefitsSection, reviewsSection, stepsSection, gallerySection, aboutGallerySection, faqSection, offerSection],
+    b: [benefitsSection, gallerySection, aboutGallerySection, reviewsSection, offerSection, faqSection, stepsSection],
+    c: [offerSection, benefitsSection, reviewsSection, gallerySection, aboutGallerySection, faqSection, stepsSection],
+    d: [benefitsSection, gallerySection, aboutGallerySection, stepsSection, reviewsSection, faqSection, offerSection],
   };
   // Before-and-after pairs from the Brand kit (KB brand-kit): the strongest proof a detailer has, so they sit
   // second, after whatever the page leads with. Not drawn at all until a pair is uploaded.
