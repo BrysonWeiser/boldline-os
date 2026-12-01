@@ -71,7 +71,7 @@ const body = src.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("
 {
   ok("it returns a PDF", /"content-type": "application\/pdf"/.test(body));
   ok("as a download with a real filename", /content-disposition.*attachment/.test(body));
-  ok("named after the client, not 'combined.pdf'", /fileName\(cl\.name\)/.test(body));
+  ok("named after the client, not 'combined.pdf'", /fileName\(cl\.name/.test(body));
   ok("🔴 and is never cached in a shared cache",
     /"cache-control": "private, no-store"/.test(body),
     "a signed contract with the access token in the URL must not sit in any shared cache");
@@ -92,7 +92,7 @@ const body = src.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("
     combinedDocumentPath("a b/c") === "/envelopes/a%20b%2Fc/documents/combined",
     combinedDocumentPath("a b/c"));
   ok("🔴 and this endpoint is built from that one helper, not its own copy of the path",
-    /combinedDocumentPath\(cl\.docusignEnvelopeId\)/.test(body) && !/documents\/combined/.test(body),
+    /combinedDocumentPath\((cl\.docusignEnvelopeId|pick\.id)\)/.test(body) && !/documents\/combined/.test(body),
     "a second hand-built copy of this URL is how the three callers drift apart");
 }
 

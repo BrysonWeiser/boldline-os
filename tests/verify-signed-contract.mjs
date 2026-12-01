@@ -104,7 +104,7 @@ const bytesOf = (s) => new Uint8Array([...s].map((c) => c.charCodeAt(0)));
   {
     const pdfFn = readFileSync(join(ROOT, "netlify/functions/contract-pdf.mjs"), "utf8");
     ok("the client's own download asks for the same document",
-      /combinedDocumentPath\(cl\.docusignEnvelopeId\)/.test(pdfFn),
+      /combinedDocumentPath\((cl\.docusignEnvelopeId|pick\.id)\)/.test(pdfFn),
       "three hand-built copies of one URL is the drift this project keeps getting bitten by");
   }
   ok("the document asked for carries the certificate page",

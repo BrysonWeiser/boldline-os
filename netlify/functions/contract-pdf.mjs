@@ -39,26 +39,26 @@ const fileName = (name) =>
 // respective category under the clients agreements page"). `which` is ads (the default, as before), website, or earlier
 // (with `n`, one of the replaced agreements kept in contractHistory). Only ever an envelope already on THIS client's
 // record, so no other envelope can be named. Returns { id } or { error, status }. KB agreements-by-kind.
-export function pickEnvelope(cl, which = "ads", n = 0) {
-  const c = cl || {};
+export function pickEnvelope(client, which = "ads", n = 0) {
+  const cl = client || {};
   if (which === "website") {
-    const a = (c.websiteDeal && c.websiteDeal.agreement) || null;
+    const a = (cl.websiteDeal && cl.websiteDeal.agreement) || null;
     if (!a || !a.envelopeId) return { error: "There is no e-signed copy of this agreement.", status: 404 };
     if (a.status !== "completed") return { error: "This agreement has not been signed yet.", status: 409 };
     return { id: a.envelopeId, label: "Website" };
   }
   if (which === "earlier") {
     // Same list, same order as the portal shows it (signed ones only), so "the second one" means the same thing to both.
-    const h = (Array.isArray(c.contractHistory) ? c.contractHistory : []).filter((x) => x && x.envelopeId && x.signedAt)[Math.max(0, Math.floor(Number(n) || 0))];
+    const h = (Array.isArray(cl.contractHistory) ? cl.contractHistory : []).filter((x) => x && x.envelopeId && x.signedAt)[Math.max(0, Math.floor(Number(n) || 0))];
     if (!h || !h.envelopeId || !h.signedAt) return { error: "There is no e-signed copy of this agreement.", status: 404 };
     return { id: h.envelopeId, label: "Earlier" };
   }
   // 🔴 Both conditions, separately. An envelope exists from the moment it is SENT, so
   // checking only for the id would hand back an unsigned document labelled as the signed
   // copy — a worse lie than showing nothing.
-  if (!c.docusignEnvelopeId) return { error: "There is no e-signed copy of this agreement.", status: 404 };
-  if (!c.contractSigned) return { error: "This agreement has not been signed yet.", status: 409 };
-  return { id: c.docusignEnvelopeId, label: "" };
+  if (!cl.docusignEnvelopeId) return { error: "There is no e-signed copy of this agreement.", status: 404 };
+  if (!cl.contractSigned) return { error: "This agreement has not been signed yet.", status: 409 };
+  return { id: cl.docusignEnvelopeId, label: "" };
 }
 
 export default async (req) => {
