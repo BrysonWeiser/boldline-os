@@ -35,8 +35,35 @@ const err = (message, status = 400) =>
 const fileName = (name) =>
   `${String(name || "BoldLine").replace(/[^A-Za-z0-9 &-]/g, "").trim().replace(/\s+/g, "-") || "BoldLine"}-Signed-Agreement.pdf`;
 
+// WHICH signed agreement (Bryson, 2026-11-30: "any agreement that is signed website ads etc is put into its own
+// respective category under the clients agreements page"). `which` is ads (the default, as before), website, or earlier
+// (with `n`, one of the replaced agreements kept in contractHistory). Only ever an envelope already on THIS client's
+// record, so no other envelope can be named. Returns { id } or { error, status }. KB agreements-by-kind.
+export function pickEnvelope(cl, which = "ads", n = 0) {
+  const c = cl || {};
+  if (which === "website") {
+    const a = (c.websiteDeal && c.websiteDeal.agreement) || null;
+    if (!a || !a.envelopeId) return { error: "There is no e-signed copy of this agreement.", status: 404 };
+    if (a.status !== "completed") return { error: "This agreement has not been signed yet.", status: 409 };
+    return { id: a.envelopeId, label: "Website" };
+  }
+  if (which === "earlier") {
+    // Same list, same order as the portal shows it (signed ones only), so "the second one" means the same thing to both.
+    const h = (Array.isArray(c.contractHistory) ? c.contractHistory : []).filter((x) => x && x.envelopeId && x.signedAt)[Math.max(0, Math.floor(Number(n) || 0))];
+    if (!h || !h.envelopeId || !h.signedAt) return { error: "There is no e-signed copy of this agreement.", status: 404 };
+    return { id: h.envelopeId, label: "Earlier" };
+  }
+  // 🔴 Both conditions, separately. An envelope exists from the moment it is SENT, so
+  // checking only for the id would hand back an unsigned document labelled as the signed
+  // copy — a worse lie than showing nothing.
+  if (!c.docusignEnvelopeId) return { error: "There is no e-signed copy of this agreement.", status: 404 };
+  if (!c.contractSigned) return { error: "This agreement has not been signed yet.", status: 409 };
+  return { id: c.docusignEnvelopeId, label: "" };
+}
+
 export default async (req) => {
-  const token = new URL(req.url).searchParams.get("token");
+  const q = new URL(req.url).searchParams;
+  const token = q.get("token");
   if (!token) return err("Missing token");
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return err("Server not configured", 500);
 
@@ -50,8 +77,8 @@ export default async (req) => {
   // 🔴 Both conditions, separately. An envelope exists from the moment it is SENT, so
   // checking only for the id would hand back an unsigned document labelled as the signed
   // copy — a worse lie than showing nothing.
-  if (!cl.docusignEnvelopeId) return err("There is no e-signed copy of this agreement.", 404);
-  if (!cl.contractSigned) return err("This agreement has not been signed yet.", 409);
+  const pick = pickEnvelope(cl, q.get("which") || "ads", q.get("n"));
+  if (pick.error) return err(pick.error, pick.status);
 
   const missing = ["ik", "userId", "accountId", "privateKey"].filter((k) => !DS[k]);
   if (missing.length) return err("E-signature is not configured", 500);
@@ -70,7 +97,7 @@ export default async (req) => {
   // same thing (this, the watcher, and the OS viewer). Three hand-built copies of one URL is
   // exactly the drift that has bitten this project before.
   const url = `${DS.basePath}/restapi/v2.1/accounts/${DS.accountId}`
-    + combinedDocumentPath(cl.docusignEnvelopeId);
+    + combinedDocumentPath(pick.id);
 
   let res;
   try {
@@ -96,7 +123,7 @@ export default async (req) => {
   return new Response(pdf, {
     headers: {
       "content-type": "application/pdf",
-      "content-disposition": `attachment; filename="${fileName(cl.name)}"`,
+      "content-disposition": `attachment; filename="${fileName(cl.name + (pick.label ? " " + pick.label : ""))}"`,
       // Never cached anywhere shared: this is a signed contract, and the token is in the URL.
       "cache-control": "private, no-store",
     },
