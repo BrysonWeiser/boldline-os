@@ -13,7 +13,8 @@ import { intakeOf, contactWaysOf } from "../lib/booking.mjs";
 import { bookingWidgetHTML, bookingWidgetJS, BOOKING_WIDGET_CSS } from "../lib/booking-widget.mjs";
 import { brandFonts, withFont, fontLinks, brandAccents, beforeAfterPairs, beforeAfterHTML, BEFORE_AFTER_CSS, BEFORE_AFTER_JS } from "../lib/brand-style.mjs";
 
-import { healthBlocks } from "../lib/health-mode.mjs";
+import { healthBlocks, looksHealth } from "../lib/health-mode.mjs";
+import { tidyReview } from "../lib/review-format.mjs";
 // 🔴 NO ZOOM ON AN IPHONE (Bryson, 2026-10-08, screenshot of the contact page cut off after sending).
 // Safari on iPhone zooms the page in when someone taps a form box whose text is under 16px, and it
 // stays zoomed after they submit, so the page reads as cut off. Every form box on a phone is 16px.
@@ -301,8 +302,19 @@ export function renderLandingPage(cl, opts = {}) {
   // distinct from not having said anything.
   // The three lines beside the form, which were hard-coded and said "free quote" too. Same
   // rule as everything else here: absent is exactly the wording that was there before.
-  const readyList = (Array.isArray(lp.readyList) && lp.readyList.length
-    ? lp.readyList : ["Tell us a bit about what you need.", "We'll reach out fast with your free quote.",
+  // 🔴 WORDS THAT FIT THE BUSINESS (Bryson, 2026-11-30, on a chiropractor's page reading "Get a fast, free quote":
+  // "make sure that what's said on the websites and landing pages makes sense for the business"). A health practice
+  // books visits, it never quotes; a phone-only page is reached by calling, never by a form. Every default below
+  // follows that, and saved or AI-written wording that says the opposite is swapped for the default. KB page-voice.
+  const HEALTHY = !HO && !String(cl.storeUrl || "").trim() && looksHealth(cl);
+  const QUOTEY = /\b(quotes?|estimates?|bids?)\b/i, FORMY = /\b(form|fill (it )?out|request|send us|message)\b/i;
+  const fits = (lines) => Array.isArray(lines) && lines.length && !(HEALTHY && lines.some((x) => QUOTEY.test(String(x))))
+    && !(phoneOnly && lines.some((x) => FORMY.test(String(x))));
+  const readyList = (fits(lp.readyList) ? lp.readyList
+    : HEALTHY && phoneOnly ? ["Call and tell us what times work.", "We set up your first visit.", "Come in and meet the team."]
+    : HEALTHY ? ["Tell us a good time to reach you.", "We call to set up your first visit.", "Come in and meet the team."]
+    : phoneOnly ? ["Give us a call.", "Tell us what you need.", "We handle the rest."]
+    : ["Tell us a bit about what you need.", "We'll reach out fast with your free quote.",
                       "Book your slot and we handle the rest."]).filter(Boolean).map(String).slice(0, 3);
   const ownTrust = Array.isArray(lp.trust) ? lp.trust.filter(Boolean).map(String).slice(0, 4) : null;
   const ownChips = Array.isArray(lp.chips) ? lp.chips.filter(Boolean).map(String).slice(0, 4) : null;
@@ -319,7 +331,9 @@ export function renderLandingPage(cl, opts = {}) {
   const bookHere = !phoneOnly && intakeSet && I.how === "book";
   const callHere = phoneOnly || (intakeSet && I.how === "call");
   const cta = phoneOnly ? (String((cl.intake && cl.intake.callLabel) || "").trim().slice(0, 30) || "Call now")
-    : intakeSet && I.how !== "quote" ? I.label : (lp.ctaText || (String(cl.storeUrl || "").trim() ? "Shop Now" : "Get My Free Quote"));
+    : intakeSet && I.how !== "quote" ? I.label
+    : HEALTHY ? (lp.ctaText && !QUOTEY.test(lp.ctaText) ? lp.ctaText : "Request an Appointment")
+    : (lp.ctaText || (String(cl.storeUrl || "").trim() ? "Shop Now" : "Get My Free Quote"));
   // 🔴 WHERE A CLIENT'S PHOTOS GO, AND WHICH ONES GET USED. Bryson, 2026-09-02: *"make sure
   // on the see the results page that there is at least 4-6 good images and if there is less
   // to make sure that they are all used [...] make sure the images are put in the right
@@ -342,9 +356,13 @@ export function renderLandingPage(cl, opts = {}) {
   // 🔴 EVERY DEFAULT IN THIS RENDERER IS A LOCAL SERVICE BUSINESS'S, and on a shop each one is a
   // promise nobody is going to keep. "Get a fast, free quote" on a page selling an $11 bottle is
   // not slightly off, it is describing a different business.
-  const steps = (Array.isArray(lp.steps) && lp.steps.length ? lp.steps
+  const steps = (fits(lp.steps) ? lp.steps
     : String(cl.storeUrl || "").trim()
       ? ["Pick what you need", "Check out in a minute", "It arrives, and keeps arriving"]
+    : HEALTHY
+      ? [callHere ? "Call to set up your visit" : bookHere ? "Pick a time online" : "Send us a quick message", callHere || bookHere ? "Meet us and talk it through" : "We call to set up your visit", "Get a plan made for you"]
+    : callHere ? ["Give us a call", "Tell us what you need", "We handle the rest"]
+    : bookHere ? ["Pick a package and a time", "We confirm it with you", "We handle the rest"]
       : ["Tell us what you need", "Get a fast, free quote", "We handle the rest"]).slice(0, 3);
   // ── 🔴 A SHOP'S PAGE SELLS. IT DOES NOT COLLECT ENQUIRIES. ──────────────────
   //
@@ -895,7 +913,7 @@ a{color:inherit}
   // word. It is whatever that business filed with the carriers, and the mechanism on the page
   // has to match the promise in that wording. `smsConsentText` exists so the next client whose
   // filing reads differently is a paste, not a code change.
-  const consentDefault = `Text me updates about my quote and order from ${name || "us"}. Optional, not required to get a quote. Msg frequency varies, msg & data rates may apply. Reply STOP to opt out, HELP for help.`;
+  const consentDefault = HEALTHY ? `Text me updates about my appointment request from ${name || "us"}. Optional, not required to book. Msg frequency varies, msg & data rates may apply. Reply STOP to opt out, HELP for help.` : `Text me updates about my quote and order from ${name || "us"}. Optional, not required to get a quote. Msg frequency varies, msg & data rates may apply. Reply STOP to opt out, HELP for help.`;
   const consentText = String(cs.smsConsentText || "").trim() || consentDefault;
 
   // 🔴 ONLY WHERE THE BUSINESS CAN ACTUALLY SEND. The rule above is that the wording belongs to
@@ -1056,8 +1074,10 @@ a{color:inherit}
       if (h && looksLikeName) m = h;
     }
     const q = (m ? m[1] : l).replace(/^["'“]+|["'”]+$/g, "").trim();
-    return { q, who: m ? m[2].trim() : "" };
-  });
+    // Same clean shape every time: words, then the name on its own line (KB review-format).
+    const t = tidyReview(q, m ? m[2].trim() : "");
+    return { q: t.text, who: t.name };
+  }).filter((r) => r.q);
   const reviewsSection = reviewList.length ? `<section class="sec alt"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">Reviews</div><h2 class="sec-t">What clients say</h2></div><div class="revs">${reviewList.map((r, i) => `<div class="rev reveal" style="transition-delay:${i * 70}ms"><div class="stars">★★★★★</div><p>${esc(r.q)}</p>${r.who ? `<div class="who">${esc(r.who)}</div>` : ""}</div>`).join("")}</div></div></section>` : "";
 
   // FAQ — AI-written honest Q&A (no fabricated specifics). Native <details> accordion, no JS.

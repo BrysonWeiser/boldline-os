@@ -4207,6 +4207,7 @@ function LandingOptionsCard({client, onUpdate, audience}){
   // storeUrl rides along so the writer knows there is no form on this page to write toward.
   const brief=()=>({name:client.name,campaignSetup:client.campaignSetup,
     brandVoice:client.brandVoice,mediaLibrary:client.mediaLibrary,storeUrl:client.storeUrl||"",
+    contactWays:(typeof osContactWays==="function"?osContactWays(client).mode:"both"),
     ...(audience?{audience}:{niche:client.niche,website:client.website})});
   const call=async(extra)=>{
     const r=await fetch("/.netlify/functions/generate-landing",{method:"POST",
@@ -14628,7 +14629,7 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
     setGenLanding({busy:true,error:null});
     try {
       const r = await fetch("/.netlify/functions/generate-landing",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({name:client.name,niche:client.niche,campaignSetup:client.campaignSetup,brandVoice:client.brandVoice,mediaLibrary:client.mediaLibrary,website:client.website,storeUrl:client.storeUrl||""})});
+        body:JSON.stringify({name:client.name,niche:client.niche,campaignSetup:client.campaignSetup,brandVoice:client.brandVoice,mediaLibrary:client.mediaLibrary,website:client.website,storeUrl:client.storeUrl||"",contactWays:(typeof osContactWays==="function"?osContactWays(client).mode:"both")})});
       const d = await r.json();
       if(!r.ok||!d.ok) throw new Error(d.error||"Generation failed");
       onUpdate({...client, landingPage:{...d.landingPage,published:(client.landingPage&&client.landingPage.published)||false,generatedAt:new Date().toISOString()}});
