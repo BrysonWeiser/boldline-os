@@ -16,7 +16,9 @@ export async function fetchPage(url, fetchImpl = fetch) {
     try {
       const r = await fetchImpl(u, { redirect: "manual", signal: ctl.signal, headers: { "user-agent": "Mozilla/5.0 (compatible; brand-check)", accept: "text/html" } });
       if (r.status >= 300 && r.status < 400 && r.headers.get("location")) { u = safePublicUrl(new URL(r.headers.get("location"), u).href); continue; }
-      if (!r.ok) return { error: `The site answered ${r.status}.` };
+      // Plain words, never a status code: a 403 or 429 is the site's own security turning automatic visitors away.
+      if (r.status === 401 || r.status === 403 || r.status === 429) return { error: "That website blocks automatic visits, so its colours can't be read from here. Use Get colours from a file with the logo or a screenshot of the site instead." };
+      if (!r.ok) return { error: "That website didn't load just now. Try again later, or use Get colours from a file with the logo or a screenshot of the site." };
       const reader = r.body.getReader(); const parts = []; let n = 0;
       while (n < 1500000) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; }
       try { reader.cancel(); } catch (e) {}
