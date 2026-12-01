@@ -10747,7 +10747,9 @@ const osShrinkPhoto = async (file) => {
 // A small copy of a stored image for previews. Only our own storage is rewritten; anything else passes through.
 const osThumb = (url, w = 240) => { const u = String(url || ""), mark = "/storage/v1/object/public/", i = u.indexOf(mark);
   return i < 0 || /\.(svg|gif)(\?|$)/i.test(u) ? u : u.slice(0, i) + "/storage/v1/render/image/public/" + u.slice(i + mark.length) + `?width=${w}&height=${w}&resize=contain&quality=70`; };
-const bkUpload = async (client, file0, category, { confirm = true } = {}) => {
+// What a photo shows (KB photo-subjects); mirrors PHOTO_SUBJECTS in netlify/lib/media-roles.mjs.
+const OS_PHOTO_SUBJECTS = [["results","Results or their work"],["team","Owner and team"],["customers","Customers and clients"],["place","Building, office or tools"]];
+const bkUpload = async (client, file0, category, { confirm = true, subject = "" } = {}) => {
   const file = category === "photo" ? await osShrinkPhoto(file0) : file0;
   const tok = encodeURIComponent(client.portalToken || "");
   const sign = await fetch(`/.netlify/functions/media?action=sign&token=${tok}`, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ filename: file.name || "file", category }) }).then((r) => r.json()).catch(() => ({}));
@@ -10758,7 +10760,7 @@ const bkUpload = async (client, file0, category, { confirm = true } = {}) => {
   let w, h;
   if (/^image\//.test(file.type)) { try { const bm = await createImageBitmap(file); w = bm.width; h = bm.height; } catch(e){} }
   const conf = await fetch(`/.netlify/functions/media?action=confirm&token=${tok}`, { method:"POST", headers:{ "Content-Type":"application/json" },
-    body: JSON.stringify({ path: sign.path, category, label: file.name || category, ...(w ? { w, h } : {}) }) }).then((r) => r.json()).catch(() => ({}));
+    body: JSON.stringify({ path: sign.path, category, label: file.name || category, ...(subject && category === "photo" ? { subject } : {}), ...(w ? { w, h } : {}) }) }).then((r) => r.json()).catch(() => ({}));
   if (!conf || !conf.ok) throw new Error((conf && conf.error) || "It uploaded but could not be saved.");
   return { path: sign.path, mediaLibrary: conf.mediaLibrary, url: ((conf.mediaLibrary || []).find((m) => m.path === sign.path) || {}).url || "" };
 };
@@ -10836,8 +10838,9 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
       setBaB(null); setBaA(null); setBaCap(""); say("ba","Added. It's on the website and landing page now.",true);
     } catch(e){ say("ba", e.message, false); } setBusy(""); };
   const delPair = (id) => { if(!window.confirm("Take this before and after off the website? The photos stay in the library.")) return; onUpdate({...client, beforeAfter: pairs.filter(p=>p.id!==id)}); };
+  const [upSubject,setUpSubject] = useState("results");
   const uploadMedia = async (files) => { const list = [...(files||[])]; if(!list.length) return; let latest = null, n = 0;
-    for (const f of list) { setBusy(`media ${n+1}/${list.length}`); try { const r = await bkUpload(client, f, /^video\//.test(f.type) ? "video" : "photo"); latest = r.mediaLibrary || latest; n++; } catch(e){ say("media", `${f.name}: ${e.message}`, false); } }
+    for (const f of list) { setBusy(`media ${n+1}/${list.length}`); try { const r = await bkUpload(client, f, /^video\//.test(f.type) ? "video" : "photo", { subject: upSubject }); latest = r.mediaLibrary || latest; n++; } catch(e){ say("media", `${f.name}: ${e.message}`, false); } }
     setBusy(""); if (latest) { onUpdate({...client, mediaLibrary: latest}); say("media", `${n} file${n===1?"":"s"} added.`, true); } };
   const lbl = {fontSize:9,fontWeight:700,textTransform:"uppercase",letterSpacing:".06em",color:C.textMuted,marginBottom:4};
   const sub = {fontSize:10,fontWeight:800,textTransform:"uppercase",letterSpacing:".07em",color:C.gold,margin:"16px 0 8px"};
@@ -10898,6 +10901,9 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
 
       <div style={sub}>Photos and video</div>
       <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+        <select value={upSubject} onChange={e=>setUpSubject(e.target.value)} aria-label="What these photos show"
+          style={{padding:"7px 8px",fontSize:11.5,fontWeight:700,borderRadius:8,border:`1px solid ${C.border}`,backgroundColor:C.surface||"rgba(255,255,255,.04)",color:C.text,fontFamily:"inherit"}}>
+          {OS_PHOTO_SUBJECTS.map(([v,l])=><option key={v} value={v}>Photos of: {l}</option>)}</select>
         {fileBtn("Upload photos or video","image/*,video/*",uploadMedia,"media",true)}
         <span style={{fontSize:11.5,color:C.textDim}}>{media.length} in the library{media.length?". ":""}{media.length>0&&<button onClick={onOpenAssets} style={{background:"none",border:0,padding:0,color:C.gold,fontWeight:700,fontSize:11.5,cursor:"pointer",fontFamily:"inherit"}}>See them, crop or remove</button>}</span>
       </div>
@@ -14726,10 +14732,10 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
   // Photo, logo, or both, switched right on the image (Bryson, 2026-11-30: "an easy way to move images from regular
   // images to logo and vise versa ... use one image for both"). The server makes the change and says where the logo now
   // points, and this screen takes all three back so its next save can't undo it. KB media-image-use.
-  const handleMediaUse = async (m, use) => {
+  const handleMediaUse = async (m, use, subject) => {
     setMediaBusy(m.path); setMediaErr(null);
     try {
-      const r = await fetch(`/.netlify/functions/media?action=use&token=${encodeURIComponent(client.portalToken)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:m.path,use})});
+      const r = await fetch(`/.netlify/functions/media?action=use&token=${encodeURIComponent(client.portalToken)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:m.path,use,...(subject!==undefined?{subject}:{})})});
       const d = await r.json().catch(()=>({}));
       if(!r.ok||!d.ok) throw new Error(d.error||"That did not save. Try again.");
       const next = {...client, mediaLibrary:d.mediaLibrary||[], brand:d.brand||{}};
@@ -15152,7 +15158,7 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
                           : <a href={m.url} target="_blank" rel="noreferrer"><img src={(typeof osThumb==="function"?osThumb(m.url,480):m.url)} loading="lazy" alt={m.label} style={{width:"100%",height:110,objectFit:"cover",display:"block",backgroundColor:"rgba(255,255,255,.04)"}}/></a>}
                         <div style={{padding:"7px 9px"}}>
                           <div style={{display:"flex",alignItems:"center",gap:5,marginBottom:3}}>
-                            <span style={{fontSize:8,fontWeight:700,textTransform:"uppercase",letterSpacing:".04em",color:C.gold,backgroundColor:"rgba(200,168,75,.1)",border:"1px solid rgba(200,168,75,.2)",borderRadius:5,padding:"1px 5px",flexShrink:0}}>{m.both?"logo + photo":m.category}</span>
+                            <span style={{fontSize:8,fontWeight:700,textTransform:"uppercase",letterSpacing:".04em",color:C.gold,backgroundColor:"rgba(200,168,75,.1)",border:"1px solid rgba(200,168,75,.2)",borderRadius:5,padding:"1px 5px",flexShrink:0}}>{m.both?"logo + photo":m.category==="photo"&&m.subject?((OS_PHOTO_SUBJECTS.find(x=>x[0]===m.subject)||[,"photo"])[1]):m.category}</span>
                             {m.uploadedAt&&<span style={{fontSize:9,color:C.textMuted}}>{new Date(m.uploadedAt).toLocaleDateString("en-US",{month:"short",day:"numeric"})}</span>}
                           </div>
                           <div style={{fontSize:10.5,color:C.textDim,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",marginBottom:6}}>{m.label}</div>
@@ -15164,6 +15170,14 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
                                   style={{flex:1,padding:"4px 0",fontSize:10,fontWeight:700,borderRadius:6,cursor:on?"default":"pointer",
                                     border:`1px solid ${on?C.gold:C.border}`,backgroundColor:on?"rgba(200,168,75,.16)":"transparent",color:on?C.gold:C.textDim}}>{l}</button>); })}
                             </div>
+                          )}
+                          {(m.category==="photo"||m.both)&&(
+                            <select value={m.subject||""} disabled={mediaBusy===m.path} aria-label="What this photo shows"
+                              onChange={e=>handleMediaUse(m,m.both?"both":"photo",e.target.value)}
+                              style={{width:"100%",padding:"4px 6px",fontSize:10,fontWeight:700,borderRadius:6,marginBottom:5,border:`1px solid ${m.subject?C.border:C.amber}`,backgroundColor:"transparent",color:m.subject?C.textDim:C.amber,fontFamily:"inherit"}}>
+                              {!m.subject&&<option value="">Shows: pick a type</option>}
+                              {OS_PHOTO_SUBJECTS.map(([v,l])=><option key={v} value={v}>Shows: {l}</option>)}
+                            </select>
                           )}
                           {looksLikeScreenshot(m)&&(
                             <div style={{fontSize:9.5,color:C.amber,lineHeight:1.5,marginBottom:6}}>

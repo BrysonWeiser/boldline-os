@@ -173,7 +173,7 @@ Where the product is made (the client volunteered this, so it may be used as a t
 Things to avoid mentioning: ${clip(cs.excludedKeywords, 300) || "None"}`;
 
   const mediaBlock = media.length
-    ? `\n\nAVAILABLE MEDIA (uploaded by the client — using any of it is OPTIONAL; pick only what makes the page stronger, never feel obligated to use everything):\n${media.map((m, i) => `${i}. [${m.both ? "logo and photo" : m.category || "photo"}] ${m.label || "untitled"}`).join("\n")}${viewable.length ? "\n\nThe images themselves are attached to the user message, each preceded by its asset number. Judge them VISUALLY when picking heroIndex: choose the sharpest, best-lit photo that shows real work or results (a logo only if no photo is strong enough). Skip anything blurry, dark, cluttered, or off-topic — picking nothing (-1) is better than picking a weak image. Videos are never attached and can never be the hero." : ""}`
+    ? `\n\nAVAILABLE MEDIA (uploaded by the client — using any of it is OPTIONAL; pick only what makes the page stronger, never feel obligated to use everything):\n${media.map((m, i) => `${i}. [${m.both ? "logo and photo" : m.category || "photo"}${m.subject ? `, shows ${({ results: "results of their work", team: "the owner or team", customers: "customers", place: "their building, office or tools" })[m.subject] || "their business"}` : ""}] ${m.label || "untitled"}`).join("\n")}${viewable.length ? "\n\nThe images themselves are attached to the user message, each preceded by its asset number. Judge them VISUALLY when picking heroIndex: choose the sharpest, best-lit photo that shows real work or results (a logo only if no photo is strong enough). Skip anything blurry, dark, cluttered, or off-topic — picking nothing (-1) is better than picking a weak image. Videos are never attached and can never be the hero." : ""}`
     : "";
 
   // The page must lead on the same thing the ads do, or the click is wasted. "landing" mode
@@ -243,7 +243,7 @@ Call the landing_page_copy tool with your finished copy. Do not write any other 
   const visionContent = [
     ...scrapedImgs.flatMap((m) => [{ type: "text", text: m.label }, { type: "image", source: { type: "url", url: m.url } }]),
     ...viewable.flatMap((m) => [
-      { type: "text", text: `Asset ${m.index} — [${m.both ? "logo and photo" : m.category || "photo"}] ${m.label || "untitled"}:` },
+      { type: "text", text: `Asset ${m.index} — [${m.both ? "logo and photo" : m.category || "photo"}${m.subject ? `, shows ${({ results: "results of their work", team: "the owner or team", customers: "customers", place: "their building, office or tools" })[m.subject] || "their business"}` : ""}] ${m.label || "untitled"}:` },
       { type: "image", source: { type: "url", url: m.url } },
     ]),
     { type: "text", text: "Write the landing page copy." },

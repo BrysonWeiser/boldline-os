@@ -66,7 +66,7 @@ ok("a brand file is uploaded but never added to the photo library", /bkUpload\(c
 {
   ok("🔴 uploads go through the same library an ad client's portal uses", /fetch\(`\/\.netlify\/functions\/media\?action=sign&token=\$\{tok\}`/.test(UI.slice(UI.indexOf("const bkUpload = "))) && /action=confirm&token=\$\{tok\}/.test(UI.slice(UI.indexOf("const bkUpload = "))));
   ok("a logo is saved where the website, landing page and emails all look", /onUpdate\(\{\.\.\.client, mediaLibrary: r\.mediaLibrary \|\| lib, brandLogo: r\.url \|\| client\.brandLogo, brand:\{\.\.\.br, logoUrl: r\.url \|\| br\.logoUrl\}\}\)/.test(UI));
-  ok("photos and videos go in as photos and videos, several at once", /bkUpload\(client, f, \/\^video\\\/\/\.test\(f\.type\) \? "video" : "photo"\)/.test(UI) && /fileBtn\("Upload photos or video","image\/\*,video\/\*",uploadMedia,"media",true\)/.test(UI));
+  ok("photos and videos go in as photos and videos, several at once", /bkUpload\(client, f, \/\^video\\\/\/\.test\(f\.type\) \? "video" : "photo", \{ subject: upSubject \}\)/.test(UI) && /fileBtn\("Upload photos or video","image\/\*,video\/\*",uploadMedia,"media",true\)/.test(UI));
   const { bizBrand } = await import("../netlify/lib/biz-email-shell.mjs");
   ok("a logo already in the library is used by the emails", bizBrand({ name: "X", mediaLibrary: [{ category: "photo", url: "https://x.co/p.jpg" }, { category: "logo", url: "https://x.co/l.png" }] }).logo === "https://x.co/l.png");
 }

@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { gbpReady, loadConn, accessToken, addPhoto, photoAllowed, PHOTO_CATS } from "../lib/gbp.mjs";
 import { dispatchAlert } from "../lib/alerts-shared.mjs";
-import { applyImageUse, dropLogo } from "../lib/media-roles.mjs";
+import { applyImageUse, dropLogo, SUBJECT_KEYS } from "../lib/media-roles.mjs";
 
 const BUCKET = "client-media";
 
@@ -92,7 +92,7 @@ export default async (req) => {
   // an image made the logo becomes THE logo everywhere. The portal preview can't reach it (every POST refused). KB
   // media-image-use.
   if (action === "use") {
-    const next = applyImageUse(data.data || {}, path, String(body.use || ""));
+    const next = applyImageUse(data.data || {}, path, String(body.use || ""), body.subject === undefined ? undefined : String(body.subject || ""));
     if (next.error) return json({ ok: false, error: next.error }, 400);
     const { error: useErr } = await supabaseAdmin.from("clients").update({ data: next, updated_at: new Date().toISOString() }).eq("id", data.id);
     if (useErr) { console.error("Media use save failed:", useErr); return json({ ok: false, error: "save failed" }, 500); }
@@ -131,6 +131,8 @@ export default async (req) => {
     // The pixel size, so the sizes in a set can be ordered without parsing the filename.
     ...(Number(body.w) > 0 ? { w: Number(body.w) } : {}),
     ...(Number(body.h) > 0 ? { h: Number(body.h) } : {}),
+    // What the photo shows, picked when it was uploaded (KB photo-subjects).
+    ...(category === "photo" && SUBJECT_KEYS.includes(String(body.subject || "")) ? { subject: String(body.subject) } : {}),
   };
 
   const client = data.data;

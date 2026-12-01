@@ -121,7 +121,7 @@ export function logoEntryOf(cl) {
 }
 
 // Change what one image is used for. Returns the next record, or { error }.
-export function applyImageUse(cl, path, use) {
+export function applyImageUse(cl, path, use, subject) {
   const c = cl || {};
   if (!IMAGE_USES.includes(use)) return { error: "Pick photo, logo, or both." };
   const lib = c.mediaLibrary || [];
@@ -129,6 +129,9 @@ export function applyImageUse(cl, path, use) {
   if (!cur || !imageUseOf(cur)) return { error: "That image could not be found." };
   const nextEntry = { ...cur, category: use === "both" ? (catOf(cur) || "photo") : use };
   if (use === "both") nextEntry.both = true; else delete nextEntry.both;
+  // What the photo shows (KB photo-subjects). Only a real subject is kept; a logo-only image has none.
+  if (use === "logo") delete nextEntry.subject;
+  else if (subject !== undefined) { if (SUBJECT_KEYS.includes(subject)) nextEntry.subject = subject; else delete nextEntry.subject; }
   const next = { ...c, mediaLibrary: lib.map((m) => (m === cur ? nextEntry : m)) };
   if (use !== "photo") return pointLogoAt(next, nextEntry.url);
   return c.brandLogo === cur.url ? dropLogo(next, cur.url) : next;
@@ -144,3 +147,17 @@ export function dropLogo(c, url) {
   if (out.brand && out.brand.logoUrl === url) { out.brand = { ...out.brand }; delete out.brand.logoUrl; }
   return out;
 }
+
+// ─── WHAT A PHOTO SHOWS ───────────────────────────────────────────────────────
+//
+// Bryson, 2026-12-01: "I need a section for me and for clients in their client portal to add picture in categories such
+// as owner/employee images, results, customers/clients, building/tools" and "For springbok wellness they added pictures
+// of their clinic but it's being shown as results on the landing page". A photo's `subject` says what it shows, so the
+// landing page's "See the results" gallery only takes results (or photos nobody has sorted yet, as before), and photos
+// of the team, customers or the building get a section of their own; the website's About page leads with them. KB
+// photo-subjects.
+export const PHOTO_SUBJECTS = [["results", "Results or our work"], ["team", "Owner and team"], ["customers", "Customers and clients"], ["place", "Building, office or tools"]];
+export const SUBJECT_KEYS = PHOTO_SUBJECTS.map(([k]) => k);
+export const subjectOf = (m) => (m && SUBJECT_KEYS.includes(m.subject) ? m.subject : "");
+// The results gallery: photos marked results, plus unsorted ones (so nothing already live disappears).
+export const isResultsPhoto = (m) => isPhotoImg(m) && (subjectOf(m) === "results" || !subjectOf(m));
