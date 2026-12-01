@@ -122,3 +122,11 @@ pitch previews (KB demo-sites) DROPPED the client's Brand kit, typed colour and 
   (`hasWebsite` in portal-website.mjs; their website is in the one Complete agreement, so `agreementLive` never saw it).
   Their tab says the site is included and shows no build payments. Ads clients already got the tab as soon as a
   website agreement was sent.
+
+## Gotcha: "The site answered 403" (2026-11-30)
+
+- Some sites (Springbok Wellness's included) have security that turns away automatic visitors, so Pull from website
+  gets a 403 and can't read their colours. Not a bug on our side. The old message showed the raw code; `fetchPage` in
+  `netlify/lib/brand-read.mjs` now says in plain words that the site blocks automatic visits, and points to Get colours
+  from a file (upload the logo or a screenshot of their site). The daily site colour read (KB landing-contact-ways)
+  hits the same wall for such sites and simply records an empty read.
