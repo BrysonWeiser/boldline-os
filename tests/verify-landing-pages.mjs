@@ -144,7 +144,7 @@ t("🔴 a landing page uses exactly ONE relative address, and it is the proxied 
     // copy pointed at something that is not there. The important part is unchanged: with no
     // audience and no shop link, this is still the prompt, and it still says what it said.
     assert.match(gen, /You are writing the on-page copy for a single-page ad landing page for a \$\{shop \? "business that sells its product online" : "local service business"\}/);
-    assert.match(gen, /want to \$\{shop \? "want to go and buy" : "want to fill out the lead form"\}|\$\{shop \? "want to go and buy" : "want to fill out the lead form"\}/,
+    assert.match(gen, /want to \$\{shop \? "want to go and buy" : "want to fill out the lead form"\}|\$\{shop \? "want to go and buy" : ways === "phone" \? "want to call" : "want to fill out the lead form"\}/,
       "the form instruction is unconditional again, on a page that may have no form");
     const aud = gen.slice(gen.indexOf("const audienceSystem"), gen.indexOf("const shopBlock"));
     assert.ok(!/local service business/.test(aud),

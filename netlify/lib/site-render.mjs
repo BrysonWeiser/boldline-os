@@ -45,6 +45,7 @@ import { bookingWidgetHTML, bookingWidgetJS, BOOKING_WIDGET_CSS } from "./bookin
 import { brandFonts, withFont, fontLinks, brandAccents, beforeAfterPairs, beforeAfterHTML, BEFORE_AFTER_CSS, BEFORE_AFTER_JS } from "./brand-style.mjs";
 
 import { healthBlocks } from "./health-mode.mjs";
+import { tidyReview } from "./review-format.mjs";
 // 🔴 NO ZOOM ON AN IPHONE (Bryson, 2026-10-08, screenshot of the contact page cut off after sending).
 // Safari on iPhone zooms the page in when someone taps a form box whose text is under 16px, and it
 // stays zoomed after they submit, so the page reads as cut off. Every form box on a phone is 16px.
@@ -227,7 +228,8 @@ export function siteContent(cl) {
 
 // Real reviews only, typed in by hand.
 const realReviews = (cl) => (((cl && cl.website && cl.website.reviews) || []).slice(0, 12)
-  .map((r) => ({ name: clean(r && r.name, 50), text: clean(r && r.text, 600), stars: Math.max(1, Math.min(5, Math.round(Number(r && r.stars) || 5))) }))
+  .map((r) => ({ ...tidyReview(r && r.text, r && r.name) , stars: r && r.stars }))   // words, then the name on its own line (KB review-format)
+  .map((r) => ({ name: clean(r.name, 50), text: clean(r.text, 600), stars: Math.max(1, Math.min(5, Math.round(Number(r && r.stars) || 5))) }))
   .filter((r) => r.name && r.text));
 
 // Photos: the client's own first, then the background images picked for the site.

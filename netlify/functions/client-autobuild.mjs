@@ -27,6 +27,7 @@ import landingHandler from "./generate-landing.mjs";
 import { getAccessToken, createCampaign } from "./google-ads.mjs";
 import { runTool, TOOL_FOR, MAX_TOKENS_FOR, systemFor, cleanGoogle, brief } from "../lib/ad-gen-shared.mjs";
 import { isHouse } from "../lib/owned.mjs";
+import { contactWaysOf } from "../lib/booking.mjs";
 
 // ── The outside edges, injected so the orchestration can be tested without a network ──
 // Same shape as docusign-watch's runWatch, for the same reason: the decisions and the
@@ -102,6 +103,7 @@ const realLanding = async (cl) => {
       // Without this the overnight draft for a shop client comes back asking for a quote, on
       // a page that has no form, and Bryson has to notice and rewrite it by hand.
       storeUrl: cl.storeUrl || "",
+      contactWays: contactWaysOf(cl).mode,   // phone only, form only, or both (KB page-voice)
     }),
   }));
   const d = await res.json().catch(() => ({}));

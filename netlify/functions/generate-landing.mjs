@@ -3,6 +3,7 @@ import { humanizeDeep } from "../lib/humanize.mjs";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { getLocalConditions } from "../lib/local-conditions.mjs";
 import { planOptions, resolveBrand, DEFAULT_COUNT, MAX_VARIANTS } from "../lib/landing-variants.mjs";
+import { looksHealth } from "../lib/health-mode.mjs";
 
 const anthropic = new Anthropic();
 
@@ -109,6 +110,16 @@ export default async (req) => {
   // Only the presence of the link is used. The address itself never reaches the model, because
   // a model handed a URL will happily write the URL into the copy.
   const shop = !!clip(body.storeUrl, 500);
+  // Words that fit the business (Bryson, 2026-11-30: "make sure that what's said on the websites and landing pages makes
+  // sense for the business"). A health practice books visits and never quotes; a phone-only page is reached by calling.
+  // The page renderer swaps out wording that contradicts either; this makes the first draft right. KB page-voice.
+  const ways = ["both", "phone", "form"].includes(body.contactWays) ? body.contactWays : "both";
+  const healthy = !shop && !clip(body.audience, 100) && looksHealth({ niche: body.niche, name: body.name });
+  const voiceRules = shop ? "" : [
+    healthy ? `\n\n🔴 THIS IS A HEALTH PRACTICE. People come in for a visit or an appointment; nobody asks a health practice for a quote, an estimate or a bid, so never use those words. ctaText is an appointment button ("Request an Appointment", "Book Your First Visit"). The 3 steps are the path to a first visit, for example ["Call to set up your visit","Meet us and talk it through","Get a plan made for you"]. Never promise an outcome or a cure, and never suggest the reader has a condition.` : "",
+    ways === "phone" ? `\n\n🔴 THIS PAGE HAS NO FORM. Every button calls the business. Never mention a form, filling anything in, sending a request or a message. The first step is calling.` : "",
+    ways === "form" ? `\n\nThis page shows no phone number, only a form. Never ask the visitor to call.` : "",
+  ].join("");
   // How many options to write. 1 keeps the original single-page behaviour byte for byte, which
   // matters because the autobuild bot and the existing Generate button both call it that way.
   const count = Math.min(MAX_VARIANTS, Math.max(1, Number(body.count) || 1));
@@ -205,13 +216,13 @@ what happens after they order (delivery, how long it lasts, whether they can can
 - FAQs are a shopper's questions: what it costs, how fast it ships, whether it works on their thing, what if they do not like it, can they cancel a subscription.
 - Never claim a price, a shipping time, a guarantee or a returns policy that you were not given. If you do not know, write about it generally or leave it out.` : "";
 
-  const system = audience ? audienceSystem : `You are writing the on-page copy for a single-page ad landing page for a ${shop ? "business that sells its product online" : "local service business"}. This page is the destination for paid Google/Meta ad clicks — visitors should immediately understand the offer and ${shop ? "want to go and buy" : "want to fill out the lead form"}. Write in the business's brand tone. Never mention AI, bots, or automation. Never invent specific facts (awards, years in business, exact pricing) that were not provided — stay general if data is missing. NEVER fabricate customer reviews, testimonials, quotes, star ratings, or "X happy customers" numbers — those come only from real data the owner supplies, never from you. Avoid anything listed under "Things to avoid mentioning."
+  const system = audience ? audienceSystem : `You are writing the on-page copy for a single-page ad landing page for a ${shop ? "business that sells its product online" : "local service business"}. This page is the destination for paid Google/Meta ad clicks — visitors should immediately understand the offer and ${shop ? "want to go and buy" : ways === "phone" ? "want to call" : "want to fill out the lead form"}. Write in the business's brand tone. Never mention AI, bots, or automation. Never invent specific facts (awards, years in business, exact pricing) that were not provided — stay general if data is missing. NEVER fabricate customer reviews, testimonials, quotes, star ratings, or "X happy customers" numbers — those come only from real data the owner supplies, never from you. Avoid anything listed under "Things to avoid mentioning."
 NEVER use a dash to join or interrupt a sentence. That means the em dash, the en dash, and a plain hyphen with spaces around it. All three read as machine-written, and the spaced hyphen is the most common tell of all. Write two sentences, or use a comma. Hyphens INSIDE a word are fine and expected: done-for-you, no-obligation, 24-hour.
 
 Also write 3-4 honest FAQs (faqs) that overcome common objections for this kind of service — pricing approach, timing, what to expect, guarantees ONLY if the business actually offers them. Keep answers to 1-2 sentences, general and truthful. If the client's website logo/main image is attached, use it to judge the real brand colors + theme.
 
 BUSINESS DATA:
-${dataBlock}${mediaBlock}${websiteBlock}${shopBlock}
+${dataBlock}${mediaBlock}${websiteBlock}${shopBlock}${voiceRules}
 
 Match the page to the client's OWN brand identity — set brandColor and theme (light/dark) from their actual logo, photos and website. If you cannot SEE a brand color in what you were given, leave brandColor empty rather than inventing one. A dark, premium, or bold brand should get a dark page with their accent color; a clean, bright brand should get a light one. Never impose a default bright/white theme on a brand that isn't bright.
 

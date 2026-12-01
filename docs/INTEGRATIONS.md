@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 258 task-keyed entries under `knowledge/`. They surface automatically via the
+> 260 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**258 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**260 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -360,6 +360,12 @@
 - **[landing-contact-ways](../knowledge/landing-contact-ways.md)** &mdash; &#9989; verified &middot; 2026-11-30  
   2026-11-30. Bryson - "for landing pages we have the option (same for websites) to only have a phone number to call and not just a phone number and a form there needs to be the option to have both or just one or the other. The landing pages also need to take the colors from any existing websites or branding they have published and put into their client portal". New per-client setting `contactWays` (both | phone | form), one switch in the OS shared by the landing page and the website. Phone only swaps the form for a call card and every button calls (landing page rings the TRACKING number so calls are counted). Form only removes every number. Phone only with no number on record quietly falls back to both. Landing page colour now falls back to the client's own website colours (siteBrand) before the generator's guess; a new daily job reads every client's own site so ads-only clients get their colours too.  
   <sub>*task:* choose whether a client's landing page and website offer phone only, form only, or both; make landing pages use the colours and logo from the client's own published website or portal brand kit &nbsp;|&nbsp; *keywords:* contact ways, contactWays, phone only, form only, call only, no form, call card, callCardHTML, contactWaysOf, shownPhoneOf, osContactWays, ContactWaysRow, intakeOf, landing colours, siteBrand, siteBrandTried, site-brand-watch, brandFromSite, currentSiteOf, brand colour fallback</sub>
+- **[page-voice](../knowledge/page-voice.md)** &mdash; &#9989; verified &middot; 2026-11-30  
+  2026-11-30. Bryson, on Springbok's (chiropractor) page showing "Tell us what you need / Get a fast, free quote" - "make sure that what's said on the websites and landing pages makes sense for the business". landing.mjs defaults were all written for a trade. Now a health practice (looksHealth, KB health-mode) gets visit wording - steps "Call to set up your visit / Meet us and talk it through / Get a plan made for you", button "Request an Appointment", side lines about a first visit, SMS consent about an "appointment request". A phone-only page (KB landing-contact-ways) never mentions a form. Saved or AI-written wording that contradicts either (quote/estimate on health, form/request on phone-only) is swapped for the default at render time; wording that fits is left alone. The AI writer now gets `contactWays` from all three callers and a `voiceRules` block. Websites already had no quote wording (checked).  
+  <sub>*task:* make landing page and website wording fit the kind of business (health practice vs trade vs shop) and how it is reached (phone only, form only, both) &nbsp;|&nbsp; *keywords:* page voice, wording fits business, free quote, chiropractor, health practice, appointment, steps, getting started, readyList, ctaText, HEALTHY, QUOTEY, FORMY, fits, voiceRules, generate-landing, contactWays, SMS consent health</sub>
+- **[review-format](../knowledge/review-format.md)** &mdash; &#9989; verified &middot; 2026-11-30  
+  2026-11-30. Bryson compared two Springbok review cards - "make sure for reviews for websites and landing pages it's always a clean format like the Susie one and not the other one". The bad one had the name glued to the end of the words ("...understands healing.-Anthony N.") and a long dash inside ("caring—highly"), so it had no name line. New `tidyReview(text, name)` in netlify/lib/review-format.mjs runs at render time in BOTH landing.mjs (cl.reviews lines, after the old split) and site-render.mjs (`realReviews`, website.reviews), so every saved review is fixed with no data change.  
+  <sub>*task:* make every review card on a website or landing page show the customer's words then their name on its own line, with no long dashes &nbsp;|&nbsp; *keywords:* reviews, testimonials, review card, name line, who, tidyReview, looksLikeName, review-format.mjs, glued name, em dash, reviewList, realReviews</sub>
 
 ## Landing pages
 
