@@ -130,3 +130,12 @@ pitch previews (KB demo-sites) DROPPED the client's Brand kit, typed colour and 
   `netlify/lib/brand-read.mjs` now says in plain words that the site blocks automatic visits, and points to Get colours
   from a file (upload the logo or a screenshot of their site). The daily site colour read (KB landing-contact-ways)
   hits the same wall for such sites and simply records an empty read.
+
+## Gotcha: "Upload photos or video" silently did nothing (2026-12-01)
+
+- Bryson: photos picked on his phone (and then on PC) never uploaded, no error. The Brand kit card's file button
+  (`fileBtn` in index.html, `multiple` for photos/video) passed the input's LIVE FileList to the handler and then cleared
+  the input (`e.target.value = ""`, so the same file can be picked again). Clearing empties a live FileList, so the
+  handler always saw zero files and returned quietly. Single-file buttons (logo, brand file) were fine because they
+  took `files[0]` out before clearing. Fix: copy first, `[...(e.target.files||[])]`. Proven in Chromium (old 0, fixed 1)
+  and pinned in `verify-brand-kit`. General rule: never hold `input.files` past a reset of that input.

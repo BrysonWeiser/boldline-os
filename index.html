@@ -10825,7 +10825,7 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
   const note = (k) => msg[k]&&msg[k].t ? <div style={{fontSize:11.5,lineHeight:1.55,marginTop:7,color:msg[k].ok?C.green:C.red}}>{msg[k].t}</div> : null;
   const fileBtn = (label, accept, onPick, key, multiple) => (
     <label style={{...small(true),cursor:busy?"default":"pointer",opacity:busy&&busy!==key?.6:1}}>{busy===key||(key==="media"&&busy.startsWith("media"))?(key==="media"?`Uploading ${busy.replace("media ","")}...`:"Working..."):label}
-      <input type="file" accept={accept} multiple={!!multiple} disabled={!!busy} onChange={e=>{ const f = multiple ? e.target.files : e.target.files[0]; e.target.value=""; onPick(f); }} style={{display:"none"}}/></label>);
+      <input type="file" accept={accept} multiple={!!multiple} disabled={!!busy} onChange={e=>{ const f = multiple ? [...(e.target.files||[])] : e.target.files[0]; e.target.value=""; onPick(f); }} style={{display:"none"}}/></label>);
   return (
     <Card style={{borderColor:`${C.gold}2a`}}>
       <Label>Brand kit</Label>
