@@ -4459,6 +4459,117 @@ function LandingMixRow({client,onUpdate}){
     <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.55,marginTop:6}}>{!on?"A newer, more premium look, mixed automatically from our library so no two pages are the same. Trying it only changes the preview below.":sameAsLive?"This design is live. Shuffle to try a different mix; the live page keeps this one until you put a new one live.":live?"The preview shows a new mix. The live page keeps its current design until you press Put this design live.":"Only the preview below shows it. The live page keeps the old design until you press Put this design live."}</div>
   </div>);
 }
+// ─── EDIT THE LANDING PAGE BY HAND (Bryson, 2026-12-02: "Add the option to manually edit the landing pages that the ai
+// makes. I want to easily be able to move things or change pictures to other pictures in the gallery"). KB landing-editor.
+// Edits a DRAFT shown in the preview; Save writes it (with a confirm when the page is live) and keeps the last five
+// versions for Undo. Regenerate keeps what is set here (LANDING_KEEP_ON_REGEN).
+const LANDING_KEEP_ON_REGEN = ["mix","mixSeed","mixLive","liveMixSeed","sectionOrder","hiddenSections","galleryPaths","heroPath","heroPicked"];
+const LE_SECTIONS = {proof:"Top review",beforeAfter:"Before and after",benefits:"Why choose us",reviews:"Reviews",steps:"How it works",gallery:"Photo gallery",about:"Team and building photos",faq:"Questions",offer:"Offer"};
+const LE_ORDERS = {a:["benefits","reviews","steps","gallery","about","faq","offer"],b:["benefits","gallery","about","reviews","offer","faq","steps"],c:["offer","benefits","reviews","gallery","about","faq","steps"],d:["benefits","gallery","about","steps","reviews","faq","offer"]};
+const leFNV = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+// The order the page uses today, worked out the same way the server does, so the list matches the preview.
+const leDefaultOrder = (cl) => { const lp = cl.landingPage||{}, d = lp.design||{};
+  const o = d.order && LE_ORDERS[d.order] ? d.order : ["a","b","c","d"][(leFNV(String(cl.landingSlug||cl.name||"boldline")) >>> 19) % 4];
+  const list = LE_ORDERS[o].slice(); list.splice(1,0,"beforeAfter"); return ["proof",...list]; };
+const leNoDash = (t) => String(t==null?"":t).replace(/\s*[—–]\s*/g, ", ");
+const leIsPhoto = (m) => m && m.url && (m.category==="photo" || (m.category==="logo" && m.both));
+function LandingEditor({client,onUpdate}){
+  const [open,setOpen]=useState(false);
+  const [tab,setTab]=useState("layout");
+  const [draft,setDraft]=useState(null);
+  const [swapAt,setSwapAt]=useState(-1);
+  const [shown,setShown]=useState(null);   // what the preview draws: the draft, settled for a moment so typing stays quick
+  useEffect(()=>{ if(!draft) return; const t=setTimeout(()=>setShown(draft),650); return ()=>clearTimeout(t); },[draft]);
+  const lp=client.landingPage||{};
+  const photos=(client.mediaLibrary||[]).filter(leIsPhoto);
+  const start=()=>{ setDraft(JSON.parse(JSON.stringify(lp))); setTab("layout"); setSwapAt(-1); setOpen(true); };
+  const up=(patch)=>setDraft(d=>({...d,...patch}));
+  const order=(draft&&Array.isArray(draft.sectionOrder)&&draft.sectionOrder.length)?[...new Set([...draft.sectionOrder,...leDefaultOrder(client)])]:leDefaultOrder(client);
+  const hidden=new Set((draft&&draft.hiddenSections)||[]);
+  const move=(k,dir)=>{ const a=order.slice(), i=a.indexOf(k), j=i+dir; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; up({sectionOrder:a}); };
+  const toggle=(k)=>{ const h=new Set(hidden); h.has(k)?h.delete(k):h.add(k); up({hiddenSections:[...h]}); };
+  const gal=(draft&&Array.isArray(draft.galleryPaths))?draft.galleryPaths.filter(p=>photos.some(m=>m.path===p)):null;
+  const autoGal=()=>photos.filter(m=>m.subject==="results"||!m.subject).slice(0,6).map(m=>m.path);
+  const setGal=(a)=>up({galleryPaths:a.slice(0,6)});
+  const galMove=(i,dir)=>{ const a=gal.slice(), j=i+dir; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; setGal(a); };
+  const pickLib=(m)=>{ if(!gal) return; if(swapAt>=0){ const a=gal.slice(); a[swapAt]=m.path; setGal([...new Set(a)]); setSwapAt(-1); } else if(!gal.includes(m.path)&&gal.length<6) setGal([...gal,m.path]); };
+  const save=()=>{
+    if(lp.published&&!window.confirm(`Save these changes to ${client.name}'s landing page?\n\nIt is live, so visitors see the changes straight away. Undo puts it back.`)) return;
+    const clean={...draft, headline:leNoDash(draft.headline), subheadline:leNoDash(draft.subheadline), ctaText:leNoDash(draft.ctaText),
+      bullets:(draft.bullets||[]).map(leNoDash).filter(x=>x.trim()), steps:(draft.steps||[]).map(leNoDash).filter(x=>x.trim()),
+      faqs:(draft.faqs||[]).map(f=>({q:leNoDash(f.q),a:leNoDash(f.a)})).filter(f=>f.q.trim()&&f.a.trim()), published:lp.published, editedAt:new Date().toISOString()};
+    onUpdate&&onUpdate({...client, landingPage:clean, landingPageUndo:[lp,...(client.landingPageUndo||[])].slice(0,5)});
+    setOpen(false);
+  };
+  const undo=()=>{ const [prev,...rest]=client.landingPageUndo||[]; if(!prev) return;
+    if(!window.confirm(`Put ${client.name}'s landing page back to how it was before the last edit?${lp.published?" The live page changes straight away.":""}`)) return;
+    onUpdate&&onUpdate({...client, landingPage:{...prev,published:lp.published}, landingPageUndo:rest}); };
+  const b=(on)=>({padding:"6px 11px",fontSize:11,fontWeight:700,borderRadius:8,cursor:"pointer",border:`1px solid ${on?C.borderAccent:C.border}`,backgroundColor:on?"rgba(200,168,75,.12)":"transparent",color:on?C.gold:C.textDim,fontFamily:"inherit"});
+  const mini={padding:"3px 8px",fontSize:11,fontWeight:700,borderRadius:6,border:`1px solid ${C.border}`,background:"transparent",color:C.textDim,cursor:"pointer",fontFamily:"inherit"};
+  const inp={width:"100%",boxSizing:"border-box",padding:"8px 10px",fontSize:12.5,borderRadius:8,border:`1px solid ${C.border}`,background:"rgba(255,255,255,.03)",color:C.text,fontFamily:"inherit",marginBottom:7};
+  const thumb=(m,on)=><img src={typeof osThumb==="function"?osThumb(m.url,200):m.url} alt="" loading="lazy" style={{width:64,height:64,objectFit:"cover",borderRadius:8,display:"block",outline:on?`2px solid ${C.gold}`:"none",outlineOffset:2}}/>;
+  if(!open) return (<div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:10}}>
+    <button onClick={start} style={b(true)}>Edit this page</button>
+    {(client.landingPageUndo||[]).length>0&&<button onClick={undo} style={b(false)}>Undo last edit</button>}
+  </div>);
+  return (<div style={{border:`1px solid ${C.borderAccent}`,borderRadius:12,padding:12,marginBottom:10}}>
+    <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
+      {[["layout","Move sections"],["photos","Photos"],["words","Words"]].map(([k,l])=><button key={k} onClick={()=>setTab(k)} style={b(tab===k)}>{l}</button>)}
+    </div>
+    {tab==="layout"&&<div>
+      <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.55,marginBottom:8}}>Top to bottom, the order they appear under the headline. Use the arrows to move one, or hide it. The form always sits at the bottom.</div>
+      {order.map((k,i)=><div key={k} style={{display:"flex",alignItems:"center",gap:6,padding:"6px 0",borderTop:i?`1px solid ${C.border}`:"none",opacity:hidden.has(k)?.45:1}}>
+        <span style={{flex:1,fontSize:12,fontWeight:700,color:C.text}}>{LE_SECTIONS[k]}</span>
+        <button onClick={()=>move(k,-1)} disabled={i===0} style={mini} aria-label={`Move ${LE_SECTIONS[k]} up`}>↑</button>
+        <button onClick={()=>move(k,1)} disabled={i===order.length-1} style={mini} aria-label={`Move ${LE_SECTIONS[k]} down`}>↓</button>
+        <button onClick={()=>toggle(k)} style={mini}>{hidden.has(k)?"Show":"Hide"}</button>
+      </div>)}
+      <div style={{fontSize:10,color:C.textMuted,marginTop:6}}>A section with nothing in it yet (no reviews, no before and after) simply doesn't show.</div>
+    </div>}
+    {tab==="photos"&&<div>
+      <div style={{fontSize:11,fontWeight:700,color:C.textDim,marginBottom:6}}>Top photo</div>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>{photos.map(m=><button key={m.path} onClick={()=>up({heroPath:m.path,heroUrl:"",heroPicked:true})} style={{padding:0,border:0,background:"none",cursor:"pointer"}} aria-label={`Use ${m.label||"this photo"} as the top photo`}>{thumb(m,draft.heroPath===m.path)}</button>)}</div>
+      <div style={{fontSize:11,fontWeight:700,color:C.textDim,marginBottom:6}}>Gallery{gal?` (${gal.length} of 6)`:""}</div>
+      {!gal?<div><div style={{fontSize:11,color:C.textMuted,lineHeight:1.55,marginBottom:8}}>Right now the page picks the gallery photos itself.</div><button onClick={()=>setGal(autoGal())} style={b(true)}>Pick them myself</button></div>
+      :<div>
+        {gal.map((p,i)=>{ const m=photos.find(x=>x.path===p); return m?<div key={p} style={{display:"flex",alignItems:"center",gap:8,padding:"5px 0"}}>
+          {thumb(m,swapAt===i)}
+          <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+            <button onClick={()=>galMove(i,-1)} disabled={i===0} style={mini} aria-label="Move earlier">↑</button>
+            <button onClick={()=>galMove(i,1)} disabled={i===gal.length-1} style={mini} aria-label="Move later">↓</button>
+            <button onClick={()=>setSwapAt(swapAt===i?-1:i)} style={{...mini,color:swapAt===i?C.gold:C.textDim,borderColor:swapAt===i?C.gold:C.border}}>{swapAt===i?"Now tap a photo below":"Swap"}</button>
+            <button onClick={()=>{ setGal(gal.filter(x=>x!==p)); setSwapAt(-1); }} style={mini}>Remove</button>
+          </div></div>:null; })}
+        <div style={{fontSize:10.5,color:C.textMuted,margin:"8px 0 6px"}}>{swapAt>=0?"Tap the photo to put in its place.":gal.length<6?"Tap a photo to add it.":"The gallery holds six. Swap or remove one to change it."}</div>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{photos.filter(m=>swapAt>=0||!gal.includes(m.path)).map(m=><button key={m.path} onClick={()=>pickLib(m)} style={{padding:0,border:0,background:"none",cursor:"pointer"}} aria-label={`Use ${m.label||"this photo"}`}>{thumb(m,false)}</button>)}</div>
+        <button onClick={()=>{ up({galleryPaths:undefined}); setSwapAt(-1); }} style={{...b(false),marginTop:10}}>Let the page pick again</button>
+      </div>}
+      {photos.length===0&&<div style={{fontSize:11,color:C.textMuted}}>No photos yet. Add them in the Brand kit or Client Media.</div>}
+    </div>}
+    {tab==="words"&&<div>
+      <div style={{fontSize:10.5,color:C.textMuted,marginBottom:4}}>Headline</div><input value={draft.headline||""} onChange={e=>up({headline:e.target.value})} style={inp}/>
+      <div style={{fontSize:10.5,color:C.textMuted,marginBottom:4}}>Line under the headline</div><textarea value={draft.subheadline||""} onChange={e=>up({subheadline:e.target.value})} rows={2} style={inp}/>
+      <div style={{fontSize:10.5,color:C.textMuted,marginBottom:4}}>Button</div><input value={draft.ctaText||""} onChange={e=>up({ctaText:e.target.value})} style={inp}/>
+      <div style={{fontSize:10.5,color:C.textMuted,marginBottom:4}}>Why choose us (one per line; "Title: detail" adds a second line)</div>
+      <textarea value={(draft.bullets||[]).join("\n")} onChange={e=>up({bullets:e.target.value.split("\n")})} rows={4} style={inp}/>
+      <div style={{fontSize:10.5,color:C.textMuted,marginBottom:4}}>How it works (three short steps, one per line)</div>
+      <textarea value={(draft.steps||[]).join("\n")} onChange={e=>up({steps:e.target.value.split("\n").slice(0,3)})} rows={3} style={inp}/>
+      <div style={{fontSize:10.5,color:C.textMuted,marginBottom:4}}>Questions</div>
+      {(draft.faqs||[]).map((f,i)=><div key={i} style={{marginBottom:6}}>
+        <input value={f.q} onChange={e=>up({faqs:draft.faqs.map((x,j)=>j===i?{...x,q:e.target.value}:x)})} style={{...inp,marginBottom:4,fontWeight:700}}/>
+        <textarea value={f.a} onChange={e=>up({faqs:draft.faqs.map((x,j)=>j===i?{...x,a:e.target.value}:x)})} rows={2} style={inp}/>
+        <button onClick={()=>up({faqs:draft.faqs.filter((_,j)=>j!==i)})} style={mini}>Remove this question</button>
+      </div>)}
+      {(draft.faqs||[]).length<6&&<button onClick={()=>up({faqs:[...(draft.faqs||[]),{q:"",a:""}]})} style={mini}>Add a question</button>}
+    </div>}
+    <div style={{marginTop:12,borderRadius:10,overflow:"hidden",border:`1px solid ${C.border}`}}><LandingPreview client={client} overrideLanding={shown||draft}/></div>
+    <div style={{display:"flex",gap:8,marginTop:10}}>
+      <button onClick={save} style={{...b(true),flex:1,padding:"9px 10px"}}>Save changes</button>
+      <button onClick={()=>setOpen(false)} style={{...b(false),flex:1,padding:"9px 10px"}}>Cancel</button>
+    </div>
+    <div style={{fontSize:10,color:C.textMuted,marginTop:6}}>Nothing changes until you press Save. The preview shows the page with your changes.</div>
+  </div>);
+}
 // ─── HOME SCREEN ─────────────────────────────────────────────────────────────
 // ─── DEAL PREP (pre-call research + package recommendation) ───────────────────
 // Bryson types a prospect's details; a Netlify BACKGROUND function web-researches
@@ -14677,7 +14788,11 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
         body:JSON.stringify({name:client.name,niche:client.niche,campaignSetup:client.campaignSetup,brandVoice:client.brandVoice,mediaLibrary:client.mediaLibrary,website:client.website,storeUrl:client.storeUrl||"",contactWays:(typeof osContactWays==="function"?osContactWays(client).mode:"both")})});
       const d = await r.json();
       if(!r.ok||!d.ok) throw new Error(d.error||"Generation failed");
-      onUpdate({...client, landingPage:{...d.landingPage,published:(client.landingPage&&client.landingPage.published)||false,generatedAt:new Date().toISOString()}});
+      // A rewrite of the WORDS keeps everything he set by hand: the design he put live, his section order, hidden
+      // sections, gallery picks and a top photo he chose (KB landing-editor). Before this, Regenerate quietly put a
+      // page that was live on the new design back on the old one.
+      const keep=Object.fromEntries((typeof LANDING_KEEP_ON_REGEN!=="undefined"?LANDING_KEEP_ON_REGEN:[]).filter(k=>client.landingPage&&client.landingPage[k]!==undefined&&(k!=="heroPath"||client.landingPage.heroPicked)).map(k=>[k,client.landingPage[k]]));
+      onUpdate({...client, landingPage:{...d.landingPage,...keep,published:(client.landingPage&&client.landingPage.published)||false,generatedAt:new Date().toISOString()}});
       setGenLanding({busy:false,error:null});
     } catch (err) {
       setGenLanding({busy:false,error:err.message||"Generation failed"});
@@ -15253,6 +15368,7 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
               </div>
               {!client.storeUrl&&<div style={{marginBottom:10}}><ContactWaysRow client={client} onUpdate={onUpdate}/></div>}
               {client.landingPage&&client.landingPage.headline&&<LandingMixRow client={client} onUpdate={onUpdate}/>}
+              {client.landingPage&&client.landingPage.headline&&<LandingEditor client={client} onUpdate={onUpdate}/>}
               {client.landingPage&&client.landingPage.headline ? (
                 <div style={{borderRadius:10,overflow:"hidden",border:`1px solid ${C.border}`,marginBottom:10}}>
                   <LandingPreview client={client}/>
