@@ -15,6 +15,7 @@ import { brandFonts, withFont, fontLinks, brandAccents, beforeAfterPairs, before
 
 import { healthBlocks, looksHealth } from "../lib/health-mode.mjs";
 import { tidyReview } from "../lib/review-format.mjs";
+import { mixOn, pickMix, mixCss, quoteCut, liveLanding } from "../lib/landing-mix.mjs";
 // 🔴 NO ZOOM ON AN IPHONE (Bryson, 2026-10-08, screenshot of the contact page cut off after sending).
 // Safari on iPhone zooms the page in when someone taps a form box whose text is under 16px, and it
 // stays zoomed after they submit, so the page reads as cut off. Every form box on a phone is 16px.
@@ -419,7 +420,12 @@ export function renderLandingPage(cl, opts = {}) {
   //    falls back to the split layout, where the same photo sits in a rounded panel next to
   //    the headline and reads as a product shot, which is what it is.
   const overlaySuits = !!hero && (!heroIsUploaded || allPhotos.length >= 4);
-  const layout = D.layout === "overlay" && !overlaySuits ? "split" : D.layout;
+  // The mixed library (KB landing-mix): one version of each section, chosen from what suits this business. Off unless
+  // the page has `mix: true`, so every classic page renders exactly as before.
+  const MIX = mixOn(cl) && !HO ? pickMix(cl, { photos: allPhotos.length, heroPhoto: !!hero, overlaySuits, galleryCount: photos.length,
+    reviews: String(cl.reviews || "").split("\n").filter((l) => l.trim()).length, rating: !!ratingOf(cl), form: true, phoneOnly, shop: shopping, booking: bookHere }) : null;
+  const layout0 = MIX ? MIX.hero : D.layout;
+  const layout = layout0 === "overlay" && !overlaySuits ? "split" : layout0;
   const useOverlay = layout === "overlay" && !!hero;
   const useCentered = layout === "centered";
   // Lead form IN the hero (above the fold). The booking steps are too tall for a hero, so a page that
@@ -817,7 +823,7 @@ a{color:inherit}
   // Their REAL star rating, the same rule as their website (site-render ratingOf): their Google profile's numbers or
   // a rating typed with its source and count. Never invented, so most pages simply have none.
   const R = ratingOf(cl);
-  const rateH = R ? `<div class="lrate an" style="animation-delay:.04s"><span class="st" aria-hidden="true">${"&#9733;".repeat(Math.max(1, Math.min(5, Math.round(R.stars))))}</span>${R.stars.toFixed(1)} <small>from ${R.count} ${R.source ? esc(R.source) + " " : ""}review${R.count === 1 ? "" : "s"}</small></div>` : "";
+  const rateH = R && !(MIX && MIX.proof === "band") ? `<div class="lrate an" style="animation-delay:.04s"><span class="st" aria-hidden="true">${"&#9733;".repeat(Math.max(1, Math.min(5, Math.round(R.stars))))}</span>${R.stars.toFixed(1)} <small>from ${R.count} ${R.source ? esc(R.source) + " " : ""}review${R.count === 1 ? "" : "s"}</small></div>` : "";
   const eyebrowH = (eyebrowText ? `<div class="eyebrow an">${esc(eyebrowText)}</div>` : "") + rateH;
   const headlineH = `<h1 class="headline an" style="animation-delay:.06s">${esc(lp.headline)}</h1>`;
   const subH = `<p class="subhead an" style="animation-delay:.12s">${esc(lp.subheadline || "")}</p>`;
@@ -1032,9 +1038,25 @@ a{color:inherit}
   } else {
     benefitsInner = `<div class="bene ${gridFor(parsed.length)}">${parsed.map((x, i) => `<div class="bcard reveal" style="transition-delay:${i * 60}ms"><div class="bico" aria-hidden="true"></div><h3>${esc(x.h)}</h3>${x.p ? `<p>${esc(x.p)}</p>` : ""}</div>`).join("")}</div>`;
   }
+  // Mixed versions of the same benefits (KB landing-mix). Photos come from the results first, never the hero's own.
+  const mixPics = MIX ? [...allPhotos.filter((m) => !hero || m.path !== hero.path), ...(hero && hero.path !== "__web" ? [hero] : [])] : [];
+  const pic = (i, w = 1100) => { const m = mixPics.length ? mixPics[i % mixPics.length] : null; return m ? `<img src="${esc(sized(m.url, w))}" alt="${esc(photoAlt(m, cl.name))}" loading="lazy" decoding="async">` : ""; };
+  if (MIX && MIX.benefits === "photorows" && mixPics.length) {
+    benefitsInner = `<div class="mx-rows">${parsed.slice(0, 3).map((x, i) => `<div class="mx-row${i % 2 ? " flip" : ""} reveal"><div class="mx-ph">${pic(i)}</div><div class="mx-tx"><span class="mx-bar"></span><h3>${esc(x.h)}</h3>${x.p ? `<p>${esc(x.p)}</p>` : ""}</div></div>`).join("")}</div>`;
+    benefitsAlt = false;
+  } else if (MIX && MIX.benefits === "bento" && mixPics.length) {
+    const [first, ...rest] = parsed;
+    benefitsInner = `<div class="mx-bento" style="--rows:${Math.max(1, rest.length)}"><div class="mx-bc mx-big reveal">${pic(0, 1400)}<div class="mx-ov"><h3>${esc(first.h)}</h3>${first.p ? `<p>${esc(first.p)}</p>` : ""}</div></div>${rest.map((x, i) => `<div class="mx-bc reveal" style="transition-delay:${(i + 1) * 60}ms"><span class="mx-bar"></span><h3>${esc(x.h)}</h3>${x.p ? `<p>${esc(x.p)}</p>` : ""}</div>`).join("")}</div>`;
+  } else if (MIX && MIX.benefits === "statement") {
+    benefitsInner = `<div class="mx-stmt">${parsed.map((x, i) => `<div class="mx-st reveal" style="transition-delay:${i * 50}ms"><span class="mx-n">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(x.h)}</h3>${x.p ? `<p>${esc(x.p)}</p>` : ""}</div></div>`).join("")}</div>`;
+    benefitsAlt = false;
+  }
   const benefitsSection = `<section class="sec${benefitsAlt ? " alt" : ""}"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">Why us</div><h2 class="sec-t">Why choose ${esc(name)}</h2></div>${benefitsInner}</div></section>`;
 
-  const stepsSection = `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">How it works</div><h2 class="sec-t">Getting started is easy</h2></div><div class="steps">${steps.map((s, i) => `<div class="step reveal" style="transition-delay:${i * 70}ms"><div class="num">${i + 1}</div><h3>${esc(s)}</h3></div>`).join("")}</div></div></section>`;
+  const stepsInner = MIX && MIX.steps === "timeline" ? `<div class="mx-tl" style="--n:${steps.length}">${steps.map((s, i) => `<div class="mx-ts reveal" style="transition-delay:${i * 80}ms"><span class="mx-dot">${i + 1}</span><h3>${esc(s)}</h3></div>`).join("")}</div>`
+    : MIX && MIX.steps === "bignum" ? `<div class="mx-bn" style="--n:${steps.length}">${steps.map((s, i) => `<div class="mx-bi reveal" style="transition-delay:${i * 80}ms"><span class="mx-num">${String(i + 1).padStart(2, "0")}</span><h3>${esc(s)}</h3></div>`).join("")}</div>`
+    : `<div class="steps">${steps.map((s, i) => `<div class="step reveal" style="transition-delay:${i * 70}ms"><div class="num">${i + 1}</div><h3>${esc(s)}</h3></div>`).join("")}</div>`;
+  const stepsSection = `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">How it works</div><h2 class="sec-t">Getting started is easy</h2></div>${stepsInner}</div></section>`;
 
   // 🔴 EVERY TILE THE SAME SHAPE FROM THE FIRST PAINT (Bryson, 2026-12-01, on a preview with a tall photo beside an
   // empty slot: "make sure images even for the preview are lined up and formatted"). The shape used to be set only by
@@ -1044,7 +1066,8 @@ a{color:inherit}
   const shapeOf = (list) => { const rs = list.map((p) => (Number(p.w) > 0 && Number(p.h) > 0 ? p.w / p.h : 0)).filter((r) => r > 0).sort((a, b) => a - b);
     const m = !rs.length ? 4 / 3 : rs.length % 2 ? rs[(rs.length - 1) / 2] : (rs[rs.length / 2 - 1] + rs[rs.length / 2]) / 2;
     return Math.max(0.62, Math.min(1.6, m)).toFixed(3); };
-  const galleryOf = (list, kicker, title) => `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">${esc(kicker)}</div><h2 class="sec-t">${esc(title)}</h2></div><div class="gal ${gridFor(list.length)}" style="--galr:${shapeOf(list)}">${list.map((p, i) => `<div class="gitem reveal" style="transition-delay:${i * 60}ms"><img src="${esc(sized(p.url, 1100))}" alt="${esc(photoAlt(p, cl.name))}"${i < GALLERY_EAGER ? '' : ' loading="lazy"'} decoding="async"></div>`).join("")}</div></div></section>`;
+  const galKind = (list) => (MIX && MIX.gallery === "strip" && list.length >= 3 ? " strip" : MIX && MIX.gallery === "mosaic" && (list.length === 3 || list.length === 5) ? " mos" : "");
+  const galleryOf = (list, kicker, title) => `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">${esc(kicker)}</div><h2 class="sec-t">${esc(title)}</h2></div><div class="gal ${gridFor(list.length)}${galKind(list)}" style="--galr:${shapeOf(list)}">${list.map((p, i) => `<div class="gitem reveal" style="transition-delay:${i * 60}ms"><img src="${esc(sized(p.url, 1100))}" alt="${esc(photoAlt(p, cl.name))}"${i < GALLERY_EAGER ? '' : ' loading="lazy"'} decoding="async"></div>`).join("")}</div>${galKind(list) === " strip" ? '<div class="mx-hint">Swipe for more</div>' : ""}</div></section>`;
   const gallerySection = photos.length >= 2 ? galleryOf(photos, "Our work", HEALTHY ? "A closer look" : "See the results") : "";
   // The team, customers and the building: titled for what is actually in it.
   const aboutKinds = [...new Set(aboutPhotos.map(subjectOf))];
@@ -1100,7 +1123,19 @@ a{color:inherit}
     const t = tidyReview(q, m ? m[2].trim() : "");
     return { q: t.text, who: t.name };
   }).filter((r) => r.q);
-  const reviewsSection = reviewList.length ? `<section class="sec alt"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">Reviews</div><h2 class="sec-t">What clients say</h2></div><div class="revs">${reviewList.map((r, i) => `<div class="rev reveal" style="transition-delay:${i * 70}ms"><div class="stars">★★★★★</div><p>${esc(r.q)}</p>${r.who ? `<div class="who">${esc(r.who)}</div>` : ""}</div>`).join("")}</div></div></section>` : "";
+  // Proof right under the hero (KB landing-mix): their best review as a big quote, or their real rating with two short
+  // reviews. Whatever it shows is left out of the reviews further down, so nothing is said twice.
+  let proofSection = "", reviewsShown = reviewList;
+  if (MIX && MIX.proof === "quote" && reviewList.length) {
+    const top = reviewList[0];
+    proofSection = `<section class="mx-proof"><div class="wrap"><figure class="mx-quote reveal"><div class="stars" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</div><blockquote>&ldquo;${esc(quoteCut(top.q))}&rdquo;</blockquote>${top.who ? `<figcaption>${esc(top.who)}</figcaption>` : ""}</figure></div></section>`;
+    reviewsShown = reviewList.slice(1);
+  } else if (MIX && MIX.proof === "band" && R) {
+    const snips = reviewList.slice(0, 2);
+    proofSection = `<section class="mx-band"><div class="wrap mx-bandg n${snips.length}"><div class="mx-score reveal"><b>${R.stars.toFixed(1)}</b><div><span class="stars" aria-hidden="true">${"&#9733;".repeat(Math.max(1, Math.min(5, Math.round(R.stars))))}</span><small>from ${R.count} ${R.source ? esc(R.source) + " " : ""}review${R.count === 1 ? "" : "s"}</small></div></div>${snips.map((r, i) => `<div class="mx-snip reveal" style="transition-delay:${(i + 1) * 70}ms"><p>&ldquo;${esc(quoteCut(r.q, 170))}&rdquo;</p>${r.who ? `<span>${esc(r.who)}</span>` : ""}</div>`).join("")}</div></section>`;
+    reviewsShown = reviewList.slice(2);
+  }
+  const reviewsSection = reviewsShown.length ? `<section class="sec alt"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">Reviews</div><h2 class="sec-t">What clients say</h2></div><div class="revs">${reviewsShown.map((r, i) => `<div class="rev reveal" style="transition-delay:${i * 70}ms"><div class="stars">★★★★★</div><p>${esc(r.q)}</p>${r.who ? `<div class="who">${esc(r.who)}</div>` : ""}</div>`).join("")}</div></div></section>` : "";
 
   // FAQ — AI-written honest Q&A (no fabricated specifics). Native <details> accordion, no JS.
   const faqs = Array.isArray(lp.faqs) ? lp.faqs.filter((f) => f && f.q && f.a).slice(0, 6) : [];
@@ -1118,6 +1153,7 @@ a{color:inherit}
   const baSection = beforeAfterHTML(baPairs, { headClass: "sec-t reveal", sub: "Drag the line to see the difference." });
   const ordered = (orders[D.order] || orders.a).filter(Boolean);
   if (baSection) ordered.splice(1, 0, baSection);
+  if (proofSection) ordered.unshift(proofSection);
   const middle = ordered.join("\n");
 
   // Bottom conversion block: the full form section for most layouts; for the capture
@@ -1562,7 +1598,8 @@ fbq('init',${JSON.stringify(metaPixelId)});fbq('track','PageView');})();
   // parsed, so with JavaScript on nothing changes and there is no flash. With JavaScript off
   // the gate simply does not match and every element sits at its finished, visible state,
   // which is what rule 1 of the motion block above has always claimed.
-  const bodyClass = `lay-${layout} bg-${D.bg} mo-${D.motion} be-${D.benefits} font-${D.font} sh-${D.shape}`;
+  const mixStyle = MIX ? mixCss(P) : "";
+  const bodyClass = `lay-${layout} bg-${D.bg} mo-${D.motion} be-${D.benefits} font-${D.font} sh-${D.shape}${MIX ? ` mix look-${MIX.look}` : ""}`;
   // The website's typefaces and corner shape, so the ad page reads as the same business (see landingTheme). The font
   // stylesheet loads without holding up the first paint: blocking on it cost about 0.7s on a slow phone (measured
   // 2026-10-07), on the page the ad money lands on. The text shows in a system font and swaps when the fonts arrive.
@@ -1593,7 +1630,7 @@ body.kit .headline,body.kit .sec-t,body.kit .formtitle,body.kit .offer h2,body.k
 body.kit .cta,body.kit .hdr-cta,body.kit .mcta a{border-radius:${K.theme === "editorial" ? "2px" : "999px"}}
 ` : "";
 
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>document.documentElement.className+=' js'</script><title>${esc(lp.headline)} | ${esc(name)}</title><meta name="description" content="${esc(lp.subheadline || "")}"><meta property="og:title" content="${esc(lp.headline)} | ${esc(name)}"><meta property="og:description" content="${esc(lp.subheadline || "")}">${hero ? `<meta property="og:image" content="${esc(hero.url)}">` : ""}${kitHead}${BF.hrefs.length ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>${fontLinks(BF.hrefs)}` : ""}${moodHead}<style>${css}${STD_CSS}${kitCss}${ownFontCss}${moodFontCss}${accentCss}${IOS_NO_ZOOM}</style>${baSection ? `<style>.ba-sec{--ba-r:var(--r,14px);--ba-mute:${P.muted}}${BEFORE_AFTER_CSS}</style>` : ""}${bookHere ? `<style>.bk{--bk-ac:${P.brand};--bk-on:${P.onBrand};--bk-card:${P.cardBg};--bk-line:${P.border};--bk-ink:${P.text};--bk-mute:${P.muted};--bk-bg2:${P.inBg};--bk-r:12px}${BOOKING_WIDGET_CSS}.bk-h{font-size:19px}.formsub a{color:inherit;font-weight:700}.form-g>*,#lead-form{min-width:0}</style>` : ""}</head><body class="${bodyClass}${P.kit ? " kit" : ""}">
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>document.documentElement.className+=' js'</script><title>${esc(lp.headline)} | ${esc(name)}</title><meta name="description" content="${esc(lp.subheadline || "")}"><meta property="og:title" content="${esc(lp.headline)} | ${esc(name)}"><meta property="og:description" content="${esc(lp.subheadline || "")}">${hero ? `<meta property="og:image" content="${esc(hero.url)}">` : ""}${kitHead}${BF.hrefs.length ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>${fontLinks(BF.hrefs)}` : ""}${moodHead}<style>${css}${STD_CSS}${kitCss}${ownFontCss}${moodFontCss}${accentCss}${mixStyle}${IOS_NO_ZOOM}</style>${baSection ? `<style>.ba-sec{--ba-r:var(--r,14px);--ba-mute:${P.muted}}${BEFORE_AFTER_CSS}</style>` : ""}${bookHere ? `<style>.bk{--bk-ac:${P.brand};--bk-on:${P.onBrand};--bk-card:${P.cardBg};--bk-line:${P.border};--bk-ink:${P.text};--bk-mute:${P.muted};--bk-bg2:${P.inBg};--bk-r:12px}${BOOKING_WIDGET_CSS}.bk-h{font-size:19px}.formsub a{color:inherit;font-weight:700}.form-g>*,#lead-form{min-width:0}</style>` : ""}</head><body class="${bodyClass}${P.kit ? " kit" : ""}">
 ${annHTML}
 <header class="hdr"><div class="wrap">${logoUrl ? `<div class="brandmark"><img class="blogo" src="${esc(sized(logoUrl, 400))}" alt="${esc(name)}"></div>` : `<div class="brandmark"><span class="dot"></span>${esc(name)}</div>`}${phone ? `<a class="hdr-cta" href="${telHref}">${esc(phone)}</a>` : ""}</div></header>
 ${heroSection}
@@ -1719,5 +1756,6 @@ export default async (req) => {
   const previewing = !!key && !!lp.previewKey && key === String(lp.previewKey);
   if ((!lp.published && !previewing) || !lp.headline) return comingSoonPage(cl.name);
 
-  return html(renderLandingPage(cl));
+  // The live page shows the design that was put live; the approval link shows the one being tried (KB landing-mix).
+  return html(renderLandingPage(previewing ? cl : liveLanding(cl)));
 };

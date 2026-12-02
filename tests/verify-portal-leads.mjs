@@ -296,7 +296,7 @@ const render = (extra) => _internal.makePortalHTML({ ...base, ...extra }, pkg);
 
   // The parser on the other end has to accept what the box asks him to type.
   const parse = (line) => {
-    const body = LAND.slice(LAND.indexOf("const reviewList"), LAND.indexOf("const reviewsSection"));
+    const body = LAND.slice(LAND.indexOf("const reviewList"), LAND.indexOf("  // Proof right under the hero"));
     return new Function("cl", "tidyReview", "const esc=String;" + body + ";return reviewList;")({ reviews: line }, tidyReview)[0];
   };
   ok("🔴 a plain hyphen splits the name off, which the old parser could not do",

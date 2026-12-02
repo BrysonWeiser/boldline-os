@@ -34,6 +34,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { renderLandingPage } from "./landing.mjs";
 import { neutraliseArchive, archiveEntry, ARCHIVE_BUCKET, archivePath, archiveViewUrl, isArchivePath, stripJsClass } from "../lib/page-archive-shared.mjs";
+import { liveLanding } from "../lib/landing-mix.mjs";
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -98,7 +99,7 @@ export default async (req) => {
   // 🔴 RENDERED BY THE REAL RENDERER, not a copy of it. A second renderer would drift, and an
   // archive that does not match what the visitor saw is worse than no archive at all.
   let html;
-  try { html = renderLandingPage(client); }
+  try { html = renderLandingPage(liveLanding(client)); }   // a saved copy is of what is LIVE (KB landing-mix)
   catch (e) { return json({ ok: false, error: `The page could not be built: ${(e && e.message) || e}` }, 500); }
 
   const entry = archiveEntry({ label: body.label, headline: lp.headline, clientId });

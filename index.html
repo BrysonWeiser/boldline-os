@@ -4440,6 +4440,25 @@ function LandingPreview({client, overrideLanding, height, scaleTo}){
   if(scaleTo) return <div style={{width:scaleTo,height:h,overflow:"hidden",position:"relative",background:"#fff"}}>{frame}</div>;
   return frame;
 }
+// The new landing page design library (KB landing-mix): on for this page or not, and a new mix on demand. Each press
+// of Shuffle picks a different combination from the versions that suit this business; the preview below redraws.
+function LandingMixRow({client,onUpdate}){
+  const lp=client.landingPage||{}, on=lp.mix===true, live=lp.mixLive===true, sameAsLive=live&&String(lp.liveMixSeed||"")===String(lp.mixSeed||"");
+  const set=(patch)=>onUpdate&&onUpdate({...client,landingPage:{...lp,...patch}});
+  const btn=(primary)=>({padding:"7px 12px",fontSize:11.5,fontWeight:700,borderRadius:8,cursor:"pointer",border:`1px solid ${primary?C.borderAccent:C.border}`,backgroundColor:primary?"rgba(200,168,75,.1)":"transparent",color:primary?C.gold:C.textDim,fontFamily:"inherit"});
+  const goLive=()=>{ if(!window.confirm(`Put this design live on ${client.name}'s landing page?${lp.published?"\n\nThe live page changes straight away.":"\n\nIt shows once the page is published."}`)) return; set({mix:true,mixLive:true,liveMixSeed:String(lp.mixSeed||"")}); };
+  const back=()=>{ if(live&&!window.confirm(`Put ${client.name}'s landing page back on the old design?${lp.published?" The live page changes straight away.":""}`)) return; set({mix:false,mixLive:false}); };
+  return (<div style={{marginBottom:10}}>
+    <div style={{fontSize:9,fontWeight:700,textTransform:"uppercase",letterSpacing:".06em",color:C.textMuted,marginBottom:6}}>Design</div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+      {!on&&<button onClick={()=>set({mix:true})} style={btn(true)}>Try the new design</button>}
+      {on&&<button onClick={()=>set({mixSeed:Math.random().toString(36).slice(2,8)})} style={btn(true)}>Shuffle the look</button>}
+      {on&&!sameAsLive&&<button onClick={goLive} style={btn(true)}>Put this design live</button>}
+      {(on||live)&&<button onClick={back} style={btn(false)}>Back to the old design</button>}
+    </div>
+    <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.55,marginTop:6}}>{!on?"A newer, more premium look, mixed automatically from our library so no two pages are the same. Trying it only changes the preview below.":sameAsLive?"This design is live. Shuffle to try a different mix; the live page keeps this one until you put a new one live.":live?"The preview shows a new mix. The live page keeps its current design until you press Put this design live.":"Only the preview below shows it. The live page keeps the old design until you press Put this design live."}</div>
+  </div>);
+}
 // ─── HOME SCREEN ─────────────────────────────────────────────────────────────
 // ─── DEAL PREP (pre-call research + package recommendation) ───────────────────
 // Bryson types a prospect's details; a Netlify BACKGROUND function web-researches
@@ -15233,6 +15252,7 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
                 )}
               </div>
               {!client.storeUrl&&<div style={{marginBottom:10}}><ContactWaysRow client={client} onUpdate={onUpdate}/></div>}
+              {client.landingPage&&client.landingPage.headline&&<LandingMixRow client={client} onUpdate={onUpdate}/>}
               {client.landingPage&&client.landingPage.headline ? (
                 <div style={{borderRadius:10,overflow:"hidden",border:`1px solid ${C.border}`,marginBottom:10}}>
                   <LandingPreview client={client}/>
