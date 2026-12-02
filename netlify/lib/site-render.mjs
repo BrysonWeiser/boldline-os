@@ -885,6 +885,15 @@ export const glShader = (scene, orb) => `${GL_HEAD}${GL_FIELDS[scene] || GL_FIEL
 void main(){vec2 uv=gl_FragCoord.xy/R;vec2 a=vec2(R.x/R.y,1.);vec2 p=(uv-.5)*a;vec3 col=field(uv+M*.03,T);
 ${orb ? GL_ORB : "col=mix(col,A,.42*(1.-smoothstep(0.,.62,length(p*vec2(.75,1.25)))));"}float g=h(gl_FragCoord.xy+fract(T))*.03;gl_FragColor=vec4(col+g-.015,1.);}`;
 
+// The same trade-matched moving backdrop, for a LANDING page's hero (Bryson, 2026-12-02: "the landing pages still feel
+// kind of empty and dead and not very premium"). Draws into the page's `.mx-gl` canvas; the same guards apply (reduce
+// motion, Data Saver, low memory, slow frames all leave it off). KB landing-alive.
+export function backdropScript(cl, brand, dark, bg) {
+  const ok = (h) => /^#[0-9a-fA-F]{6}$/.test(String(h || ""));
+  if (!ok(brand) || !ok(bg)) return "";
+  const scene = glSceneFor(cl);
+  return glScript({ gl: glPalette(scene, !!dark, brand, bg), accent: brand }, "aurora", scene).replace("document.querySelector('.hero canvas')", "document.querySelector('.mx-gl')");
+}
 function glScript(P, theme, scene) {
   if (!P.gl || !scene) return "";
   const v = (h) => hexRgb(h).map((x) => (x / 255).toFixed(3)).join(",");
