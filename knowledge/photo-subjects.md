@@ -30,3 +30,13 @@ verified: 2026-12-01
   first paint. The script refines EVERY `.gal`. At 720px and wider, five photos use a 6-column grid so the last two sit
   centred under the three. Measured at 390/768/1280/1600: equal tiles, last row centred, with and without the script.
 - `verify-lead-handoff` gallery checks updated to this rule; marketing sample pages rebuilt.
+
+## Two by two on phones (2026-12-01, "they should be in two columns and not have one randomly in the middle for mobile")
+
+- Replaces the old centred-lone-photo rule (Bryson 2026-09-02). Under 720px `.gal.g3>:last-child,.gal.g5>:last-child
+  {display:none}`, so a phone shows an even number; at 720px and up every photo is back (`display:block`).
+- The blank tile in his preview was a photo that failed to load. The gallery script now removes a tile whose image errors
+  and re-reads the count (class swap g1..g5, never a regex inside the template string: `\b` there becomes a backspace and
+  silently broke the first attempt). A gallery left empty hides its section.
+- Checks updated: verify-landing-grid (even rows), verify-gallery-uniform (ignores the deliberately hidden tile),
+  verify-landing-motion (excuses that one layout rule).

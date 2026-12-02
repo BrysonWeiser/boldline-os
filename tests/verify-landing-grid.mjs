@@ -341,32 +341,33 @@ const classesOf = (html, wrap) => {
       const rows = Math.ceil(shown / cols);
       const last = shown - (rows - 1) * cols;
       if (!(cols > 1 && rows > 1 && last === 1)) continue;
-      // A lone trailing item exists at this width, so the centring rule has to reach it.
+      // 🔴 A lone trailing photo exists at this width. Bryson, 2026-12-01, overriding the centred version: "they should
+      // be in two columns and not have one randomly in the middle for mobile". So on a phone the last one is left off.
       // Resolved the same way the browser does: last matching rule wins.
-      let centred = false;
+      let hidden = false;
       for (const r of parseRules(css)) {
         if (!mediaApplies(r.media, w)) continue;
         const sel = r.sel.split(",").map((x) => x.trim());
         if (!sel.some((x) => classes.every((c) => x.includes("." + c) || c === "gal") && /:last-child/.test(x) && x.includes("." + classes[1]))) continue;
-        centred = /justify-self:\s*center/.test(r.body);
+        hidden = /display:\s*none/.test(r.body);
       }
-      ok(`gallery ${shown} @${w}: the lone last photo is centred, not left`, centred,
-        `${shown} photos in ${cols} columns leaves one alone and nothing centres it`);
+      ok(`gallery ${shown} @${w}: no lone photo, the rows stay two by two`, hidden,
+        `${shown} photos in ${cols} columns leaves one alone in the middle`);
     }
   }
 
-  // 🔴 BREAK IT ONCE. Without the centring rule the third shirt goes back to the left edge.
+  // 🔴 BREAK IT ONCE. Without the rule the odd photo sits alone under the rest.
   const css = styleOf(gal(3));
-  const stripped = css.replace(/\.gal\.g3>:last-child,\.gal\.g5>:last-child\{grid-column:1\/-1;justify-self:center;width:calc\(50% - 6px\)\}/, "");
-  ok("the centring rule exists to be removed", stripped !== css);
-  ok("caught: the lone photo pushed back to the left edge",
-    !/\.gal\.g3>:last-child[^}]*justify-self:center/.test(stripped),
-    "three photos would strand the third against the left edge again with nothing to say so");
+  const stripped = css.replace(/\.gal\.g3>:last-child,\.gal\.g5>:last-child\{display:none\}/, "");
+  ok("the even-rows rule exists to be removed", stripped !== css);
+  ok("caught: the lone photo comes back",
+    !/\.gal\.g3>:last-child[^}]*display:none/.test(stripped.replace(/@media[^{]*\{[^@]*$/, "")),
+    "three photos would leave the third alone again with nothing to say so");
 
-  // And it must be undone where three go across, or the last photo shrinks for no reason.
-  ok("the centring is undone at the width where three fit across",
-    /@media\(min-width:720px\)[^@]*\.gal\.g3>:last-child,\.gal\.g5>:last-child\{grid-column:auto/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")),
-    "a centred half-width photo would float in the middle of a three-across row");
+  // And every photo comes back where three go across.
+  ok("all the photos come back at the width where three fit across",
+    /@media\(min-width:720px\)[^@]*\.gal\.g3>:last-child,\.gal\.g5>:last-child\{display:block;grid-column:auto/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")),
+    "a tablet or laptop would lose a photo it has room for");
 }
 
 console.log(fail ? `\n✗ landing grid: ${pass} passed, ${fail} FAILED` : `✓ landing grid: ${pass} checks passed`);
