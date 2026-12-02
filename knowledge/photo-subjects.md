@@ -19,3 +19,14 @@ verified: 2026-12-01
 
 - `tests/verify-photo-subjects.mjs` (19). `verify-brand-kit` and `verify-media-image-use` repointed to the new pickers.
   Portal rows wrap on phones (measured 0 overflow at 390 and 1280).
+
+## Gallery layout fix (2026-12-01, "make sure images even for the preview are lined up and formatted")
+
+- Bryson's OS preview showed the building photos ragged: a tall photo beside an empty slot. Two causes: the script that
+  evens out tile shapes only ran on the FIRST `.gal` (never the new team/building gallery), and the shape was only set by
+  that script after photos loaded, so a preview without it showed each photo at its own shape.
+- Now `galleryOf` sets `--galr` inline from `shapeOf(list)` (median of the stored w/h from upload, clamped 0.62 to 1.6,
+  4:3 if none known) and the CSS `.gal .gitem img{aspect-ratio:var(--galr,1.333);object-fit:cover}` applies from the
+  first paint. The script refines EVERY `.gal`. At 720px and wider, five photos use a 6-column grid so the last two sit
+  centred under the three. Measured at 390/768/1280/1600: equal tiles, last row centred, with and without the script.
+- `verify-lead-handoff` gallery checks updated to this rule; marketing sample pages rebuilt.

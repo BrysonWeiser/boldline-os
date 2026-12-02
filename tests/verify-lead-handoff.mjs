@@ -676,10 +676,14 @@ const fakeFetch = (script) => {
   // bars: *"the images dont fill out the boxes"*. Both force somebody else's photo into a
   // shape we chose. The tile takes the PHOTO's shape instead, so it fills its box completely
   // and nothing is ever cut off.
-  ok("🔴 gallery tiles take the photo's own shape rather than forcing one",
-    /\.gal\{align-items:start\}\.gitem img\{width:100%;height:auto;display:block/.test(LANDING)
-    && !/[^.]\.gitem img\{[^}]*object-fit/.test(LANDING.replace(/\.gal\.uni [^}]*\}/g, "")),
-    "any fixed shape either crops the client's product out or leaves empty bars around it");
+  // 🔴 FOURTH SETTLEMENT (Bryson, 2026-12-01, on a ragged OS preview: "make sure images even for the preview are lined
+  // up and formatted"). Tiles are uniform FROM THE FIRST PAINT: the server sets the shape to the median of the sizes
+  // stored at upload, so it is still the client's own shape, not one we chose; only photos with no stored size at all
+  // start at 4:3 until the script measures them. A preview that never runs the script is lined up too.
+  ok("🔴 gallery tiles are one shape from the first paint, taken from the client's own photos",
+    /\.gal \.gitem img\{aspect-ratio:var\(--galr,1\.333\);object-fit:cover\}/.test(LANDING)
+    && /style="--galr:\$\{shapeOf\(list\)\}"/.test(LANDING) && /Number\(p\.w\) > 0 && Number\(p\.h\) > 0 \? p\.w \/ p\.h/.test(LANDING),
+    "a preview without the script showed every photo at its own shape, ragged");
   ok("and uneven rows sit at the top instead of stretching",
     /\.gal\{align-items:start\}/.test(LANDING));
 
@@ -687,8 +691,8 @@ const fakeFetch = (script) => {
   // *"add a rule to make sure they are all still uniform"*. A ragged row of different-shaped
   // tiles reads as unfinished on a page a stranger judges the business by. The median of what
   // THIS client uploaded fits most of their photos exactly, so most tiles crop nothing.
-  ok("every tile takes one shape once it has been measured",
-    /\.gal\.uni \.gitem img\{aspect-ratio:var\(--galr\);object-fit:cover\}/.test(LANDING));
+  ok("every gallery on the page is refined once its photos are measured, not just the first",
+    /\[\]\.slice\.call\(document\.querySelectorAll\('\.gal'\)\)\.forEach\(function\(gal\)\{/.test(LANDING));
   ok("🔴 and the shape is the MEDIAN of the client's own photos, not a number we picked",
     /var m=rs\.length%2\?rs\[\(rs\.length-1\)\/2\]:\(rs\[rs\.length\/2-1\]\+rs\[rs\.length\/2\]\)\/2;/.test(LANDING),
     "picking 4:3 cropped the print off portrait shirts and picking a square left grey bars");
