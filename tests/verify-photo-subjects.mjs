@@ -57,5 +57,8 @@ const L = src("netlify/functions/landing.mjs");
 ok("🔴 every gallery, including the team and building one, gets its shape up front", (clinic.match(/class="gal g\d" style="--galr:[\d.]+"/g) || []).length === 1 && /class="gal g\d" style="--galr:/.test(trade.slice(trade.indexOf("Meet the team"))));
 ok("five photos on a wide screen: the last two sit centred under the three", /\.gal\.g5\{grid-template-columns:repeat\(6,1fr\)\}\.gal\.g5>\*,\.gal\.g5>:last-child\{grid-column:span 2\}\.gal\.g5>:nth-child\(4\)\{grid-column:2\/span 2\}/.test(L));
 
+ok("🔴 a phone shows an even number of photos, two by two, never one alone in the middle", /\.gal\.g3>:last-child,\.gal\.g5>:last-child\{display:none\}/.test(L) && !/justify-self:center;width:calc\(50% - 6px\)/.test(L));
+ok("🔴 a photo that won't load leaves the gallery and the rest re-pair", /var drop=function\(\)\{var t=i\.closest\('\.gitem'\)/.test(L) && /gal\.classList\.add\(n<=1\?'g1'/.test(L));
+
 if (fails.length) { console.log(`✕ ${fails.length} failed, ${pass} passed`); fails.forEach((f) => console.log("  ✕ " + f)); process.exit(1); }
 console.log(`✓ verify-photo-subjects: ${pass} checks passed`);

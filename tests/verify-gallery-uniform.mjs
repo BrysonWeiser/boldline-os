@@ -51,7 +51,7 @@ for (const w of [360,390,768,1280,1600]) {
   await pg.goto("file://" + tmp);
   await pg.waitForTimeout(700);
   const r = await pg.evaluate(() => {
-    const items=[...document.querySelectorAll(".gitem")];
+    const items=[...document.querySelectorAll(".gitem")].filter(it=>getComputedStyle(it).display!=="none");   // a phone leaves an odd last photo off on purpose (2026-12-01)
     if(!items.length) return {none:true};
     const gal=document.querySelector(".gal");
     const boxes = items.map(it=>{ const im=it.querySelector("img"); const a=it.getBoundingClientRect(), b=im.getBoundingClientRect();
