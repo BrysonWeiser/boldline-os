@@ -564,7 +564,7 @@ a{color:inherit}
    rather than stretching to fill the row, which would be a different kind of wrong. */
 .gal.g3>:last-child,.gal.g5>:last-child{grid-column:1/-1;justify-self:center;width:calc(50% - 6px)}
 .gitem{overflow:hidden;border-radius:var(--r);background:${P.surface}}
-.gal{align-items:start}.gitem img{width:100%;height:auto;display:block;transition:transform .5s ease}.gal.uni .gitem img{aspect-ratio:var(--galr);object-fit:cover}
+.gal{align-items:start}.gitem img{width:100%;height:auto;display:block;transition:transform .5s ease}.gal .gitem img{aspect-ratio:var(--galr,1.333);object-fit:cover}
 .gitem:hover img{transform:scale(1.06)}
 /* offer */
 .offer{position:relative;overflow:hidden;background:${P.bandGrad};border-radius:calc(var(--r) + 4px);padding:40px 26px;text-align:center;color:#fff}
@@ -743,7 +743,7 @@ a{color:inherit}
    .reveal needs its own line: it is the only thing here whose resting state is invisible,
    so removing its transition alone would freeze it hidden forever. */
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.js .reveal{opacity:1!important;translate:none!important}}
-@media(min-width:720px){.bene.g2,.benum.g2,.bene.g4,.benum.g4{grid-template-columns:repeat(2,1fr)}.bene.g3,.benum.g3,.bene.g5,.benum.g5{grid-template-columns:repeat(3,1fr)}.steps{grid-template-columns:repeat(3,1fr)}.gal{grid-template-columns:repeat(3,1fr)}.revs{grid-template-columns:repeat(3,1fr)}.gal.g1{grid-template-columns:1fr}.gal.g2,.gal.g4{grid-template-columns:repeat(2,1fr)}.gal.g3,.gal.g5{grid-template-columns:repeat(3,1fr)}.gal.g3>:last-child,.gal.g5>:last-child{grid-column:auto;justify-self:stretch;width:auto}}
+@media(min-width:720px){.bene.g2,.benum.g2,.bene.g4,.benum.g4{grid-template-columns:repeat(2,1fr)}.bene.g3,.benum.g3,.bene.g5,.benum.g5{grid-template-columns:repeat(3,1fr)}.steps{grid-template-columns:repeat(3,1fr)}.gal{grid-template-columns:repeat(3,1fr)}.revs{grid-template-columns:repeat(3,1fr)}.gal.g1{grid-template-columns:1fr}.gal.g2,.gal.g4{grid-template-columns:repeat(2,1fr)}.gal.g3,.gal.g5{grid-template-columns:repeat(3,1fr)}.gal.g3>:last-child,.gal.g5>:last-child{grid-column:auto;justify-self:stretch;width:auto}.gal.g5{grid-template-columns:repeat(6,1fr)}.gal.g5>*,.gal.g5>:last-child{grid-column:span 2}.gal.g5>:nth-child(4){grid-column:2/span 2}}
 /* Four cards open out to a single row of four only when the container is genuinely wide
    enough to keep them readable. This block MUST stay after the 720px one: same specificity,
    so source order decides, and put earlier it loses and never applies at all. Numbered
@@ -1032,7 +1032,15 @@ a{color:inherit}
 
   const stepsSection = `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">How it works</div><h2 class="sec-t">Getting started is easy</h2></div><div class="steps">${steps.map((s, i) => `<div class="step reveal" style="transition-delay:${i * 70}ms"><div class="num">${i + 1}</div><h3>${esc(s)}</h3></div>`).join("")}</div></div></section>`;
 
-  const galleryOf = (list, kicker, title) => `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">${esc(kicker)}</div><h2 class="sec-t">${esc(title)}</h2></div><div class="gal ${gridFor(list.length)}">${list.map((p, i) => `<div class="gitem reveal" style="transition-delay:${i * 60}ms"><img src="${esc(sized(p.url, 1100))}" alt="${esc(photoAlt(p, cl.name))}"${i < GALLERY_EAGER ? '' : ' loading="lazy"'} decoding="async"></div>`).join("")}</div></div></section>`;
+  // 🔴 EVERY TILE THE SAME SHAPE FROM THE FIRST PAINT (Bryson, 2026-12-01, on a preview with a tall photo beside an
+  // empty slot: "make sure images even for the preview are lined up and formatted"). The shape used to be set only by
+  // a script after the photos loaded, and only on the FIRST gallery, so the OS preview (and the new team / building
+  // gallery) showed every photo at its own shape. Now the server sets the shape up front from the sizes stored at
+  // upload (median, clamped; 4:3 when none are known), and the script still refines it from the real photos.
+  const shapeOf = (list) => { const rs = list.map((p) => (Number(p.w) > 0 && Number(p.h) > 0 ? p.w / p.h : 0)).filter((r) => r > 0).sort((a, b) => a - b);
+    const m = !rs.length ? 4 / 3 : rs.length % 2 ? rs[(rs.length - 1) / 2] : (rs[rs.length / 2 - 1] + rs[rs.length / 2]) / 2;
+    return Math.max(0.62, Math.min(1.6, m)).toFixed(3); };
+  const galleryOf = (list, kicker, title) => `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">${esc(kicker)}</div><h2 class="sec-t">${esc(title)}</h2></div><div class="gal ${gridFor(list.length)}" style="--galr:${shapeOf(list)}">${list.map((p, i) => `<div class="gitem reveal" style="transition-delay:${i * 60}ms"><img src="${esc(sized(p.url, 1100))}" alt="${esc(photoAlt(p, cl.name))}"${i < GALLERY_EAGER ? '' : ' loading="lazy"'} decoding="async"></div>`).join("")}</div></div></section>`;
   const gallerySection = photos.length >= 2 ? galleryOf(photos, "Our work", HEALTHY ? "A closer look" : "See the results") : "";
   // The team, customers and the building: titled for what is actually in it.
   const aboutKinds = [...new Set(aboutPhotos.map(subjectOf))];
@@ -1409,8 +1417,7 @@ fbq('init',${JSON.stringify(metaPixelId)});fbq('track','PageView');})();
   // 🔴 NO COMMENTS INSIDE THE STRING. It is delivered verbatim to the client's own domain
   // where their developer reads it, which is a standing rule and one the suite enforces.
   const galleryJS = `
-  var gal=document.querySelector('.gal');
-  if(gal){
+  [].slice.call(document.querySelectorAll('.gal')).forEach(function(gal){
     var ims=[].slice.call(gal.querySelectorAll('img'));
     var settle=function(){
       var rs=ims.map(function(i){return i.naturalWidth&&i.naturalHeight?i.naturalWidth/i.naturalHeight:0;})
@@ -1424,7 +1431,7 @@ fbq('init',${JSON.stringify(metaPixelId)});fbq('track','PageView');})();
     settle();
     ims.forEach(function(i){ i.addEventListener('load',settle); });
     window.addEventListener('load',settle);
-  }
+  });
 `;
 
   const aliveJS = `
