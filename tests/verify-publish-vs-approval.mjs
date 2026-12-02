@@ -37,7 +37,7 @@ const gate = (() => {
   // search produced an empty slice and this lifted nothing at all.
   const from = LANDING.indexOf('const key = String(url.searchParams.get("preview")');
   assert.ok(from > 0, "the preview gate is gone from landing.mjs");
-  const src = LANDING.slice(from, LANDING.indexOf("return html(renderLandingPage(cl));", from));
+  const src = LANDING.slice(from, LANDING.indexOf("  // The live page shows the design that was put live", from));
   assert.ok(src.includes("previewing") && src.includes("comingSoonPage"), "could not lift the publish gate out of landing.mjs");
   // `comingSoonPage` becomes a marker so the branch taken is observable.
   const body = src.replace("return comingSoonPage(cl.name);", 'return "coming-soon";') + '\nreturn "real-page";';

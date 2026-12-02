@@ -103,7 +103,7 @@ const LANDING = readFileSync(new URL("../netlify/functions/landing.mjs", import.
 const serverGate = (() => {
   const from = LANDING.indexOf('const key = String(url.searchParams.get("preview")');
   ok("the publish gate was found in landing.mjs", from > 0);
-  const src = LANDING.slice(from, LANDING.indexOf("return html(renderLandingPage(cl));", from))
+  const src = LANDING.slice(from, LANDING.indexOf("  // The live page shows the design that was put live", from))
     .replace("return comingSoonPage(cl.name);", 'return "placeholder";') + '\nreturn "the real page";';
   return new Function("url", "lp", `const comingSoonPage=()=>"placeholder";const cl={};${src}`);
 })();
