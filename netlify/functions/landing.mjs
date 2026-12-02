@@ -357,8 +357,12 @@ export function renderLandingPage(cl, opts = {}) {
   // A photo marked as the team, customers or the building goes in its own section below; unsorted photos stay in the
   // results gallery exactly as before, so nothing already live disappears. KB photo-subjects.
   const resultsPool = allPhotos.filter(isResultsPhoto);
-  const photos = (spareTheHero && resultsPool.length >= 5 ? resultsPool.filter((m) => !hero || m.path !== hero.path) : resultsPool).slice(0, 6);
-  const aboutPhotos = allPhotos.filter((m) => subjectOf(m) && subjectOf(m) !== "results").slice(0, 6);
+  // 🔴 PICKED BY HAND WINS (Bryson, 2026-12-02: "I want to easily be able to move things or change pictures to other
+  // pictures in the gallery"). The OS page editor saves `galleryPaths`, the gallery's photos in his order; only photos
+  // still in the library count, so a deleted one simply drops out. KB landing-editor.
+  const pickedGal = Array.isArray(lp.galleryPaths) ? lp.galleryPaths.map((p) => allPhotos.find((m) => m.path === p)).filter(Boolean).slice(0, 6) : null;
+  const photos = pickedGal || (spareTheHero && resultsPool.length >= 5 ? resultsPool.filter((m) => !hero || m.path !== hero.path) : resultsPool).slice(0, 6);
+  const aboutPhotos = allPhotos.filter((m) => subjectOf(m) && subjectOf(m) !== "results" && !(pickedGal && pickedGal.includes(m))).slice(0, 6);
   // 🔴 EVERY DEFAULT IN THIS RENDERER IS A LOCAL SERVICE BUSINESS'S, and on a shop each one is a
   // promise nobody is going to keep. "Get a fast, free quote" on a page selling an $11 bottle is
   // not slightly off, it is describing a different business.
@@ -1151,9 +1155,20 @@ a{color:inherit}
   // second, after whatever the page leads with. Not drawn at all until a pair is uploaded.
   const baPairs = beforeAfterPairs(cl);
   const baSection = beforeAfterHTML(baPairs, { headClass: "sec-t reveal", sub: "Drag the line to see the difference." });
-  const ordered = (orders[D.order] || orders.a).filter(Boolean);
+  // His own order and hidden sections from the OS page editor (KB landing-editor). Anything he has not placed keeps its
+  // usual spot after the ones he has, so a section added later still shows; a hidden one never does.
+  const SECTIONS = { proof: proofSection, beforeAfter: baSection, benefits: benefitsSection, reviews: reviewsSection, steps: stepsSection,
+    gallery: gallerySection, about: aboutGallerySection, faq: faqSection, offer: offerSection };
+  const hiddenSet = new Set(Array.isArray(lp.hiddenSections) ? lp.hiddenSections : []);
+  const keyOf = (html) => Object.keys(SECTIONS).find((k) => SECTIONS[k] && SECTIONS[k] === html);
+  let ordered = (orders[D.order] || orders.a).filter(Boolean);
   if (baSection) ordered.splice(1, 0, baSection);
   if (proofSection) ordered.unshift(proofSection);
+  if (Array.isArray(lp.sectionOrder) && lp.sectionOrder.length) {
+    const mine = lp.sectionOrder.filter((k) => SECTIONS[k]).map((k) => SECTIONS[k]);
+    ordered = [...new Set([...mine, ...ordered])];
+  }
+  ordered = ordered.filter((h) => !hiddenSet.has(keyOf(h)));
   const middle = ordered.join("\n");
 
   // Bottom conversion block: the full form section for most layouts; for the capture

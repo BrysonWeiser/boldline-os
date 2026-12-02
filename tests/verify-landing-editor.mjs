@@ -1,0 +1,79 @@
+// Edit an AI-made landing page by hand: move or hide sections, pick the top photo, choose, swap and order the gallery,
+// change the words; Save with Undo (Bryson, 2026-12-02: "Add the option to manually edit the landing pages that the ai
+// makes. I want to easily be able to move things or change pictures to other pictures in the gallery").
+// Run: node tests/verify-landing-editor.mjs
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+let pass = 0; const fails = [];
+const ok = (what, cond, detail = "") => { if (cond) pass++; else fails.push(`${what}${detail ? " — " + detail : ""}`); };
+const require = createRequire(import.meta.url);
+const { renderLandingPage } = await import("../netlify/functions/landing.mjs");
+const S = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+
+// 1. The page follows what was set by hand.
+const U = "https://x.supabase.co/storage/v1/object/public/client-media/c1/";
+const ml = ["a", "b", "c", "d"].map((n) => ({ path: "c1/" + n, url: U + n + ".jpg", category: "photo", label: n }));
+const base = { id: "c1", name: "Desert Gloss", niche: "Auto Detailing", leadToken: "lt", landingSlug: "dg", mediaLibrary: ml, reviews: "Great work - Sam T.", landingPage: { headline: "x", bullets: ["A: a", "B: b"], faqs: [{ q: "Q?", a: "A." }] } };
+const heads = (h) => (h.match(/<h2 class="sec-t">([^<]*)/g) || []).map((x) => x.replace('<h2 class="sec-t">', ""));
+const e = renderLandingPage({ ...base, landingPage: { ...base.landingPage, sectionOrder: ["faq", "gallery", "benefits"], hiddenSections: ["steps"], galleryPaths: ["c1/d", "c1/b", "c1/gone"] } });
+ok("🔴 sections appear in the order he set", heads(e).slice(0, 3).join("|") === "Common questions|See the results|Why choose Desert Gloss", heads(e).join("|"));
+ok("🔴 a hidden section never shows", !heads(e).includes("Getting started is easy"));
+ok("sections he has not placed keep showing after his", heads(e).includes("What clients say"));
+const galHtml = e.slice(e.indexOf("See the results"));
+ok("🔴 the gallery shows his photos in his order, and a deleted one drops out", /c1\/d\.jpg[\s\S]*c1\/b\.jpg/.test(galHtml) && !/c1\/gone/.test(e) && !/c1\/a\.jpg/.test(galHtml.slice(0, galHtml.indexOf("</section>"))));
+ok("no hand edits: the page is exactly as before", JSON.stringify(heads(renderLandingPage(base))) === JSON.stringify(heads(renderLandingPage({ ...base, landingPage: { ...base.landingPage, sectionOrder: [], hiddenSections: [] } }))));
+
+// 2. Regenerate keeps what he set by hand and the design he put live.
+ok("🔴 Regenerate keeps hand edits and the live design", /\["mix","mixSeed","mixLive","liveMixSeed","sectionOrder","hiddenSections","galleryPaths","heroPath","heroPicked"\]/.test(S)
+  && /onUpdate\(\{\.\.\.client, landingPage:\{\.\.\.d\.landingPage,\.\.\.keep,published:/.test(S) && /k!=="heroPath"\|\|client\.landingPage\.heroPicked/.test(S));
+
+// 3. Driven in a browser: every button does what it says.
+const Babel = require("@babel/standalone");
+const palette = S.slice(S.indexOf("const C = {"), S.indexOf("};", S.indexOf("const C = {")) + 2);
+const thumbSrc = S.slice(S.indexOf("const osThumb = "), S.indexOf("const bkUpload = "));
+const ed = S.slice(S.indexOf("const LANDING_KEEP_ON_REGEN"), S.indexOf("// ─── HOME SCREEN"));
+const app = `const {useState,useEffect}=React;${palette}${thumbSrc}
+function LandingPreview({overrideLanding}){ return <pre id="pv">{JSON.stringify(overrideLanding.sectionOrder||null)}</pre>; }
+${ed}
+function Harness(){ const [c,setC]=useState({id:"c1",name:"Springbok Wellness",landingSlug:"springbok",
+  mediaLibrary:["a","b","c","d","e"].map(n=>({path:"c1/"+n,url:"https://x.example/"+n+".jpg",category:"photo",label:n,...(n==="e"?{subject:"place"}:{})})),
+  landingPage:{headline:"Chiropractic care in Gilbert",published:true,mix:true,mixLive:true,liveMixSeed:"z",bullets:["Same week visits: no long waits"],steps:["Call","Visit","Plan"],faqs:[{q:"Q?",a:"A."}]}});
+  window.__client=c; return <LandingEditor client={c} onUpdate={setC}/>; }
+ReactDOM.createRoot(document.getElementById("root")).render(<Harness/>);`;
+const js = Babel.transform(app, { presets: ["react"] }).code;
+const vend = (f) => readFileSync(new URL("./helpers/vendor/" + f, import.meta.url), "utf8");
+const { chromium } = require("playwright");
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 390, height: 900 } });
+const errs = []; p.on("pageerror", (x) => errs.push(x.message));
+let confirms = 0; p.on("dialog", (d) => { confirms++; d.accept(); });
+await p.route("**/x.example/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"/>' }));
+await p.setContent(`<html><body><div id="root"></div><script>${vend("react.production.min.js")}</script><script>${vend("react-dom.production.min.js")}</script><script>${js}</script></body></html>`);
+const click = (t) => p.getByRole("button", { name: t, exact: true }).first().click();
+await click("Edit this page");
+await click("Move Why choose us up");
+await p.getByRole("button", { name: "Hide" }).nth(0).click();
+await click("Photos");
+await p.getByRole("button", { name: /Use e as the top photo/ }).click();
+await click("Pick them myself");
+await p.getByRole("button", { name: "Swap" }).first().click();
+await p.getByRole("button", { name: /^Use e$/ }).click();
+await p.getByRole("button", { name: "Move later" }).first().click();
+await click("Words");
+await p.locator("input").first().fill("Chiropractic care in Gilbert — same week");
+const before = await p.evaluate(() => window.__client.landingPage.headline);
+ok("nothing changes until Save", before === "Chiropractic care in Gilbert");
+await click("Save changes");
+const c1 = await p.evaluate(() => window.__client);
+const L1 = c1.landingPage;
+ok("🔴 moving and hiding are saved", Array.isArray(L1.sectionOrder) && L1.sectionOrder.indexOf("benefits") < L1.sectionOrder.indexOf("beforeAfter") && JSON.stringify(L1.hiddenSections) === '["proof"]', JSON.stringify(L1.sectionOrder));
+ok("🔴 the top photo and the gallery (swapped and reordered) are saved", L1.heroPath === "c1/e" && L1.heroPicked === true && JSON.stringify(L1.galleryPaths) === '["c1/b","c1/e","c1/c","c1/d"]', JSON.stringify(L1.galleryPaths));
+ok("🔴 typed long dashes are removed (house rule)", L1.headline === "Chiropractic care in Gilbert, same week", L1.headline);
+ok("saving keeps it live, keeps the design, asks first on a live page, and keeps an undo copy", L1.published === true && L1.mixLive === true && confirms === 1 && (c1.landingPageUndo || []).length === 1);
+await click("Undo last edit");
+const c2 = await p.evaluate(() => window.__client);
+ok("🔴 Undo puts the page back", c2.landingPage.headline === "Chiropractic care in Gilbert" && !c2.landingPage.sectionOrder && (c2.landingPageUndo || []).length === 0);
+ok("no errors in the editor", errs.length === 0, errs.join(" | "));
+await b.close();
+
+if (fails.length) { console.log(`✕ ${fails.length} failed, ${pass} passed`); fails.forEach((f) => console.log("  ✕ " + f)); process.exit(1); }
+console.log(`✓ verify-landing-editor: ${pass} checks passed`);
