@@ -64,6 +64,19 @@ ok("🔴 the OS has Try, Shuffle, Put live (with a confirm) and Back", /Try the 
   && /<LandingMixRow client=\{client\} onUpdate=\{onUpdate\}\/>/.test(S));
 ok("no comments with names or dates in the shipped styles", !/\/\*/.test(X.mixCss({ brand: "#000", tint: "#000", bandGrad: "#000", band: "#000" })));
 
+// 4b. Alive, not empty (Bryson, 2026-12-02: "the landing pages still feel kind of empty and dead and not very premium").
+const alive = seeds.map((sd) => renderLandingPage(base({ website: { content: { services: [{ name: "Full detail" }, { name: "Paint correction" }, { name: "Ceramic coating" }] } }, landingPage: { mixSeed: sd } })));
+const noPhotoHero = alive.find((h) => !/class="hero hero-ov/.test(h));
+const photoHero = alive.find((h) => /class="hero hero-ov/.test(h));
+ok("🔴 a hero without a full photo gets the moving backdrop, matched to the trade", !!noPhotoHero && /<canvas class="mx-gl" aria-hidden="true"><\/canvas>/.test(noPhotoHero) && /document\.querySelector\('\.mx-gl'\)/.test(noPhotoHero));
+ok("a hero that is already a full photo does not", !!photoHero && !/<canvas class="mx-gl"/.test(photoHero) && !/querySelector\('\.mx-gl'\)/.test(photoHero));
+ok("🔴 the backdrop stays off for reduce motion, Data Saver and low-memory phones", /prefers-reduced-motion: reduce\)'\)\.matches/.test(noPhotoHero) && /saveData/.test(noPhotoHero) && /deviceMemory<4/.test(noPhotoHero));
+ok("a strip of their services runs under the hero, only when they have three or more", /<div class="mx-marq" aria-hidden="true">/.test(alive[0]) && !/<div class="mx-marq"/.test(renderLandingPage(base())));
+ok("soft brand glows and a fine grain sit behind the page", /<div class="mx-amb" aria-hidden="true"><i><\/i><i><\/i><\/div>/.test(alive[0]) && /body\.mix::after\{[^}]*feTurbulence/.test(alive[0]));
+ok("the light that follows the cursor is for a mouse only, never touch", /\(hover: hover\) and \(pointer: fine\)/.test(alive[0]));
+ok("🔴 every moving piece stops for reduce motion", /@media\(prefers-reduced-motion:reduce\)\{\.mx-mt,\.mx-amb i\{animation:none\}\.mx-gl\{display:none\}\}/.test(alive[0]));
+ok("none of it on the classic design", !/mx-amb|mx-marq|mx-gl/.test(classic));
+
 // 5. Driven in a browser: no sideways scroll at any width, for a spread of mixes.
 const { chromium } = createRequire(import.meta.url)("playwright");
 const b = await chromium.launch();

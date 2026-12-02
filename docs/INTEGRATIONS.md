@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 266 task-keyed entries under `knowledge/`. They surface automatically via the
+> 267 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**266 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**267 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -369,6 +369,9 @@
 
 ## Landing Pages
 
+- **[landing-alive](../knowledge/landing-alive.md)** &mdash; &#9989; verified &middot; 2026-12-02  
+  2026-12-02. Bryson - "For the landing pages they still feel kind of empty and dead and not very premium how can we fix this? Maybe something in the background as an accent". Added to the NEW design only (landingPage.mix, KB landing-mix) - (1) the website's trade-matched moving WebGL backdrop (site-render `backdropScript`, same scenes: silk for health/wellness, chrome for auto, water for pools/cleaning, contour lines for trades, liquid light otherwise) behind any hero that is not already a full photo, masked to glow from the side behind the photo so the headline stays readable (centred heroes fade from the top at lower strength); (2) two slow brand-colour glows drifting behind the page plus a fine film grain; (3) a slow scrolling strip of their website services under the hero when they have 3 or more; (4) a soft glow behind every section heading; (5) on a mouse, a light that follows the cursor across cards plus a small lift on hover; (6) tighter section spacing. All of it stops for reduce motion; the backdrop also stays off for Data Saver, low memory and slow frames (same guards as websites).  
+  <sub>*task:* make the new-design landing pages feel alive and premium instead of empty - moving trade-matched backdrop, ambient brand glows, grain, services strip, cursor light on cards &nbsp;|&nbsp; *keywords:* landing alive, empty, dead, premium, background accent, moving backdrop, webgl, backdropScript, mx-gl, glSceneFor, silk, chrome, water, topo, liquid, marquee, mx-marq, ambient glow, mx-amb, grain, noise, spotlight, MIX_SPOT_JS, sec-head glow</sub>
 - **[landing-contact-ways](../knowledge/landing-contact-ways.md)** &mdash; &#9989; verified &middot; 2026-11-30  
   2026-11-30. Bryson - "for landing pages we have the option (same for websites) to only have a phone number to call and not just a phone number and a form there needs to be the option to have both or just one or the other. The landing pages also need to take the colors from any existing websites or branding they have published and put into their client portal". New per-client setting `contactWays` (both | phone | form), one switch in the OS shared by the landing page and the website. Phone only swaps the form for a call card and every button calls (landing page rings the TRACKING number so calls are counted). Form only removes every number. Phone only with no number on record quietly falls back to both. Landing page colour now falls back to the client's own website colours (siteBrand) before the generator's guess; a new daily job reads every client's own site so ads-only clients get their colours too.  
   <sub>*task:* choose whether a client's landing page and website offer phone only, form only, or both; make landing pages use the colours and logo from the client's own published website or portal brand kit &nbsp;|&nbsp; *keywords:* contact ways, contactWays, phone only, form only, call only, no form, call card, callCardHTML, contactWaysOf, shownPhoneOf, osContactWays, ContactWaysRow, intakeOf, landing colours, siteBrand, siteBrandTried, site-brand-watch, brandFromSite, currentSiteOf, brand colour fallback</sub>

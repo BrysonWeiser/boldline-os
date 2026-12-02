@@ -5,7 +5,7 @@ import { findPage, clientForPage } from "../lib/landing-pages-shared.mjs";
 import { fitPhrase } from "../lib/humanize.mjs";
 import { normalizeHost } from "../lib/client-domain.mjs";
 import { serveWebsiteOnDomain } from "./site.mjs";
-import { siteBrandKit, ratingOf } from "../lib/site-render.mjs";
+import { siteBrandKit, ratingOf, backdropScript } from "../lib/site-render.mjs";
 import { isBillingPaused } from "../lib/late-payment.mjs";
 import { sellsNationally } from "../lib/market-research-shared.mjs";
 import { CLICK_KEYS, UTM_KEYS, STORE_FORWARD_KEYS } from "../lib/attribution.mjs";
@@ -161,6 +161,8 @@ export function designConfig(cl) {
 // lazy saves nothing. Photos are 70KB to 170KB each after the resizer (KB
 // `landing-image-weight`), so four eager is a rounding error. Beyond four, lazy is right again.
 const GALLERY_EAGER = 4;
+// A soft light that follows the cursor across cards on the new design (KB landing-alive). Mouse only; touch never runs it.
+const MIX_SPOT_JS = `if(window.matchMedia&&matchMedia('(hover: hover) and (pointer: fine)').matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches){document.addEventListener('pointermove',function(e){var t=e.target&&e.target.closest&&e.target.closest('.bcard,.mx-bc,.step,.rev,.mx-snip,.mx-st,.faq');if(!t)return;var r=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r.left)+'px');t.style.setProperty('--my',(e.clientY-r.top)+'px');},{passive:true});}`;
 
 // 🔴 THE DEFAULT TAGS ON A STORE LINK, so a sale is attributable even with JavaScript off.
 // Anything the page was actually opened with is added on top at runtime (see the script below),
@@ -1010,7 +1012,15 @@ a{color:inherit}
   } else {
     const media_ = hero ? `<div class="hero-media reveal"><img class="heroimg" src="${esc(sized(hero.url, 1600))}" alt="${esc(name)}">${badgeH}</div>` : "";
     heroSection = `<section class="hero"><div class="wrap hero-g${hero ? " has-img" : ""}"><div>${eyebrowH}${headlineH}${subH}${ctasH}${trustH}</div>${media_}</div></section>`;
-  }
+  }  // 🔴 ALIVE, NOT EMPTY (Bryson, 2026-12-02: "the landing pages still feel kind of empty and dead and not very premium
+  // ... Maybe something in the background as an accent"). On the new design the hero carries the website's moving,
+  // trade-matched backdrop (unless a full photo already fills it), and a slow strip of their services runs under it.
+  // KB landing-alive.
+  if (MIX) heroSection = heroSection.replace(/^<section class="hero( hero-ov)?"/, (m0, ov) => `<section class="hero${ov || ""} mx-alive"`)
+    .replace(/^(<section [^>]*>)/, (m0) => useOverlay ? m0 : `${m0}<canvas class="mx-gl" aria-hidden="true"></canvas><div class="mx-fade" aria-hidden="true"></div>`);
+  const marqItems = MIX ? (((cl.website && cl.website.content && cl.website.content.services) || []).map((x) => String((x && x.name) || "").trim()).filter((x) => x && x.length <= 40).slice(0, 8)) : [];
+  const marqueeH = marqItems.length >= 3 ? `<div class="mx-marq" aria-hidden="true"><div class="mx-mt">${[...marqItems, ...marqItems].map((x) => `<span>${esc(x)}</span>`).join("")}</div></div>` : "";
+
 
   // ── benefits (3 styles) ──
   const parsed = bullets.map((b) => {
@@ -1649,6 +1659,7 @@ body.kit .cta,body.kit .hdr-cta,body.kit .mcta a{border-radius:${K.theme === "ed
 ${annHTML}
 <header class="hdr"><div class="wrap">${logoUrl ? `<div class="brandmark"><img class="blogo" src="${esc(sized(logoUrl, 400))}" alt="${esc(name)}"></div>` : `<div class="brandmark"><span class="dot"></span>${esc(name)}</div>`}${phone ? `<a class="hdr-cta" href="${telHref}">${esc(phone)}</a>` : ""}</div></header>
 ${heroSection}
+${marqueeH}
 ${chips ? `<div class="wrap"><div class="chips">${chips}</div></div>` : ""}
 ${middle}
 ${bottomBlock}
@@ -1657,14 +1668,17 @@ ${convId ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${esc
 ${metaPixelTag}
 <footer class="foot"><div class="wrap">${esc(name)}${area ? ` · Serving ${esc(area)}` : reach ? ` · ${esc(reach)}` : ""}${phone ? ` · <a href="${telHref}">${esc(phone)}</a>` : ""}</div></footer>
 <nav class="mcta">${phone && !callHere ? `<a class="call" href="${telHref}">Call</a>` : ""}<a class="quote" href="${ctaHref}"${ctaAttr}>${esc(cta)}</a></nav>
+${MIX ? `<div class="mx-amb" aria-hidden="true"><i></i><i></i></div>` : ""}
 <script>
 (function(){
 ${galleryJS}
 ${aliveJS}
 ${revealJS}
 ${formJS}
+${MIX ? MIX_SPOT_JS : ""}
 })();
 <\/script>
+${MIX && !useOverlay ? `<script>${backdropScript(cl, P.brand, P.mode === "dark", P.bg)}</script>` : ""}
 </body></html>`;
 }
 
