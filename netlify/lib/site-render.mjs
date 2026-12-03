@@ -239,7 +239,11 @@ const sitePhoto = (u) => { const mark = "/storage/v1/object/public/", i = u.inde
   return i < 0 || /\.(svg|gif)$/i.test(u) ? u : u.slice(0, i) + "/storage/v1/render/image/public/" + u.slice(i + mark.length) + "?width=1600&height=1600&resize=contain&quality=78"; };
 // Photos: the client's own first, then the background images picked for the site.
 function photosFor(cl) {
-  const own = ((cl && cl.mediaLibrary) || []).filter((m) => isPhotoImg(m) && httpsUrl(m.url)).map((m) => ({ subject: subjectOf(m), url: sitePhoto(httpsUrl(m.url)), alt: clean(m.label || "", 80), own: true }));
+  // Their work first, so the spots that show the work (hero, service tiles) take a real job before a photo of the
+  // building or the team (Bryson, 2026-12-02: building photos are not "our work"); those lead the About page instead.
+  const rank = { results: 0, "": 1, customers: 2, place: 3, team: 4 };
+  const own = ((cl && cl.mediaLibrary) || []).filter((m) => isPhotoImg(m) && httpsUrl(m.url)).map((m) => ({ subject: subjectOf(m), url: sitePhoto(httpsUrl(m.url)), alt: clean(m.label || "", 80), own: true }))
+    .map((p, i) => ({ p, i })).sort((a, b) => (rank[a.p.subject] - rank[b.p.subject]) || (a.i - b.i)).map((x) => x.p);
   const stock = (((cl && cl.website && cl.website.stock) || [])).filter((s) => s && httpsUrl(s.url)).map((s) => ({ url: httpsUrl(s.url), alt: clean(s.alt || "", 80), own: false }));
   return own.concat(stock);
 }

@@ -358,13 +358,18 @@ export function renderLandingPage(cl, opts = {}) {
   // 🔴 ONLY RESULTS IN "SEE THE RESULTS" (Bryson, 2026-12-01: Springbok's clinic photos were "being shown as results").
   // A photo marked as the team, customers or the building goes in its own section below; unsorted photos stay in the
   // results gallery exactly as before, so nothing already live disappears. KB photo-subjects.
-  const resultsPool = allPhotos.filter(isResultsPhoto);
+  // 🔴 A CLINIC'S PHOTOS ARE NOT "OUR WORK" (Bryson, 2026-12-02: "when a photo is listed it's of the building/work area
+  // don't put it as our work"). What a photo shows is its `subject` (KB photo-subjects); a photo nobody has sorted is
+  // read by the kind of business: a health practice's unsorted photos are of the practice (they go with the building
+  // and team photos), a trade's are of the work, as before. KB photo-subjects.
+  const kindOf = (m) => subjectOf(m) || (HEALTHY ? "place" : "results");
+  const resultsPool = allPhotos.filter((m) => isPhotoImg(m) && kindOf(m) === "results");
   // 🔴 PICKED BY HAND WINS (Bryson, 2026-12-02: "I want to easily be able to move things or change pictures to other
   // pictures in the gallery"). The OS page editor saves `galleryPaths`, the gallery's photos in his order; only photos
   // still in the library count, so a deleted one simply drops out. KB landing-editor.
   const pickedGal = Array.isArray(lp.galleryPaths) ? lp.galleryPaths.map((p) => allPhotos.find((m) => m.path === p)).filter(Boolean).slice(0, 6) : null;
   const photos = pickedGal || (spareTheHero && resultsPool.length >= 5 ? resultsPool.filter((m) => !hero || m.path !== hero.path) : resultsPool).slice(0, 6);
-  const aboutPhotos = allPhotos.filter((m) => subjectOf(m) && subjectOf(m) !== "results" && !(pickedGal && pickedGal.includes(m))).slice(0, 6);
+  const aboutPhotos = allPhotos.filter((m) => kindOf(m) !== "results" && !(pickedGal && pickedGal.includes(m))).slice(0, 6);
   // 🔴 EVERY DEFAULT IN THIS RENDERER IS A LOCAL SERVICE BUSINESS'S, and on a shop each one is a
   // promise nobody is going to keep. "Get a fast, free quote" on a page selling an $11 bottle is
   // not slightly off, it is describing a different business.
@@ -1082,9 +1087,14 @@ a{color:inherit}
     return Math.max(0.62, Math.min(1.6, m)).toFixed(3); };
   const galKind = (list) => (MIX && MIX.gallery === "strip" && list.length >= 3 ? " strip" : MIX && MIX.gallery === "mosaic" && (list.length === 3 || list.length === 5) ? " mos" : "");
   const galleryOf = (list, kicker, title) => `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">${esc(kicker)}</div><h2 class="sec-t">${esc(title)}</h2></div><div class="gal ${gridFor(list.length)}${galKind(list)}" style="--galr:${shapeOf(list)}">${list.map((p, i) => `<div class="gitem reveal" style="transition-delay:${i * 60}ms"><img src="${esc(sized(p.url, 1100))}" alt="${esc(photoAlt(p, cl.name))}"${i < GALLERY_EAGER ? '' : ' loading="lazy"'} decoding="async"></div>`).join("")}</div>${galKind(list) === " strip" ? '<div class="mx-hint">Swipe for more</div>' : ""}</div></section>`;
-  const gallerySection = photos.length >= 2 ? galleryOf(photos, "Our work", HEALTHY ? "A closer look" : "See the results") : "";
+  // Titled for what is IN it, including photos picked by hand: only real work is ever called "Our work".
+  const titleFor = (list) => { const k = [...new Set(list.map(kindOf))];
+    if (k.length === 1 && k[0] === "results") return ["Our work", HEALTHY ? "A closer look" : "See the results"];
+    if (k.includes("results")) return [`Inside ${name || "our business"}`, "Take a look"];
+    return [`About ${name || "us"}`, k.length > 1 ? "Get to know us" : k[0] === "team" ? "Meet the team" : k[0] === "customers" ? "The people we work with" : "Take a look inside"]; };
+  const gallerySection = photos.length >= 2 ? galleryOf(photos, ...titleFor(photos)) : "";
   // The team, customers and the building: titled for what is actually in it.
-  const aboutKinds = [...new Set(aboutPhotos.map(subjectOf))];
+  const aboutKinds = [...new Set(aboutPhotos.map(kindOf))];
   const aboutTitle = aboutKinds.length > 1 ? "Get to know us" : aboutKinds[0] === "team" ? "Meet the team" : aboutKinds[0] === "customers" ? "The people we work with" : "Take a look inside";
   const aboutGallerySection = aboutPhotos.length >= 1 ? galleryOf(aboutPhotos, `About ${name || "us"}`, aboutTitle) : "";
 

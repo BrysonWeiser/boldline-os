@@ -40,3 +40,14 @@ verified: 2026-12-01
   silently broke the first attempt). A gallery left empty hides its section.
 - Checks updated: verify-landing-grid (even rows), verify-gallery-uniform (ignores the deliberately hidden tile),
   verify-landing-motion (excuses that one layout rule).
+
+## Building photos are never "Our work" (2026-12-02, "when a photo is listed it's of the building/work area don't put it as our work")
+
+- Springbok's preview showed clinic photos under "OUR WORK / A closer look" (unsorted photos, or picked by hand in the
+  editor). Landing now reads every photo with `kindOf`: its subject, else by business kind (health practice: "place";
+  anything else: "results", as before). The results gallery takes only "results"; a health practice's unsorted photos
+  join the building/team section ("Take a look inside").
+- `titleFor(list)` titles the main gallery by what is in it, including `galleryPaths` picked in the editor: all work =
+  "Our work"; no work = the About-style title; a mix = "Inside <name> / Take a look".
+- Websites (site-render `photosFor`): own photos ordered results, unsorted, customers, place, team, so the hero and
+  service tiles take real work first; building/team still lead the About page (photoPicks).
