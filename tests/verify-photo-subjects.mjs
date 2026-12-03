@@ -27,7 +27,11 @@ const page = (ml, extra = {}) => renderLandingPage({ id: "c1", name: "Springbok 
 const heads = (h) => (h.match(/<div class="sec-k">[^<]*<\/div><h2 class="sec-t">[^<]*/g) || []).map((x) => x.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
 const clinic = page([ph("a", "place"), ph("b", "place"), ph("c", "place")]);
 ok("🔴 clinic photos are never shown as results", !heads(clinic).some((x) => /Our work|results/i.test(x)) && heads(clinic).includes("About Springbok Wellness Take a look inside"), JSON.stringify(heads(clinic)));
-ok("photos nobody has sorted still show where they did before", heads(page([ph("a"), ph("b")])).some((x) => /^Our work/.test(x)));
+ok("a trade's photos nobody has sorted still show as its work", heads(renderLandingPage({ id: "c2", name: "Desert Gloss", niche: "Auto Detailing", leadToken: "lt", landingSlug: "dg", landingPage: { headline: "x" }, mediaLibrary: [ph("a"), ph("b")] })).some((x) => /^Our work/.test(x)));
+// 🔴 Bryson, 2026-12-02: "when a photo is listed it's of the building/work area don't put it as our work".
+ok("🔴 a health practice's unsorted photos are the practice, never \"Our work\"", !heads(page([ph("a"), ph("b"), ph("c")])).some((x) => /Our work/.test(x)) && heads(page([ph("a"), ph("b"), ph("c")])).includes("About Springbok Wellness Take a look inside"));
+ok("🔴 photos picked by hand are titled for what they show", heads(renderLandingPage({ id: "c2", name: "Desert Gloss", niche: "Auto Detailing", leadToken: "lt", landingSlug: "dg", landingPage: { headline: "x", galleryPaths: ["c1/photo/a", "c1/photo/b"] }, mediaLibrary: [ph("a", "place"), ph("b", "place")] })).includes("About Desert Gloss Take a look inside"));
+ok("only real results are ever called Our work", heads(page([ph("a", "results"), ph("b", "results"), ph("c")])).includes("Our work A closer look"));
 const trade = renderLandingPage({ id: "c2", name: "Desert Gloss", niche: "Auto Detailing", leadToken: "lt", landingSlug: "dg", landingPage: { headline: "x" }, mediaLibrary: [ph("a", "results"), ph("b", "results"), ph("t", "team")] });
 ok("results and the team each get their own section", heads(trade).includes("Our work See the results") && heads(trade).includes("About Desert Gloss Meet the team"));
 const resultsSec = trade.slice(trade.indexOf("See the results"), trade.indexOf("Meet the team"));
@@ -59,6 +63,10 @@ ok("five photos on a wide screen: the last two sit centred under the three", /\.
 
 ok("🔴 a phone shows an even number of photos, two by two, never one alone in the middle", /\.gal\.g3>:last-child,\.gal\.g5>:last-child\{display:none\}/.test(L) && !/justify-self:center;width:calc\(50% - 6px\)/.test(L));
 ok("🔴 a photo that won't load leaves the gallery and the rest re-pair", /var drop=function\(\)\{var t=i\.closest\('\.gitem'\)/.test(L) && /gal\.classList\.add\(n<=1\?'g1'/.test(L));
+
+const { renderSite: RS } = await import("../netlify/lib/site-render.mjs");
+const siteHome = RS({ id: "c1", name: "Desert Gloss", niche: "Auto Detailing", website: { theme: "showcase" }, mediaLibrary: [ph("p", "place"), ph("t", "team"), ph("r", "results")] }, "home", { base: "https://boldlinemedia.netlify.app/site/x", theme: "showcase" });
+ok("🔴 on a website their work comes first, ahead of the building and the team", siteHome.indexOf("/r.jpg") > 0 && siteHome.indexOf("/r.jpg") < siteHome.indexOf("/p.jpg"));
 
 if (fails.length) { console.log(`✕ ${fails.length} failed, ${pass} passed`); fails.forEach((f) => console.log("  ✕ " + f)); process.exit(1); }
 console.log(`✓ verify-photo-subjects: ${pass} checks passed`);
