@@ -1020,7 +1020,7 @@ a{color:inherit}
     const callLine = phone && !phoneOnly ? `<div class="ctarow an" style="animation-delay:.2s"><a class="cta ghost" href="${telHref}">Call ${esc(phone)}</a></div>` : "";
     heroSection = `<section class="hero"><div class="wrap hero-g has-img"><div>${eyebrowH}${headlineH}${subH}${trustH}${callLine}</div><div class="hero-form reveal">${formCardHTML}</div></div></section>`;
   } else if (useOverlay) {
-    heroSection = `<section class="hero hero-ov" style="--heroimg:url('${esc(hero.url)}')"><div class="hero-ov-scrim"></div><div class="wrap hero-ovc">${eyebrowH}${headlineH}${subH}${ctasH}${trustH}</div></section>`;
+    heroSection = `<section class="hero hero-ov" style="--heroimg:url('${esc(hero.url)}')"><div class="hero-ov-scrim"></div><div class="hero-ov-fade" aria-hidden="true"></div><div class="wrap hero-ovc">${eyebrowH}${headlineH}${subH}${ctasH}${trustH}</div></section>`;
   } else if (useCentered) {
     const band = hero ? `<div class="wrap"><div class="heroband reveal"><img src="${esc(sized(hero.url, 1600))}" alt="${esc(name)}"></div></div>` : "";
     heroSection = `<section class="hero"><div class="wrap hero-c">${eyebrowH}${headlineH}${subH}${ctasH}${trustH}</div>${band}</section>`;
@@ -1644,6 +1644,18 @@ fbq('init',${JSON.stringify(metaPixelId)});fbq('track','PageView');})();
   // the gate simply does not match and every element sits at its finished, visible state,
   // which is what rule 1 of the motion block above has always claimed.
   const mixStyle = MIX ? mixCss(P) : "";
+  // 🔴 NO HARD EDGES BETWEEN SECTIONS (Bryson, 2026-12-02: "I never want it to be one color then another with a distinct
+  // line I want it to be a clean fade/transition"). Every full-width change of colour fades in and out instead of
+  // starting on a straight line, the lines across the page under the header and above the footer are gone, and a photo
+  // at the top melts into the page. Both designs. KB landing-fades.
+  const clear = (c) => (/^#[0-9a-fA-F]{6}$/.test(String(c || "")) ? hexA(c, 0) : "transparent");
+  const fadeStyle = `
+.sec.alt{background:linear-gradient(180deg,${clear(P.surface)} 0,${P.surface} 110px,${P.surface} calc(100% - 110px),${clear(P.surface)} 100%)}
+.formsec{background:linear-gradient(180deg,${clear(P.formBg)} 0,${P.formBg} 120px,${P.formBg} calc(100% - 60px),${clear(P.formBg)} 100%)}
+.foot{border-top:0}
+.hdr{border-bottom:0;box-shadow:0 14px 28px -24px rgba(0,0,0,${P.mode === "dark" ? ".9" : ".35"})}
+.hero-ov{padding-bottom:70px}
+.hero-ov-fade{position:absolute;left:0;right:0;bottom:0;height:150px;z-index:1;pointer-events:none;background:linear-gradient(180deg,${clear(P.bg)},${P.bg})}`;
   const bodyClass = `lay-${layout} bg-${D.bg} mo-${D.motion} be-${D.benefits} font-${D.font} sh-${D.shape}${MIX ? ` mix look-${MIX.look}` : ""}`;
   // The website's typefaces and corner shape, so the ad page reads as the same business (see landingTheme). The font
   // stylesheet loads without holding up the first paint: blocking on it cost about 0.7s on a slow phone (measured
@@ -1675,7 +1687,7 @@ body.kit .headline,body.kit .sec-t,body.kit .formtitle,body.kit .offer h2,body.k
 body.kit .cta,body.kit .hdr-cta,body.kit .mcta a{border-radius:${K.theme === "editorial" ? "2px" : "999px"}}
 ` : "";
 
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>document.documentElement.className+=' js'</script><title>${esc(lp.headline)} | ${esc(name)}</title><meta name="description" content="${esc(lp.subheadline || "")}"><meta property="og:title" content="${esc(lp.headline)} | ${esc(name)}"><meta property="og:description" content="${esc(lp.subheadline || "")}">${hero ? `<meta property="og:image" content="${esc(hero.url)}">` : ""}${kitHead}${BF.hrefs.length ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>${fontLinks(BF.hrefs)}` : ""}${moodHead}<style>${css}${STD_CSS}${kitCss}${ownFontCss}${moodFontCss}${accentCss}${mixStyle}${IOS_NO_ZOOM}</style>${baSection ? `<style>.ba-sec{--ba-r:var(--r,14px);--ba-mute:${P.muted}}${BEFORE_AFTER_CSS}</style>` : ""}${bookHere ? `<style>.bk{--bk-ac:${P.brand};--bk-on:${P.onBrand};--bk-card:${P.cardBg};--bk-line:${P.border};--bk-ink:${P.text};--bk-mute:${P.muted};--bk-bg2:${P.inBg};--bk-r:12px}${BOOKING_WIDGET_CSS}.bk-h{font-size:19px}.formsub a{color:inherit;font-weight:700}.form-g>*,#lead-form{min-width:0}</style>` : ""}</head><body class="${bodyClass}${P.kit ? " kit" : ""}">
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>document.documentElement.className+=' js'</script><title>${esc(lp.headline)} | ${esc(name)}</title><meta name="description" content="${esc(lp.subheadline || "")}"><meta property="og:title" content="${esc(lp.headline)} | ${esc(name)}"><meta property="og:description" content="${esc(lp.subheadline || "")}">${hero ? `<meta property="og:image" content="${esc(hero.url)}">` : ""}${kitHead}${BF.hrefs.length ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>${fontLinks(BF.hrefs)}` : ""}${moodHead}<style>${css}${STD_CSS}${kitCss}${ownFontCss}${moodFontCss}${accentCss}${mixStyle}${fadeStyle}${IOS_NO_ZOOM}</style>${baSection ? `<style>.ba-sec{--ba-r:var(--r,14px);--ba-mute:${P.muted}}${BEFORE_AFTER_CSS}</style>` : ""}${bookHere ? `<style>.bk{--bk-ac:${P.brand};--bk-on:${P.onBrand};--bk-card:${P.cardBg};--bk-line:${P.border};--bk-ink:${P.text};--bk-mute:${P.muted};--bk-bg2:${P.inBg};--bk-r:12px}${BOOKING_WIDGET_CSS}.bk-h{font-size:19px}.formsub a{color:inherit;font-weight:700}.form-g>*,#lead-form{min-width:0}</style>` : ""}</head><body class="${bodyClass}${P.kit ? " kit" : ""}">
 ${annHTML}
 <header class="hdr"><div class="wrap">${logoUrl ? `<div class="brandmark"><img class="blogo" src="${esc(sized(logoUrl, 400))}" alt="${esc(name)}"></div>` : `<div class="brandmark"><span class="dot"></span>${esc(name)}</div>`}${phone ? `<a class="hdr-cta" href="${telHref}">${esc(phone)}</a>` : ""}</div></header>
 ${heroSection}
