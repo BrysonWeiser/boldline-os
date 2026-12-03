@@ -4463,7 +4463,7 @@ function LandingMixRow({client,onUpdate}){
 // makes. I want to easily be able to move things or change pictures to other pictures in the gallery"). KB landing-editor.
 // Edits a DRAFT shown in the preview; Save writes it (with a confirm when the page is live) and keeps the last five
 // versions for Undo. Regenerate keeps what is set here (LANDING_KEEP_ON_REGEN).
-const LANDING_KEEP_ON_REGEN = ["mix","mixSeed","mixLive","liveMixSeed","sectionOrder","hiddenSections","galleryPaths","heroPath","heroPicked"];
+const LANDING_KEEP_ON_REGEN = ["mix","mixSeed","mixLive","liveMixSeed","sectionOrder","hiddenSections","galleryPaths","heroPath","heroPicked","mode"];
 const LE_SECTIONS = {proof:"Top review",beforeAfter:"Before and after",benefits:"Why choose us",reviews:"Reviews",steps:"How it works",gallery:"Photo gallery",about:"Team and building photos",faq:"Questions",offer:"Offer"};
 const LE_ORDERS = {a:["benefits","reviews","steps","gallery","about","faq","offer"],b:["benefits","gallery","about","reviews","offer","faq","steps"],c:["offer","benefits","reviews","gallery","about","faq","steps"],d:["benefits","gallery","about","steps","reviews","faq","offer"]};
 const leFNV = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -4514,7 +4514,7 @@ function LandingEditor({client,onUpdate}){
   </div>);
   return (<div style={{border:`1px solid ${C.borderAccent}`,borderRadius:12,padding:12,marginBottom:10}}>
     <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
-      {[["layout","Move sections"],["photos","Photos"],["words","Words"]].map(([k,l])=><button key={k} onClick={()=>setTab(k)} style={b(tab===k)}>{l}</button>)}
+      {[["layout","Move sections"],["photos","Photos"],["words","Words"],["mode","Light or dark"]].map(([k,l])=><button key={k} onClick={()=>setTab(k)} style={b(tab===k)}>{l}</button>)}
     </div>
     {tab==="layout"&&<div>
       <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.55,marginBottom:8}}>Top to bottom, the order they appear under the headline. Use the arrows to move one, or hide it. The form always sits at the bottom.</div>
@@ -4545,6 +4545,13 @@ function LandingEditor({client,onUpdate}){
         <button onClick={()=>{ up({galleryPaths:undefined}); setSwapAt(-1); }} style={{...b(false),marginTop:10}}>Let the page pick again</button>
       </div>}
       {photos.length===0&&<div style={{fontSize:11,color:C.textMuted}}>No photos yet. Add them in the Brand kit or Client Media.</div>}
+    </div>}
+    {tab==="mode"&&<div>
+      <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.55,marginBottom:8}}>Light or dark background for this landing page. It keeps their colours and fonts either way, and never changes their website.</div>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        {[["","Automatic"],["light","Light"],["dark","Dark"]].map(([v,l])=><button key={l} onClick={()=>up({mode:v||undefined})} aria-pressed={(draft.mode||"")===v} style={b((draft.mode||"")===v)}>{(draft.mode||"")===v?"✓ ":""}{l}</button>)}
+      </div>
+      <div style={{fontSize:10,color:C.textMuted,lineHeight:1.55,marginTop:8}}>Automatic matches their website, or the look the page was written with if they have no website.</div>
     </div>}
     {tab==="words"&&<div>
       <div style={{fontSize:10.5,color:C.textMuted,marginBottom:4}}>Headline</div><input value={draft.headline||""} onChange={e=>up({headline:e.target.value})} style={inp}/>

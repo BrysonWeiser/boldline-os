@@ -334,10 +334,12 @@ const typeOf = (theme, cl) => {
 // What a client's landing page borrows from their website once a design has been picked (Bryson, 2026-10-07: the
 // website and the landing page for the same business must share colours and branding). Null when there is no website
 // design yet, so an ads-only client's landing page keeps its own look.
-export function siteBrandKit(cl) {
+// `mode` ("light" | "dark") asks for the same design in that mode: the landing page's own light/dark choice (KB
+// landing-light-dark). Absent, it is the website's own mode, exactly as before.
+export function siteBrandKit(cl, mode) {
   const w = (cl && cl.website) || {};
   if (!SITE_THEMES[w.theme]) return null;
-  const theme = w.theme, P = palette(theme, cl, null), T = typeOf(theme, cl);
+  const theme = w.theme, P = palette(theme, cl, null, mode === "light" || mode === "dark" ? mode : undefined), T = typeOf(theme, cl);
   return { theme, dark: P.dark, bg: P.bg, bg2: P.bg2, ink: P.ink, mute: P.mute, line: P.line, accent: P.accent, onAccent: P.onAccent,
     fontHref: FONTS[theme], fontHrefs: T.fontHrefs, display: T.display, body: T.body, radius: T.r, second: P.accent2, accent3: P.accent3 };
 }

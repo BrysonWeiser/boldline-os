@@ -24,8 +24,19 @@ ok("🔴 the gallery shows his photos in his order, and a deleted one drops out"
 ok("no hand edits: the page is exactly as before", JSON.stringify(heads(renderLandingPage(base))) === JSON.stringify(heads(renderLandingPage({ ...base, landingPage: { ...base.landingPage, sectionOrder: [], hiddenSections: [] } }))));
 
 // 2. Regenerate keeps what he set by hand and the design he put live.
-ok("🔴 Regenerate keeps hand edits and the live design", /\["mix","mixSeed","mixLive","liveMixSeed","sectionOrder","hiddenSections","galleryPaths","heroPath","heroPicked"\]/.test(S)
+ok("🔴 Regenerate keeps hand edits and the live design", /\["mix","mixSeed","mixLive","liveMixSeed","sectionOrder","hiddenSections","galleryPaths","heroPath","heroPicked","mode"\]/.test(S)
   && /onUpdate\(\{\.\.\.client, landingPage:\{\.\.\.d\.landingPage,\.\.\.keep,published:/.test(S) && /k!=="heroPath"\|\|client\.landingPage\.heroPicked/.test(S));
+
+// 2b. Light or dark, by hand (Bryson, 2026-12-02: "I also want the option to be able to make the landing pages dark or light themed").
+const { landingTheme } = await import("../netlify/functions/landing.mjs");
+const { LANDING_DEMOS } = await import("../scripts/site-showcase-demo.mjs");
+const darkSite = LANDING_DEMOS.find((x) => x.slug === "car-detailing").demo, lightSite = LANDING_DEMOS.find((x) => x.slug === "handyman").demo;
+const modeOf = (d, m) => landingTheme({ ...d, landingPage: { ...d.landingPage, mode: m } });
+ok("🔴 his choice wins over the website's look, both ways", modeOf(darkSite, "light").mode === "light" && modeOf(lightSite, "dark").mode === "dark");
+ok("…keeping the website's brand colour and fonts", modeOf(darkSite, "light").brand.toLowerCase() === modeOf(darkSite).brand.toLowerCase() && !!modeOf(darkSite, "light").kit && !!modeOf(lightSite, "dark").kit);
+ok("Automatic is exactly the old behaviour", modeOf(darkSite).mode === "dark" && modeOf(lightSite).mode === "light" && landingTheme({ name: "x", brandTheme: "dark", landingPage: {} }).mode === "dark");
+ok("works with no website too", landingTheme({ name: "x", brandTheme: "dark", landingPage: { mode: "light" } }).mode === "light" && landingTheme({ name: "x", landingPage: { mode: "dark" } }).mode === "dark");
+ok("the editor has the Light or dark tab, and Regenerate keeps the choice", /\["mode","Light or dark"\]/.test(S) && /\[\["","Automatic"\],\["light","Light"\],\["dark","Dark"\]\]/.test(S) && /"heroPicked","mode"\]/.test(S));
 
 // 3. Driven in a browser: every button does what it says.
 const Babel = require("@babel/standalone");

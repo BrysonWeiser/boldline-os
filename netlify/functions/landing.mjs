@@ -52,7 +52,17 @@ export function landingTheme(cl) {
   // its landing page (white, a different red, system font): the two "have the same colors and branding". Once a
   // website design is picked, the landing page takes that website's background, text colours and brand colour.
   // Ads-only clients (no design picked) keep everything below exactly as it was.
-  const kit = siteBrandKit(cl);
+  // 🔴 HIS LIGHT OR DARK CHOICE FOR THIS PAGE WINS (Bryson, 2026-12-02: "I also want the option to be able to make the
+  // landing pages dark or light themed"). Set in the OS page editor as `landingPage.mode`; it beats the website's mode
+  // (the page keeps the website's colours and type, in the mode he picked) and every older default. KB landing-light-dark.
+  const forced = lp.mode === "light" || lp.mode === "dark" ? lp.mode : "";
+  const kit = siteBrandKit(cl, forced || undefined);
+  // A website design that only comes in one mode (Showcase is dark only) cannot hand over the other one, so the page
+  // builds that mode itself, keeping the website's brand colour and its fonts (`kit`).
+  if (kit && forced && kit.dark !== (forced === "dark")) {
+    const own = landingTheme({ ...cl, website: { ...(cl.website || {}), theme: undefined }, brandKit: { ...(cl.brandKit || {}), primary: kit.accent } });
+    return { ...own, kit };
+  }
   if (kit) {
     const brand = kit.accent;
     const n = parseInt(brand.slice(1), 16);
@@ -93,7 +103,7 @@ export function landingTheme(cl) {
   const bright = `#${[r, g, b].map((v) => Math.min(255, Math.round(v + (255 - v) * 0.22)).toString(16).padStart(2, "0")).join("")}`;
   // Same order, same reason: a light/dark choice he made by hand beats the one generated with
   // the copy, otherwise that dropdown is decoration too.
-  const dark = String((cl && cl.brandTheme) || lp.theme || "").toLowerCase() === "dark";
+  const dark = forced ? forced === "dark" : String((cl && cl.brandTheme) || lp.theme || "").toLowerCase() === "dark";
   const base = dark
     ? { mode: "dark", bg: "#0C0D11", text: "#E7E9EE", headline: "#F8F9FB", muted: "#A6ABB5", surface: "#15171D", border: "#262A32", line: "#20242C", chipText: "#CBD0D9", formBg: "#0A0B0F", cardBg: "#15171D", cardBorder: "#282C35", inBg: "#0E1014", inBorder: "#2A2E37", inText: "#F4F5F7", ph: "#7A818C", topName: "#F5F6F8", foot: "#8A909B", headBg: "rgba(12,13,17,.82)", grid: "rgba(255,255,255,.05)" }
     : { mode: "light", bg: "#ffffff", text: "#1F2937", headline: "#0F172A", muted: "#5B6472", surface: "#F8F9FB", border: "#E9ECF1", line: "#EEF0F4", chipText: "#374151", formBg: "#F5F7FA", cardBg: "#ffffff", cardBorder: "#E9ECF1", inBg: "#ffffff", inBorder: "#E2E6EC", inText: "#111827", ph: "#9CA3AF", topName: "#0F172A", foot: "#6B7280", headBg: "rgba(255,255,255,.82)", grid: "rgba(15,23,42,.05)" };
