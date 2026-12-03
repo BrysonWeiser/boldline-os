@@ -13,3 +13,15 @@ verified: 2026-12-02
 - `clear(c)` turns a hex colour into its fully transparent version for the gradient ends (falls back to `transparent`).
 - Websites were not changed in this pass; apply the same rule if a hard band shows up there.
 - Tests: `tests/verify-landing-fades.mjs` (11).
+
+## Websites too (2026-12-02, "make sure that fix is applied to the websites as well that way we don't have to go back and fix them later")
+
+- site-render `siteFadeCss(theme)`, appended after the theme CSS in every design: `.marq` lines and `.ft` top line
+  removed; divider lines (`.ft .fine`, `.sec-h`, `details.faq`, `.step`, `.svc`, `.cn-why li`, `.ed-row`, `.ed-why>div`,
+  editorial `.page-hero .copy`) use a border-image that fades at both ends; full-width photos and bands (`.scbg`
+  showcase hero, `.fx` aurora backdrop, `.cnh-m` cinematic hero photo, `.pframe` story scene, `.cn-end-bg` closing band)
+  get a vertical mask so they melt in; editorial only: `.card` lines fade and `.ctab` becomes a faded band with no
+  borders. Rounded cards in the other designs are untouched (border-image would square their corners).
+- A full-page screenshot can miss lazy photos (the Aurora story photo looked gone; it loads on scroll). Not a bug.
+- `verify-landing-fades` drives all 4 designs x light/dark in a browser (24 website checks); mutation-tested by putting
+  the strip lines back (8 failures).
