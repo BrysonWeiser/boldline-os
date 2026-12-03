@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 268 task-keyed entries under `knowledge/`. They surface automatically via the
+> 269 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**268 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**269 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -378,6 +378,9 @@
 - **[landing-editor](../knowledge/landing-editor.md)** &mdash; &#9989; verified &middot; 2026-12-02  
   2026-12-02. Bryson - "Add the option to manually edit the landing pages that the ai makes. I want to easily be able to move things or change pictures to other pictures in the gallery". New "Edit this page" on the client's Landing Page card (OS) with three tabs - Move sections (up/down arrows, Hide/Show, form always last), Photos (tap any photo to make it the top photo; "Pick them myself" for the gallery, then Swap / up / down / Remove / tap to add, up to six; "Let the page pick again"), Words (headline, line under it, button, Why choose us lines, three steps, questions). Edits a draft shown in the preview (redrawn ~0.65s after typing stops); Save asks first when the page is live, strips long dashes, and keeps the previous five versions on `landingPageUndo` for "Undo last edit". Regenerate now KEEPS hand edits and the live design (it used to drop `mixLive`, quietly reverting a page put live on the new design).  
   <sub>*task:* edit an AI-made landing page by hand in the OS - move or hide sections, pick the top photo, choose / swap / order gallery photos, change the words - with Save and Undo &nbsp;|&nbsp; *keywords:* landing editor, edit this page, move sections, hide section, sectionOrder, hiddenSections, galleryPaths, heroPath, heroPicked, swap photo, gallery order, landingPageUndo, undo last edit, LandingEditor, LANDING_KEEP_ON_REGEN, regenerate keeps edits</sub>
+- **[landing-fades](../knowledge/landing-fades.md)** &mdash; &#9989; verified &middot; 2026-12-02  
+  2026-12-02. Bryson, looking at the light/dark screenshots - "I never want it to be one color then another with a distinct line I want it to be a clean fade/transition". Standing rule (CLAUDE.md). landing.mjs `fadeStyle` (both designs, all modes) - `.sec.alt` and `.formsec` backgrounds are vertical gradients from clear to their colour over ~110px and back; the header's bottom border and the footer's top border are gone (header gets a soft shadow); a full-photo hero has `.hero-ov-fade` melting it into the page and 70px more room at the bottom so the text never sits on the fade. New design: the services strip lost its top/bottom lines; the bold look's tinted sections fade too.  
+  <sub>*task:* no hard edges between sections - shaded sections, the form block and photo heroes fade instead of starting on a straight line &nbsp;|&nbsp; *keywords:* fade, transition, hard edge, line between sections, sec.alt, formsec, hero-ov-fade, header border, footer border, marquee lines, gradient background, fadeStyle</sub>
 - **[landing-light-dark](../knowledge/landing-light-dark.md)** &mdash; &#9989; verified &middot; 2026-12-02  
   2026-12-02. Bryson - "I also want the option to be able to make the landing pages dark or light themed". New "Light or dark" tab in the OS page editor (Edit this page): Automatic / Light / Dark, previewed first, saved with Undo, kept by Regenerate. Stored as `landingPage.mode`; it wins over everything for the landing page only (the website is never changed). With a website design, `siteBrandKit(cl, mode)` hands over the same design in that mode; a design that only has one mode (aurora/showcase are dark only) makes the landing page build the other mode itself while keeping the website's brand colour and fonts. Automatic = old behaviour (website mode, else the client's "Light or dark pages" setting in the edit sheet, else the generated theme).  
   <sub>*task:* choose light or dark for a landing page by hand, overriding the website's mode, keeping its colours and fonts &nbsp;|&nbsp; *keywords:* light, dark, theme, mode, landingPage.mode, brandTheme, siteBrandKit mode, Light or dark tab, landing editor, Showcase dark only</sub>

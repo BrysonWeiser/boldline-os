@@ -123,7 +123,7 @@ body.look-soft{--r:24px}
 body.look-soft .bcard,body.look-soft .step,body.look-soft .rev,body.look-soft .mx-bc:not(.mx-big),body.look-soft .mx-snip,body.look-soft .faq{border-color:transparent;box-shadow:0 18px 44px rgba(15,23,42,${P.mode === "dark" ? ".38" : ".08"})}
 body.look-bold .sec-t{font-size:clamp(30px,4.6vw,52px);letter-spacing:-.03em;font-weight:900}
 body.look-bold .mx-tx h3,body.look-bold .mx-st h3{font-weight:900}
-body.look-bold .sec.alt{background:${P.tint}}
+body.look-bold .sec.alt{background:linear-gradient(180deg,transparent 0,${P.tint} 110px,${P.tint} calc(100% - 110px),transparent 100%)}
 .mx-alive{isolation:isolate}
 .mx-gl{position:absolute;inset:0;width:100%;height:100%;z-index:-1;opacity:0;transition:opacity 1.8s ease}
 .mx-gl.on{opacity:.8}
@@ -131,7 +131,7 @@ body.look-bold .sec.alt{background:${P.tint}}
 body.lay-centered .mx-gl{-webkit-mask-image:linear-gradient(180deg,#000,transparent 70%);mask-image:linear-gradient(180deg,#000,transparent 70%)}
 body.lay-centered .mx-gl.on{opacity:.55}
 .mx-fade{position:absolute;left:0;right:0;bottom:0;height:140px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,transparent,${P.bg})}
-.mx-marq{overflow:hidden;border-top:1px solid ${P.line};border-bottom:1px solid ${P.line};padding:14px 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.mx-marq{overflow:hidden;padding:14px 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
 .mx-mt{display:flex;width:max-content;animation:mxmarq 38s linear infinite}
 .mx-mt span{display:inline-flex;align-items:center;gap:22px;padding-right:22px;font-size:clamp(15px,1.6vw,19px);font-weight:750;color:${P.headline};white-space:nowrap;letter-spacing:-.01em}
 .mx-mt span::after{content:"";width:7px;height:7px;border-radius:50%;background:${P.brand};box-shadow:0 0 12px ${P.glowA}}
