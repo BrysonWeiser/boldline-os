@@ -117,8 +117,9 @@ automated.
 - **NO HARD EDGES: SECTIONS FADE INTO EACH OTHER (Bryson, 2026-12-02: "I never want it to be one color then another with a
   distinct line I want it to be a clean fade/transition").** On every page we build, a full-width change of background
   colour fades in and out instead of starting on a straight line, there are no lines drawn across the page between
-  sections (header and footer included), and a photo at the top melts into the page. Landing pages enforce it
-  (`verify-landing-fades`); apply the same rule to anything new. Details in KB `landing-fades`.
+  sections (header and footer included), and a full-width photo melts into the page. Landing pages AND all four
+  website designs enforce it (`verify-landing-fades`, driven in a browser); apply the same rule to anything new.
+  Details in KB `landing-fades`.
 - **ONE BUSINESS, ONE LOOK; EVERY BUTTON FITS AND MEANS SOMETHING (Bryson, 2026-10-07).** A client's website and its
   landing page share colours, typefaces and shape (enforced: `siteBrandKit` + `verify-brand-match`). Buttons say
   something specific to that business and never wrap or spill (no copy-pasted "Our services" / "Learn more" / "Send").

@@ -548,7 +548,29 @@ body[data-tx=curtain] .veil.on{transform:none}
 body[data-tx=curtain] .veil.out{transform:translateY(-100%)}
 ${motionCss()}
 ${themeCss(theme)}
+${siteFadeCss(theme)}
 `;
+}
+
+// 🔴 NO HARD EDGES (Bryson, 2026-12-02, after the landing pages: "make sure that fix is applied to the websites as well
+// that way we don't have to go back and fix them later"; the rule: "I never want it to be one color then another with a
+// distinct line I want it to be a clean fade/transition"). Every design: divider lines fade out at both ends instead of
+// running edge to edge, the line above the footer and around the scrolling strip are gone, and a full-width photo or
+// shaded band melts into the page at its top and bottom. Rounded cards are left alone (a faded edge would square them
+// off). Shipped to the visitor, so no comments inside. KB landing-fades.
+function siteFadeCss(theme) {
+  const line = (v) => `border-image:linear-gradient(90deg,transparent,var(${v}) 14%,var(${v}) 86%,transparent) 1`;
+  const fadeY = (top, bottom) => `-webkit-mask-image:linear-gradient(180deg,${top ? "transparent,#000 90px," : "#000,"}#000 calc(100% - ${bottom}px),transparent);mask-image:linear-gradient(180deg,${top ? "transparent,#000 90px," : "#000,"}#000 calc(100% - ${bottom}px),transparent)`;
+  return `
+.marq{border-block:0}
+.ft{border-top:0}
+.ft .fine,.sec-h,details.faq,.step,.svc,.cn-why li,.ed-row,.ed-why>div{${line("--line")}}
+.page-hero .copy{${line("--ink")}}
+.scbg,.fx{${fadeY(false, 160)}}
+.cnh-m{${fadeY(false, 120)}}
+.pframe,.cn-end-bg{${fadeY(true, 120)}}
+${theme === "editorial" ? `.card{${line("--ink")}}
+.ctab{border:0;background:linear-gradient(180deg,transparent,var(--bg2) 90px,var(--bg2) calc(100% - 90px),transparent)}` : ""}`;
 }
 
 // Everything below exists only under html.mo: the script adds that class, and only when the
