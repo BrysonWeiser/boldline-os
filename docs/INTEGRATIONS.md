@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 270 task-keyed entries under `knowledge/`. They surface automatically via the
+> 271 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**270 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**271 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -342,6 +342,12 @@
 - **[git-relay-proxy-recovery](../knowledge/git-relay-proxy-recovery.md)** &mdash; &#9989; verified &middot; 2026-07-02  
   If git push fails with "could not read Username", the remote may have been reset to an api.anthropic.com ingress URL — set origin back to the GitHub HTTPS URL (the proxy's insteadOf rewrite handles auth) and retry. A one-off workaround relayed a commit via the GitHub MCP push_files.  
   <sub>*task:* recover git push when it fails with "could not read Username" because the relay/proxy auth broke &nbsp;|&nbsp; *keywords:* could-not-read-username, GIT_ASKPASS, insteadOf, push_files, api.anthropic.com, git-relay</sub>
+
+## GitHub
+
+- **[github-two-businesses](../knowledge/github-two-businesses.md)** &mdash; &#9989; verified &middot; 2026-12-03  
+  2026-12-03. Pushes to BrysonWeiser/boldline-os started failing with 403 ("Claude doesn't have GitHub access to BrysonWeiser/boldline-os"). Cause (most likely) - Bryson connected a second GitHub account, covetdetailing (his detailing business, built in a separate Claude Code session), and claude.ai holds ONE GitHub sign-in, so it replaced BrysonWeiser; his claude.ai GitHub page showed the Claude app installed only on covetdetailing. Fix given - (1) on GitHub as covetdetailing add BrysonWeiser as a collaborator on the detailing repo and accept the invite; (2) on claude.ai Disconnect GitHub and reconnect signed in as BrysonWeiser (install the Claude app on BrysonWeiser if prompted; keep it installed on covetdetailing); (3) check both repos under "Check repository status". Standing rule (CLAUDE.md): the two businesses stay separate - separate repos, separate sessions, never read/change/merge the detailing repo from an agency session.  
+  <sub>*task:* keep the agency (boldline-os) and the detailing business repos separate, and keep Claude's GitHub access working for both &nbsp;|&nbsp; *keywords:* github, 403, push refused, covetdetailing, BrysonWeiser, two accounts, collaborator, claude github app, connect github, detailing repo, separate repos, do not combine</sub>
 
 ## Google Ads
 
