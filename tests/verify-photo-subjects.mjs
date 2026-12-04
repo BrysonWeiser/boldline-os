@@ -33,10 +33,11 @@ ok("🔴 a health practice's unsorted photos are the practice, never \"Our work\
 ok("🔴 photos picked by hand are titled for what they show", heads(renderLandingPage({ id: "c2", name: "Desert Gloss", niche: "Auto Detailing", leadToken: "lt", landingSlug: "dg", landingPage: { headline: "x", galleryPaths: ["c1/photo/a", "c1/photo/b"] }, mediaLibrary: [ph("a", "place"), ph("b", "place")] })).includes("About Desert Gloss Take a look inside"));
 ok("only real results are ever called Our work", heads(page([ph("a", "results"), ph("b", "results"), ph("c")])).includes("Our work A closer look"));
 const trade = renderLandingPage({ id: "c2", name: "Desert Gloss", niche: "Auto Detailing", leadToken: "lt", landingSlug: "dg", landingPage: { headline: "x" }, mediaLibrary: [ph("a", "results"), ph("b", "results"), ph("t", "team")] });
-ok("results and the team each get their own section", heads(trade).includes("Our work See the results") && heads(trade).includes("About Desert Gloss Meet the team"));
-const resultsSec = trade.slice(trade.indexOf("See the results"), trade.indexOf("Meet the team"));
+// Team photos have their own people section since 2026-12-03 (KB landing-people), ahead of the gallery.
+ok("results and the team each get their own section", heads(trade).includes("Our work See the results") && /class="sec ppl-sec"/.test(trade) && heads(trade).some((x) => /^Meet who you'll be working with/.test(x)));
+const resultsSec = trade.slice(trade.indexOf("See the results"), trade.indexOf("</section>", trade.indexOf("See the results")));
 ok("…and the team photo is not in the results", !/t\.jpg/.test(resultsSec));
-ok("mixed people and building photos get a neutral title", heads(page([ph("t", "team"), ph("p", "place")])).some((x) => /Get to know us/.test(x)));
+ok("people go to the people section and the building keeps its own", (() => { const h = page([ph("t", "team"), ph("p", "place")]); return /class="sec ppl-sec"/.test(h) && heads(h).includes("About Springbok Wellness Take a look inside"); })());
 ok("customers get their own title", heads(page([ph("c", "customers")])).some((x) => /The people we work with/.test(x)));
 
 // 3. The website: the About page leads with the team, then the building, unless one was picked by hand.
@@ -58,7 +59,7 @@ ok("no dashes or emojis in what the client reads", !/[—–]/.test(words.slice(
 
 // 5. Lined up (Bryson, 2026-12-01: "make sure images even for the preview are lined up and formatted").
 const L = src("netlify/functions/landing.mjs");
-ok("🔴 every gallery, including the team and building one, gets its shape up front", (clinic.match(/class="gal g\d" style="--galr:[\d.]+"/g) || []).length === 1 && /class="gal g\d" style="--galr:/.test(trade.slice(trade.indexOf("Meet the team"))));
+ok("🔴 every gallery, including the team and building one, gets its shape up front", (clinic.match(/class="gal g\d" style="--galr:[\d.]+"/g) || []).length === 1 && /class="gal g\d" style="--galr:/.test(trade.slice(trade.indexOf("See the results"))));
 ok("five photos on a wide screen: the last two sit centred under the three", /\.gal\.g5\{grid-template-columns:repeat\(6,1fr\)\}\.gal\.g5>\*,\.gal\.g5>:last-child\{grid-column:span 2\}\.gal\.g5>:nth-child\(4\)\{grid-column:2\/span 2\}/.test(L));
 
 ok("🔴 a phone shows an even number of photos, two by two, never one alone in the middle", /\.gal\.g3>:last-child,\.gal\.g5>:last-child\{display:none\}/.test(L) && !/justify-self:center;width:calc\(50% - 6px\)/.test(L));

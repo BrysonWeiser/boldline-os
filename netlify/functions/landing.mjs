@@ -379,7 +379,18 @@ export function renderLandingPage(cl, opts = {}) {
   // still in the library count, so a deleted one simply drops out. KB landing-editor.
   const pickedGal = Array.isArray(lp.galleryPaths) ? lp.galleryPaths.map((p) => allPhotos.find((m) => m.path === p)).filter(Boolean).slice(0, 6) : null;
   const photos = pickedGal || (spareTheHero && resultsPool.length >= 5 ? resultsPool.filter((m) => !hero || m.path !== hero.path) : resultsPool).slice(0, 6);
-  const aboutPhotos = allPhotos.filter((m) => kindOf(m) !== "results" && !(pickedGal && pickedGal.includes(m))).slice(0, 6);
+  // 🔴 WHO THEY'LL BE WORKING WITH COMES FIRST (Bryson, 2026-12-03: "I gotta be able to edit the meet the owner and meet
+  // the team sections ... for springbok wellness there is now a picture of the doctor/owner and I want to highlight him
+  // more then the images of the clinic because people dont care about the look of the clinic they care about whos going
+  // to be working on them"). `landingPage.people` (set in the OS page editor: photo, name, role, short bio) wins;
+  // without it, photos marked as the owner or team make the section by themselves. Their photos leave the "inside"
+  // gallery, which keeps only the building. KB landing-people.
+  const PEOPLE = (Array.isArray(lp.people) ? lp.people : []).map((x) => ({ m: allPhotos.find((ph) => ph.path === (x && x.photoPath)) || null,
+    name: String((x && x.name) || "").trim().slice(0, 60), role: String((x && x.role) || "").trim().slice(0, 80), bio: String((x && x.bio) || "").trim().slice(0, 420) }))
+    .filter((x) => x.m || x.name).slice(0, 4);
+  const people = PEOPLE.length ? PEOPLE : allPhotos.filter((m) => subjectOf(m) === "team" && !(pickedGal && pickedGal.includes(m))).slice(0, 4).map((m) => ({ m, name: "", role: "", bio: "" }));
+  const peoplePaths = new Set(people.filter((x) => x.m).map((x) => x.m.path));
+  const aboutPhotos = allPhotos.filter((m) => kindOf(m) !== "results" && !peoplePaths.has(m.path) && !(pickedGal && pickedGal.includes(m))).slice(0, 6);
   // 🔴 EVERY DEFAULT IN THIS RENDERER IS A LOCAL SERVICE BUSINESS'S, and on a shop each one is a
   // promise nobody is going to keep. "Get a fast, free quote" on a page selling an $11 bottle is
   // not slightly off, it is describing a different business.
@@ -1107,6 +1118,12 @@ a{color:inherit}
   const aboutKinds = [...new Set(aboutPhotos.map(kindOf))];
   const aboutTitle = aboutKinds.length > 1 ? "Get to know us" : aboutKinds[0] === "team" ? "Meet the team" : aboutKinds[0] === "customers" ? "The people we work with" : "Take a look inside";
   const aboutGallerySection = aboutPhotos.length >= 1 ? galleryOf(aboutPhotos, `About ${name || "us"}`, aboutTitle) : "";
+  // The people section: one person is a big feature (photo, name, role, bio); several are a row of cards.
+  const pplTitle = String(lp.peopleTitle || "").trim().slice(0, 60) || (people.length === 1 ? "Meet who you'll be working with" : "Meet the team");
+  const pplImg = (x, w) => (x.m ? `<div class="ppl-ph"><img src="${esc(sized(x.m.url, w))}" alt="${esc(x.name || photoAlt(x.m, cl.name))}" loading="lazy" decoding="async"></div>` : "");
+  const peopleSection = !people.length ? "" : people.length === 1
+    ? `<section class="sec ppl-sec"><div class="wrap"><div class="ppl-one reveal">${pplImg(people[0], 1000)}<div class="ppl-tx"><div class="sec-k">${esc(pplTitle)}</div>${people[0].name ? `<h2 class="sec-t">${esc(people[0].name)}</h2>` : `<h2 class="sec-t">${esc(name || "Our team")}</h2>`}${people[0].role ? `<div class="ppl-role">${esc(people[0].role)}</div>` : ""}${people[0].bio ? `<p class="ppl-bio">${esc(people[0].bio)}</p>` : ""}</div></div></div></section>`
+    : `<section class="sec ppl-sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">${esc(name || "Our team")}</div><h2 class="sec-t">${esc(pplTitle)}</h2></div><div class="ppl-grid n${people.length}">${people.map((x, i) => `<div class="ppl-card reveal" style="transition-delay:${i * 70}ms">${pplImg(x, 700)}${x.name ? `<h3>${esc(x.name)}</h3>` : ""}${x.role ? `<div class="ppl-role">${esc(x.role)}</div>` : ""}${x.bio ? `<p class="ppl-bio">${esc(x.bio)}</p>` : ""}</div>`).join("")}</div></div></section>`;
 
   const offerSection = offer ? `<section class="sec"><div class="wrap"><div class="offer reveal"><div class="ok">Limited-time offer</div><h2>${esc(offer)}</h2><a class="cta" href="${ctaHref}"${ctaAttr}>${esc(cta)}</a></div></div></section>` : "";
 
@@ -1187,13 +1204,14 @@ a{color:inherit}
   const baSection = beforeAfterHTML(baPairs, { headClass: "sec-t reveal", sub: "Drag the line to see the difference." });
   // His own order and hidden sections from the OS page editor (KB landing-editor). Anything he has not placed keeps its
   // usual spot after the ones he has, so a section added later still shows; a hidden one never does.
-  const SECTIONS = { proof: proofSection, beforeAfter: baSection, benefits: benefitsSection, reviews: reviewsSection, steps: stepsSection,
+  const SECTIONS = { proof: proofSection, people: peopleSection, beforeAfter: baSection, benefits: benefitsSection, reviews: reviewsSection, steps: stepsSection,
     gallery: gallerySection, about: aboutGallerySection, faq: faqSection, offer: offerSection };
   const hiddenSet = new Set(Array.isArray(lp.hiddenSections) ? lp.hiddenSections : []);
   const keyOf = (html) => Object.keys(SECTIONS).find((k) => SECTIONS[k] && SECTIONS[k] === html);
   let ordered = (orders[D.order] || orders.a).filter(Boolean);
   if (baSection) ordered.splice(1, 0, baSection);
   if (proofSection) ordered.unshift(proofSection);
+  if (peopleSection) ordered.splice(proofSection ? 1 : 0, 0, peopleSection);
   if (Array.isArray(lp.sectionOrder) && lp.sectionOrder.length) {
     const mine = lp.sectionOrder.filter((k) => SECTIONS[k]).map((k) => SECTIONS[k]);
     ordered = [...new Set([...mine, ...ordered])];
@@ -1649,6 +1667,21 @@ fbq('init',${JSON.stringify(metaPixelId)});fbq('track','PageView');})();
   // starting on a straight line, the lines across the page under the header and above the footer are gone, and a photo
   // at the top melts into the page. Both designs. KB landing-fades.
   const clear = (c) => (/^#[0-9a-fA-F]{6}$/.test(String(c || "")) ? hexA(c, 0) : "transparent");
+  const peopleStyle = peopleSection ? `
+.ppl-one{display:grid;gap:22px;align-items:center}
+.ppl-ph{overflow:hidden;border-radius:var(--r);background:${P.surface}}
+.ppl-ph img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;object-position:50% 25%}
+.ppl-one .ppl-ph{max-width:460px;width:100%;margin:0 auto;box-shadow:0 26px 60px rgba(0,0,0,${P.mode === "dark" ? ".45" : ".14"})}
+.ppl-tx .sec-k{justify-content:flex-start}
+.ppl-tx .sec-t{text-align:left;margin-top:8px}
+.ppl-role{margin-top:8px;font-size:15px;font-weight:750;color:${P.brand};letter-spacing:.01em}
+.ppl-bio{margin-top:14px;font-size:16.5px;line-height:1.65;color:${P.text};max-width:560px}
+.ppl-grid{display:grid;gap:18px;grid-template-columns:1fr 1fr}
+.ppl-card h3{margin-top:12px;font-size:18px;font-weight:800;color:${P.headline}}
+.ppl-card .ppl-role{margin-top:3px;font-size:13.5px}
+.ppl-card .ppl-bio{margin-top:8px;font-size:14.5px}
+@media(max-width:519px){.ppl-grid{grid-template-columns:1fr;gap:16px}.ppl-card{display:grid;grid-template-columns:104px minmax(0,1fr);column-gap:14px;align-items:start}.ppl-card .ppl-ph{grid-row:span 3}.ppl-card .ppl-ph img{aspect-ratio:1}.ppl-card h3{margin-top:2px}}
+@media(min-width:720px){.ppl-one{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px}.ppl-one .ppl-ph{margin:0}.ppl-grid.n3{grid-template-columns:repeat(3,1fr)}.ppl-grid.n4{grid-template-columns:repeat(4,1fr)}}` : "";
   const fadeStyle = `
 .sec.alt{background:linear-gradient(180deg,${clear(P.surface)} 0,${P.surface} 110px,${P.surface} calc(100% - 110px),${clear(P.surface)} 100%)}
 .formsec{background:linear-gradient(180deg,${clear(P.formBg)} 0,${P.formBg} 120px,${P.formBg} calc(100% - 60px),${clear(P.formBg)} 100%)}
@@ -1687,7 +1720,7 @@ body.kit .headline,body.kit .sec-t,body.kit .formtitle,body.kit .offer h2,body.k
 body.kit .cta,body.kit .hdr-cta,body.kit .mcta a{border-radius:${K.theme === "editorial" ? "2px" : "999px"}}
 ` : "";
 
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>document.documentElement.className+=' js'</script><title>${esc(lp.headline)} | ${esc(name)}</title><meta name="description" content="${esc(lp.subheadline || "")}"><meta property="og:title" content="${esc(lp.headline)} | ${esc(name)}"><meta property="og:description" content="${esc(lp.subheadline || "")}">${hero ? `<meta property="og:image" content="${esc(hero.url)}">` : ""}${kitHead}${BF.hrefs.length ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>${fontLinks(BF.hrefs)}` : ""}${moodHead}<style>${css}${STD_CSS}${kitCss}${ownFontCss}${moodFontCss}${accentCss}${mixStyle}${fadeStyle}${IOS_NO_ZOOM}</style>${baSection ? `<style>.ba-sec{--ba-r:var(--r,14px);--ba-mute:${P.muted}}${BEFORE_AFTER_CSS}</style>` : ""}${bookHere ? `<style>.bk{--bk-ac:${P.brand};--bk-on:${P.onBrand};--bk-card:${P.cardBg};--bk-line:${P.border};--bk-ink:${P.text};--bk-mute:${P.muted};--bk-bg2:${P.inBg};--bk-r:12px}${BOOKING_WIDGET_CSS}.bk-h{font-size:19px}.formsub a{color:inherit;font-weight:700}.form-g>*,#lead-form{min-width:0}</style>` : ""}</head><body class="${bodyClass}${P.kit ? " kit" : ""}">
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>document.documentElement.className+=' js'</script><title>${esc(lp.headline)} | ${esc(name)}</title><meta name="description" content="${esc(lp.subheadline || "")}"><meta property="og:title" content="${esc(lp.headline)} | ${esc(name)}"><meta property="og:description" content="${esc(lp.subheadline || "")}">${hero ? `<meta property="og:image" content="${esc(hero.url)}">` : ""}${kitHead}${BF.hrefs.length ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>${fontLinks(BF.hrefs)}` : ""}${moodHead}<style>${css}${STD_CSS}${kitCss}${ownFontCss}${moodFontCss}${accentCss}${mixStyle}${peopleStyle}${fadeStyle}${IOS_NO_ZOOM}</style>${baSection ? `<style>.ba-sec{--ba-r:var(--r,14px);--ba-mute:${P.muted}}${BEFORE_AFTER_CSS}</style>` : ""}${bookHere ? `<style>.bk{--bk-ac:${P.brand};--bk-on:${P.onBrand};--bk-card:${P.cardBg};--bk-line:${P.border};--bk-ink:${P.text};--bk-mute:${P.muted};--bk-bg2:${P.inBg};--bk-r:12px}${BOOKING_WIDGET_CSS}.bk-h{font-size:19px}.formsub a{color:inherit;font-weight:700}.form-g>*,#lead-form{min-width:0}</style>` : ""}</head><body class="${bodyClass}${P.kit ? " kit" : ""}">
 ${annHTML}
 <header class="hdr"><div class="wrap">${logoUrl ? `<div class="brandmark"><img class="blogo" src="${esc(sized(logoUrl, 400))}" alt="${esc(name)}"></div>` : `<div class="brandmark"><span class="dot"></span>${esc(name)}</div>`}${phone ? `<a class="hdr-cta" href="${telHref}">${esc(phone)}</a>` : ""}</div></header>
 ${heroSection}
