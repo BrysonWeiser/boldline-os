@@ -4,6 +4,7 @@ import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { getLocalConditions } from "../lib/local-conditions.mjs";
 import { planOptions, resolveBrand, DEFAULT_COUNT, MAX_VARIANTS } from "../lib/landing-variants.mjs";
 import { looksHealth } from "../lib/health-mode.mjs";
+import { AREA_RULE } from "../lib/service-areas.mjs";
 
 const anthropic = new Anthropic();
 
@@ -218,6 +219,7 @@ what happens after they order (delivery, how long it lasts, whether they can can
 
   const system = audience ? audienceSystem : `You are writing the on-page copy for a single-page ad landing page for a ${shop ? "business that sells its product online" : "local service business"}. This page is the destination for paid Google/Meta ad clicks — visitors should immediately understand the offer and ${shop ? "want to go and buy" : ways === "phone" ? "want to call" : "want to fill out the lead form"}. Write in the business's brand tone. Never mention AI, bots, or automation. Never invent specific facts (awards, years in business, exact pricing) that were not provided — stay general if data is missing. NEVER fabricate customer reviews, testimonials, quotes, star ratings, or "X happy customers" numbers — those come only from real data the owner supplies, never from you. Avoid anything listed under "Things to avoid mentioning."
 NEVER use a dash to join or interrupt a sentence. That means the em dash, the en dash, and a plain hyphen with spaces around it. All three read as machine-written, and the spaced hyphen is the most common tell of all. Write two sentences, or use a comma. Hyphens INSIDE a word are fine and expected: done-for-you, no-obligation, 24-hour.
+${AREA_RULE}
 
 Also write 3-4 honest FAQs (faqs) that overcome common objections for this kind of service — pricing approach, timing, what to expect, guarantees ONLY if the business actually offers them. Keep answers to 1-2 sentences, general and truthful. If the client's website logo/main image is attached, use it to judge the real brand colors + theme.
 

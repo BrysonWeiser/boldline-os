@@ -13,6 +13,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { humanizeDeep } from "../lib/humanize.mjs";
+import { AREA_RULE } from "../lib/service-areas.mjs";
 import { brandName } from "../lib/site-render.mjs";
 import { buildLock, termsOf, exempt, extraPageAllowance } from "../lib/website-deal.mjs";
 import { slugify, RESERVED_SLUGS } from "../lib/site-render.mjs";
@@ -77,6 +78,7 @@ ${facts || "Only the name is known."}
 HOW TO WRITE IT
 Write the way the owner would say it to a customer face to face. Short sentences mixed with longer ones. Use contractions. Talk to the reader as "you".
 Never use an em dash or an en dash. Use a comma or start a new sentence.
+${AREA_RULE}
 Never use these words or patterns: unlock, elevate, leverage, seamless, robust, game changer, cutting edge, "in today's world", "it's not just X, it's Y", "look no further".
 Don't open every line with a question.
 Never say "local businesses".

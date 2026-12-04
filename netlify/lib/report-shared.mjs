@@ -5,6 +5,7 @@ import { pipelineProgress } from "./pipeline-shared.mjs";
 import { resultWords, rollingTerm } from "./contract-shared.cjs";
 import { brandColorOf } from "./site-render.mjs";
 import { isHouse, isOwned } from "./owned.mjs";
+import { landingNumbers, pageFacts, landingBlock, LANDING_SECTION, verdictOf, landingSection, pageIsTheProblem } from "./landing-review.mjs";
 
 import { SUPABASE_URL } from "./supabase-url.mjs";
 
@@ -221,7 +222,7 @@ export const buildOwnerPrompt = (client, period, data) => ({
     : `You are writing a private internal account briefing for Bryson Weiser, owner of BoldLine Media, about one of his clients. This is for his eyes only — be direct and specific, not diplomatic. Never mention AI or bots.`}
 
 CLIENT DATA:
-${data.text}
+${data.text}${data.landing ? `\n\n${data.landing}` : ""}
 
 OUTPUT FORMAT:
 Do NOT include a greeting, salutation, subject line, or sign-off. Start directly with the first section. Write each section header on its own line in bold markdown, using exactly these headers in this order:
@@ -229,7 +230,7 @@ Do NOT include a greeting, salutation, subject line, or sign-off. Start directly
 - **Performance vs Target** — ${data.unit}s, cost per ${data.unit} vs target — say plainly if it's good, bad, or borderline
 - **What Was Done This Period**
 - **Flags** — anything needing Bryson's attention: renewal window, missed targets, incomplete intake, stalled pipeline steps, low lead volume. If nothing needs attention, say so in one line.
-- **What's Next**
+${data.landing ? `${LANDING_SECTION}\n` : ""}- **What's Next**
 
 Use "- " for bullet points within a section where a list is clearer than prose.
 
@@ -626,6 +627,20 @@ const clientReportEmail = async (client, period, text) => {
   return renderReportEmail({ period, text, client, portalUrl: client.portalToken ? `${base}/portal?token=${client.portalToken}` : "" });
 };
 
+// The live landing page as a visitor gets it, and the numbers that say whether it is doing its job. Loaded on demand:
+// the page renderer imports this file. A page that cannot be rendered never stops the briefing.
+export const landingLook = async (client) => {
+  const lp = client.landingPage || {};
+  if (!lp.headline || client.internal) return null;
+  try {
+    const { renderLandingPage } = await import("../functions/landing.mjs");
+    const { liveLanding } = await import("./landing-mix.mjs");
+    const numbers = landingNumbers(client, liveStats(client).leads30);
+    const facts = pageFacts(renderLandingPage(liveLanding(client)), client);
+    return { numbers, facts, block: landingBlock(numbers, facts, (client.campaignSetup || {}).mainOffer || "") };
+  } catch (e) { console.error("landing look failed:", e && e.message); return null; }
+};
+
 const processWeekly = async (supabaseAdmin, row, testMode = false) => {
   const client = row.data;
   const pkg = findPkg(client.packageId);
@@ -643,6 +658,10 @@ const processWeekly = async (supabaseAdmin, row, testMode = false) => {
   if (!ownerDue && !clientDue) return { id: row.id, skipped: "nothing due this week" };
 
   const data = buildDataBlock(client, pkg);
+  // 🔴 THE PAGE IS JUDGED TOO, not only the ads (Bryson, 2026-12-04, KB landing-review). Owner briefing only: a client is
+  // never told their page is the problem by an automated email; Bryson decides what to change.
+  const look = ownerDue ? await landingLook(client) : null;
+  if (look) data.landing = look.block;
   const ownerP = ownerDue ? buildOwnerPrompt(client, "weekly", data) : null;
   const clientP = clientDue ? buildClientPrompt(client, "weekly", data) : null;
   const [ownerText, clientText] = await Promise.all([
@@ -675,6 +694,22 @@ const processWeekly = async (supabaseAdmin, row, testMode = false) => {
   const now = new Date().toISOString();
   const nextData = { ...client };
   const logs = [];
+  if (look && ownerText) {
+    const verdict = verdictOf(ownerText, look.numbers.hint);
+    const note = landingSection(ownerText).replace(/^Verdict:\s*\**\s*[A-Z ]+\**\.?\s*/i, "").slice(0, 1500);
+    const n = look.numbers;
+    nextData.landingReview = { at: now, verdict, note, clicks: n.clicks, leads: n.leads, ctr: n.ctr, rate: n.rate };
+    if (pageIsTheProblem(verdict)) {
+      const { dispatchAlert } = await import("./alerts-shared.mjs");
+      await dispatchAlert({
+        title: `The landing page looks like why ${client.name} isn't getting leads`,
+        body: `This week's review of ${client.name} looked at the ads AND the landing page.\n\nPeople are clicking the ads (${n.clicks} clicks in 30 days, ${(n.ctr * 100).toFixed(2)}% of the people who saw them) but only ${n.leads} became a lead (${(n.rate * 100).toFixed(1)}% of clicks; a healthy page gets 5 to 10%).${verdict === "both" ? " The ads could be stronger too." : ""}\n\n${note || "The full reasons are in this week's internal briefing."}\n\nOpen the client in BoldLine OS, Landing Page tab, to change it. Nothing was changed automatically.`,
+        severity: "yellow",
+        smsText: `BoldLine: ${client.name}'s landing page looks like the reason clicks aren't turning into leads (${n.leads} from ${n.clicks} clicks). Details in your email.`.slice(0, 300),
+      });
+      logs.push(logEntry("Weekly review: the landing page looks like the reason clicks are not turning into leads. Bryson alerted.", "alert"));
+    }
+  }
   if (ownerDue) { nextData.lastOwnerBriefing = now; logs.push(logEntry("Weekly internal briefing sent to Bryson.", "email")); }
   if (clientDue) { nextData.lastReportSent = now; nextData.latestReport = { period: "weekly", text: clientText, sentAt: now }; nextData.reportHistory = withHistory(client, nextData.latestReport); logs.push(logEntry("Weekly report sent to client.", "email")); }
   nextData.commLog = [...logs, ...(client.commLog || [])];
