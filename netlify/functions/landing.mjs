@@ -1127,7 +1127,9 @@ a{color:inherit}
   const pplTitle = String(lp.peopleTitle || "").trim().slice(0, 60) || (people.length === 1 ? "Meet who you'll be working with" : "Meet the team");
   const pplImg = (x, w) => (x.m ? `<div class="ppl-ph"><img src="${esc(sized(x.m.url, w))}" alt="${esc(x.name || photoAlt(x.m, cl.name))}" loading="lazy" decoding="async"></div>` : "");
   const peopleSection = !people.length ? "" : people.length === 1
-    ? `<section class="sec ppl-sec"><div class="wrap"><div class="ppl-one reveal">${pplImg(people[0], 1000)}<div class="ppl-tx"><div class="sec-k">${esc(pplTitle)}</div>${people[0].name ? `<h2 class="sec-t">${esc(people[0].name)}</h2>` : `<h2 class="sec-t">${esc(name || "Our team")}</h2>`}${people[0].role ? `<div class="ppl-role">${esc(people[0].role)}</div>` : ""}${people[0].bio ? `<p class="ppl-bio">${esc(people[0].bio)}</p>` : ""}</div></div></div></section>`
+    // One person (Bryson, 2026-12-04): the title ("Meet who you'll be working with") is the heading, ABOVE the photo; the
+    // name, role and short description sit under it, each only when filled in. KB landing-people.
+    ? `<section class="sec ppl-sec"><div class="wrap"><div class="sec-head reveal"><h2 class="sec-t">${esc(pplTitle)}</h2></div><div class="ppl-one reveal">${pplImg(people[0], 1000)}${people[0].name || people[0].role || people[0].bio ? `<div class="ppl-tx">${people[0].name ? `<h3 class="ppl-name">${esc(people[0].name)}</h3>` : ""}${people[0].role ? `<div class="ppl-role">${esc(people[0].role)}</div>` : ""}${people[0].bio ? `<p class="ppl-bio">${esc(people[0].bio)}</p>` : ""}</div>` : ""}</div></div></section>`
     : `<section class="sec ppl-sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">${esc(name || "Our team")}</div><h2 class="sec-t">${esc(pplTitle)}</h2></div><div class="ppl-grid n${people.length}">${people.map((x, i) => `<div class="ppl-card reveal" style="transition-delay:${i * 70}ms">${pplImg(x, 700)}${x.name ? `<h3>${esc(x.name)}</h3>` : ""}${x.role ? `<div class="ppl-role">${esc(x.role)}</div>` : ""}${x.bio ? `<p class="ppl-bio">${esc(x.bio)}</p>` : ""}</div>`).join("")}</div></div></section>`;
 
   const offerSection = offer ? `<section class="sec"><div class="wrap"><div class="offer reveal"><div class="ok">Limited-time offer</div><h2>${esc(offer)}</h2><a class="cta" href="${ctaHref}"${ctaAttr}>${esc(cta)}</a></div></div></section>` : "";
@@ -1676,12 +1678,14 @@ fbq('init',${JSON.stringify(metaPixelId)});fbq('track','PageView');})();
   // at the top melts into the page. Both designs. KB landing-fades.
   const clear = (c) => (/^#[0-9a-fA-F]{6}$/.test(String(c || "")) ? hexA(c, 0) : "transparent");
   const peopleStyle = peopleSection ? `
-.ppl-one{display:grid;gap:22px;align-items:center}
+.ppl-one{display:grid;gap:22px;justify-items:center;text-align:center}
+.ppl-one .ppl-tx{max-width:600px}
+.ppl-name{font-size:clamp(22px,3vw,28px);font-weight:800;line-height:1.2;color:${P.headline}}
+.ppl-one .ppl-role{margin-top:6px}
+.ppl-one .ppl-bio{margin:12px auto 0}
 .ppl-ph{overflow:hidden;border-radius:var(--r);background:${P.surface}}
 .ppl-ph img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;object-position:50% 25%}
-.ppl-one .ppl-ph{max-width:460px;width:100%;margin:0 auto;box-shadow:0 26px 60px rgba(0,0,0,${P.mode === "dark" ? ".45" : ".14"})}
-.ppl-tx .sec-k{justify-content:flex-start}
-.ppl-tx .sec-t{text-align:left;margin-top:8px}
+.ppl-one .ppl-ph{max-width:440px;width:100%;margin:0 auto;box-shadow:0 26px 60px rgba(0,0,0,${P.mode === "dark" ? ".45" : ".14"})}
 .ppl-role{margin-top:8px;font-size:15px;font-weight:750;color:${P.brand};letter-spacing:.01em}
 .ppl-bio{margin-top:14px;font-size:16.5px;line-height:1.65;color:${P.text};max-width:560px}
 .ppl-grid{display:grid;gap:18px;grid-template-columns:1fr 1fr}
@@ -1689,7 +1693,7 @@ fbq('init',${JSON.stringify(metaPixelId)});fbq('track','PageView');})();
 .ppl-card .ppl-role{margin-top:3px;font-size:13.5px}
 .ppl-card .ppl-bio{margin-top:8px;font-size:14.5px}
 @media(max-width:519px){.ppl-grid{grid-template-columns:1fr;gap:16px}.ppl-card{display:grid;grid-template-columns:104px minmax(0,1fr);column-gap:14px;align-items:start}.ppl-card .ppl-ph{grid-row:span 3}.ppl-card .ppl-ph img{aspect-ratio:1}.ppl-card h3{margin-top:2px}}
-@media(min-width:720px){.ppl-one{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px}.ppl-one .ppl-ph{margin:0}.ppl-grid.n3{grid-template-columns:repeat(3,1fr)}.ppl-grid.n4{grid-template-columns:repeat(4,1fr)}}` : "";
+@media(min-width:720px){.ppl-grid.n3{grid-template-columns:repeat(3,1fr)}.ppl-grid.n4{grid-template-columns:repeat(4,1fr)}}` : "";
   // 🔴 EVERY LIST FITS ITS COUNT (Bryson, 2026-12-03: "always make sure with anything for the landing pages and websites
   // that they are always formatted no matter how many there are or how big they are"). Reviews used to be a fixed three
   // columns, so two left an empty third. Now 1 sits centred, 2 sit side by side centred, 4 go two by two, 5 go three then

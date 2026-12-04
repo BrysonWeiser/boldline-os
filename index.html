@@ -4596,7 +4596,7 @@ function LandingEditor({client,onUpdate}){
           <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>{photos.map(m=><button key={m.path} onClick={()=>edit(i,"photoPath",m.path)} style={{padding:0,border:0,background:"none",cursor:"pointer"}} aria-label={`Use ${m.label||"this photo"} for ${x.name||"this person"}`}>{thumb(m,x.photoPath===m.path)}</button>)}</div>
           <input value={x.name||""} onChange={e=>edit(i,"name",e.target.value)} placeholder="Name, like Dr. Brendon Gibb" style={inp}/>
           <input value={x.role||""} onChange={e=>edit(i,"role",e.target.value)} placeholder="Role, like Owner and chiropractor" style={inp}/>
-          <textarea value={x.bio||""} onChange={e=>edit(i,"bio",e.target.value)} rows={3} placeholder="A few words about them: experience, what they focus on, why people like working with them" style={inp}/>
+          <textarea value={x.bio||""} onChange={e=>edit(i,"bio",e.target.value)} rows={3} placeholder="Short description, shown under the photo (optional): experience, what they focus on, why people like working with them" style={inp}/>
           <div style={{display:"flex",gap:5}}>
             <button onClick={()=>mv(i,-1)} disabled={i===0} style={mini} aria-label="Move this person earlier">↑</button>
             <button onClick={()=>mv(i,1)} disabled={i===ppl.length-1} style={mini} aria-label="Move this person later">↓</button>
