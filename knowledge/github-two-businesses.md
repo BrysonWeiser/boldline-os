@@ -16,7 +16,14 @@ verified: 2026-12-03
   reconnect claude.ai GitHub as BrysonWeiser, make sure the Claude app on BrysonWeiser covers both repos, then check
   any hosting hooked to the old repo still deploys. Still two separate repos; the separation rule is unchanged.
 
-## State when this was written
+## Resolved (2026-12-03 evening)
+
+- Bryson transferred covet-dashboard from covetdetailing to BrysonWeiser and reconnected claude.ai GitHub as
+  BrysonWeiser. Pushes to boldline-os work again; the 5 held commits went out and the people section deployed
+  (rollback/20261204T033903Z at b071de8). If a 403 "Claude doesn't have GitHub access" ever returns, first check
+  which GitHub account claude.ai is signed in as (it holds one), then the Claude app installation on BrysonWeiser.
+
+## State when this was written (historical)
 
 - Three commits (people section + deploy log + this rule) were committed locally on the dev branch and merged locally
   into main but NOT pushed. Once access is back: push the dev branch, push `rollback/<UTC>` at the current origin/main,
