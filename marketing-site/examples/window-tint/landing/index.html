@@ -380,6 +380,16 @@ body.kit{font-family:'Geist',system-ui,sans-serif;--r:18px}
 body.kit .headline,body.kit .sec-t,body.kit .formtitle,body.kit .offer h2,body.kit .form-copy h2,body.kit .bcard h3,body.kit .bnum h3,body.kit .brow h3,body.kit .brandmark,body.kit .faq summary{font-family:'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:-.02em}
 body.kit .cta,body.kit .hdr-cta,body.kit .mcta a{border-radius:999px}
 
+.revs{align-items:stretch}
+@media(min-width:720px){
+.steps.n1{grid-template-columns:minmax(0,520px);justify-content:center}
+.steps.n2{grid-template-columns:repeat(2,minmax(0,420px));justify-content:center}
+.gal.g6{grid-template-columns:repeat(3,1fr)}
+.revs.n1{grid-template-columns:minmax(0,620px);justify-content:center}
+.revs.n2{grid-template-columns:repeat(2,minmax(0,460px));justify-content:center}
+.revs.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.revs.n5{grid-template-columns:repeat(6,minmax(0,1fr))}.revs.n5>*{grid-column:span 2}.revs.n5>:nth-child(4){grid-column:2/span 2}
+}
 .sec.alt{background:linear-gradient(180deg,rgba(18,21,27,0) 0,#12151B 110px,#12151B calc(100% - 110px),rgba(18,21,27,0) 100%)}
 .formsec{background:linear-gradient(180deg,rgba(18,21,27,0) 0,#12151B 120px,#12151B calc(100% - 60px),rgba(18,21,27,0) 100%)}
 .foot{border-top:0}
@@ -416,7 +426,7 @@ body{padding-top:44px}
 
 
 <section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">Why us</div><h2 class="sec-t">Why choose Blackline Tint and Film</h2></div><div class="belist"><div class="brow reveal" style="transition-delay:0ms"><div class="bico" aria-hidden="true"></div><div><h3>Ceramic tint that blocks the heat you feel</h3></div></div><div class="brow reveal" style="transition-delay:50ms"><div class="bico" aria-hidden="true"></div><div><h3>Film that takes the rock chips, not your paint</h3></div></div><div class="brow reveal" style="transition-delay:100ms"><div class="bico" aria-hidden="true"></div><div><h3>Warranty in writing on film and work</h3></div></div></div></div></section>
-<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">How it works</div><h2 class="sec-t">Getting started is easy</h2></div><div class="steps"><div class="step reveal" style="transition-delay:0ms"><div class="num">1</div><h3>Tell us what you need</h3></div><div class="step reveal" style="transition-delay:70ms"><div class="num">2</div><h3>Get a fast, free quote</h3></div><div class="step reveal" style="transition-delay:140ms"><div class="num">3</div><h3>We handle the rest</h3></div></div></div></section>
+<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">How it works</div><h2 class="sec-t">Getting started is easy</h2></div><div class="steps n3"><div class="step reveal" style="transition-delay:0ms"><div class="num">1</div><h3>Tell us what you need</h3></div><div class="step reveal" style="transition-delay:70ms"><div class="num">2</div><h3>Get a fast, free quote</h3></div><div class="step reveal" style="transition-delay:140ms"><div class="num">3</div><h3>We handle the rest</h3></div></div></div></section>
 <section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">Our work</div><h2 class="sec-t">See the results</h2></div><div class="gal g4" style="--galr:1.333"><div class="gitem reveal" style="transition-delay:0ms"><img src="/img/sample/tint-6872165.jpg" alt="Tail light glowing on a dark car" decoding="async"></div><div class="gitem reveal" style="transition-delay:60ms"><img src="/img/sample/tint-6872160.jpg" alt="Installer working on glass with a squeegee" decoding="async"></div><div class="gitem reveal" style="transition-delay:120ms"><img src="/img/sample/tint-6872149.jpg" alt="Headlight close up" decoding="async"></div><div class="gitem reveal" style="transition-delay:180ms"><img src="/img/sample/tint-6872151.jpg" alt="Tail light detail" decoding="async"></div></div></div></section>
 <section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">FAQ</div><h2 class="sec-t">Common questions</h2></div><div class="faqwrap"><details class="faq reveal" style="transition-delay:0ms"><summary>How long does paint protection film take?</summary><p>A full front usually takes one day.</p></details></div></div></section>
 <section class="formsec"><div class="wrap"><div class="form-g">
@@ -460,7 +470,7 @@ body{padding-top:44px}
     var ims=[].slice.call(gal.querySelectorAll('img'));
     var recount=function(){
       var n=gal.querySelectorAll('.gitem').length;
-      ['g1','g2','g3','g4','g5'].forEach(function(c){gal.classList.remove(c);});gal.classList.add(n<=1?'g1':n===2?'g2':n===4?'g4':n===5?'g5':'g3');
+      ['g1','g2','g3','g4','g5','g6'].forEach(function(c){gal.classList.remove(c);});gal.classList.add(n<=1?'g1':n===2?'g2':n===4?'g4':n===5?'g5':n>=6?'g6':'g3');
       if(!n){var sec=gal.closest('section');if(sec)sec.style.display='none';}
     };
     ims.forEach(function(i){

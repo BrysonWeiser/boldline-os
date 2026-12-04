@@ -23,7 +23,7 @@ ok("with the switch it is the new design", /class="[^"]*\bmix look-(crisp|soft|b
 
 // 2. Every version of every slot is reachable, and only when it suits.
 const seen = {}; const seeds = Array.from({ length: 160 }, (_, i) => String(i));
-for (const sd of seeds) { const m = X.pickMix(base({ landingPage: { mixSeed: sd } }), { photos: 5, heroPhoto: true, overlaySuits: true, galleryCount: 5, reviews: 3, rating: true, form: true });
+for (const sd of seeds) { const m = X.pickMix(base({ landingPage: { mixSeed: sd } }), { photos: 5, heroPhoto: true, overlaySuits: true, galleryCount: 5, reviews: 4, rating: true, form: true });
   for (const [k, v] of Object.entries(m)) (seen[k] = seen[k] || new Set()).add(v); }
 ok("🔴 every hero, proof, benefits, gallery, steps and look version comes up", ["overlay", "split", "capture"].every((v) => seen.hero.has(v)) && ["quote", "band"].every((v) => seen.proof.has(v))
   && ["photorows", "bento", "statement"].every((v) => seen.benefits.has(v)) && ["grid", "strip", "mosaic"].every((v) => seen.gallery.has(v))

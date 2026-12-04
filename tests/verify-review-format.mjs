@@ -22,7 +22,7 @@ ok("name check", looksLikeName("Anthony N.") && looksLikeName("The Garcia Family
 const lp = renderLandingPage({ id: "c1", name: "Springbok Chiropractic", niche: "Chiropractor", leadToken: "lt", landingSlug: "sb", landingPage: { headline: "Feel better", layout: "split" },
   reviews: ["Complete body make over. Walking better with less pain. — Susan M.", ANTHONY].join("\n") });
 const cards = lp.match(/<div class="rev reveal"[\s\S]*?<\/div><\/div>|<div class="rev reveal"[\s\S]*?(?=<div class="rev reveal"|<\/div><\/div><\/section>)/g) || [];
-const revSec = (lp.match(/<div class="revs">[\s\S]*?<\/section>/) || [""])[0];
+const revSec = (lp.match(/<div class="revs[^"]*">[\s\S]*?<\/section>/) || [""])[0];
 ok("🔴 landing page: both reviews get the name on its own line", /<div class="who">Susan M\.<\/div>/.test(revSec) && /<div class="who">Anthony N\.<\/div>/.test(revSec), String(cards.length));
 ok("🔴 landing page: no name or long dash left inside the words", !/healing\.-Anthony/.test(revSec) && !/[—–]/.test(revSec.replace(/<[^>]+>/g, "")));
 

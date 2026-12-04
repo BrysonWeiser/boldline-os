@@ -45,7 +45,7 @@ export function pickMix(cl, f = {}) {
   const photos = f.photos || 0, gal = f.galleryCount || 0;
   const hero = pick([...(f.heroPhoto ? (f.overlaySuits ? ["overlay", "overlay", "split"] : ["split"]) : ["centered"]),
     f.form && !f.phoneOnly && !f.shop && !f.booking ? "capture" : ""]);
-  const proof = f.reviews >= 1 && f.rating ? pick(["quote", "band"]) : f.reviews >= 1 ? "quote" : f.rating ? "band" : "none";
+  const proof = f.reviews >= 4 && f.rating ? pick(["quote", "band"]) : f.reviews >= 4 ? "quote" : f.rating ? "band" : "none";   // a quote only when 4+ reviews, so the reviews section keeps 3 or more
   const benefits = pick(photos >= 2 ? ["photorows", "bento", "statement"] : photos >= 1 ? ["bento", "statement"] : ["statement", "numbered"]);
   const gallery = pick(gal >= 2 ? ["grid", "strip", gal === 3 || gal === 5 ? "mosaic" : "", gal === 3 || gal === 5 ? "mosaic" : ""] : ["grid"]);
   const steps = pick(MIX_SLOTS.steps);
@@ -105,7 +105,6 @@ export function mixCss(P) {
 .gal.strip{display:flex!important;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
 .gal.strip>*{display:block!important;flex:0 0 78%;scroll-snap-align:start}
 .gal.strip .gitem img{aspect-ratio:4/5}
-.mix .revs:has(>.rev:only-child){grid-template-columns:minmax(0,600px);justify-content:center}
 .mix .hero-ov .eyebrow{background:rgba(0,0,0,.5);color:#fff;border-color:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .mx-hint{margin-top:10px;font-size:12.5px;color:${P.muted};text-align:center}
 .mx-tl{position:relative;display:grid;gap:26px;padding-left:50px}

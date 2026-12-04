@@ -39,6 +39,7 @@
 //     fabricated testimonials, counts, ratings or years in business.
 
 import { isPhotoImg, logoEntryOf, subjectOf } from "./media-roles.mjs";
+import { areaList, joinAreas, completeAreas } from "./service-areas.mjs";
 import { termsOf } from "./website-deal.mjs";
 import { bookingOn, bookingConfig, intakeOf, contactWaysOf, shownPhoneOf } from "./booking.mjs";
 import { bookingWidgetHTML, bookingWidgetJS, BOOKING_WIDGET_CSS } from "./booking-widget.mjs";
@@ -197,7 +198,17 @@ export function siteContent(cl) {
   const c = ((cl && cl.website && cl.website.content) || {});
   const name = brandName(cl);
   const niche = clean((cl && cl.niche) || "", 60);
-  const area = clean((cl && cl.campaignSetup && (cl.campaignSetup.serviceArea || cl.campaignSetup.targetLocations)) || "", 120);
+  // Every place, never cut off mid-list (Bryson, 2026-12-04, KB service-areas): the full list is used where it is shown on
+  // its own, a short label only carries it when the whole thing fits, and any line the AI wrote that lists some of the
+  // towns gets all of them.
+  const rawArea = clean((cl && cl.campaignSetup && (cl.campaignSetup.serviceArea || cl.campaignSetup.targetLocations)) || "", 400);
+  const PLACES = areaList(rawArea);
+  const area = PLACES.length >= 2 ? joinAreas(PLACES) : rawArea;
+  const fill = (s, n) => (PLACES.length >= 2 ? completeAreas(clean(s, n), PLACES) : clean(s, n));
+  return contentOf(c, name, niche, area, fill);
+}
+// `clean` here is the area-completing one above, so every line the builder wrote passes through it.
+function contentOf(c, name, niche, area, clean) {
   const list = (a, n) => (Array.isArray(a) ? a : []).slice(0, n);
   const services = list(c.services, 8).map((s) => ({ name: clean(s && s.name, 60), blurb: clean(s && s.blurb, 180), detail: clean(s && s.detail, 600) })).filter((s) => s.name);
   return {
@@ -205,7 +216,7 @@ export function siteContent(cl) {
     niche,
     area,
     hero: {
-      eyebrow: clean(c.hero && c.hero.eyebrow, 60) || (niche ? `${niche}${area ? " in " + area : ""}` : area),
+      eyebrow: clean(c.hero && c.hero.eyebrow, 60) || (niche ? `${niche}${area && area.length <= 48 ? " in " + area : ""}` : area),
       headline: clean(c.hero && c.hero.headline, 90) || (niche ? `${niche} done right.` : `Welcome to ${name}.`),
       sub: clean(c.hero && c.hero.sub, 220) || `${name} is here to help. Get in touch and we'll get back to you fast.`,
       lineA: clean(c.hero && c.hero.lineA, 28),
@@ -549,8 +560,26 @@ body[data-tx=curtain] .veil.out{transform:translateY(-100%)}
 ${motionCss()}
 ${themeCss(theme)}
 ${siteFadeCss(theme)}
+${SITE_COUNT_CSS}
 `;
 }
+
+// 🔴 EVERY LIST FITS ITS COUNT (Bryson, 2026-12-03: "always make sure with anything for the landing pages and websites
+// that they are always formatted no matter how many there are or how big they are"). The grids were fixed at three or
+// four columns, so one or two items sat on the left with empty columns beside them, and four in a row of three left
+// one alone. Counted by the browser (:has), so it holds for every list in every design: 1 sits centred, 2 side by side,
+// 4 go two by two, 5 go three then two centred. Shipped to the visitor, so no comments inside. KB landing-any-count.
+const SITE_COUNT_CSS = `@media(min-width:981px){
+.grid.g2:has(>:only-child),.grid.g3:has(>:only-child),.grid.g4:has(>:only-child){grid-template-columns:minmax(0,640px);justify-content:center}
+.grid.g3:has(>:nth-child(2):last-child),.grid.g4:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid.g3:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid.g4:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid.g3:has(>:nth-child(5):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}
+.grid.g3:has(>:nth-child(5):last-child)>*{grid-column:span 2}
+.grid.g3:has(>:nth-child(5):last-child)>:nth-child(4){grid-column:2/span 2}
+}
+@media(min-width:641px) and (max-width:980px){.grid.g2>:only-child{grid-column:1/-1}}
+@media(min-width:981px){.bento.n5 a:nth-child(5){grid-column:1/-1;grid-row:span 1}}`;
 
 // 🔴 NO HARD EDGES (Bryson, 2026-12-02, after the landing pages: "make sure that fix is applied to the websites as well
 // that way we don't have to go back and fix them later"; the rule: "I never want it to be one color then another with a

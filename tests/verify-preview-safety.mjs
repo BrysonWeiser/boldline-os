@@ -50,6 +50,10 @@ const MANIFEST = {
   // component rather than a second preview, and a reason to re-read this row if anyone ever
   // gives audience pages their own.
   "Landing Page Preview": "carries the real leadToken; guarded by an about: check before the intake fetch",
+  // The same page, filling the screen (Bryson, 2026-12-03, "open up the landing page full screen as if I just came from
+  // the ad"). Deliberately a srcdoc overlay, NOT a new tab: a tab would get the OS's address and the form would post a
+  // real lead; srcdoc keeps location at about:srcdoc so the same guard holds. KB landing-full-screen.
+  "Landing page, full screen": "same html as Landing Page Preview, in a srcdoc frame (about:srcdoc), so the about: guard stops the intake fetch and the pixels",
   "Client Portal": "carries the real portalToken; guarded by BL_PREVIEW blocking every non-GET request",
   "Service Agreement": "inert document, no fetch / form / onclick / external links",
   "Contract": "inert document, no fetch / form / onclick / external links",

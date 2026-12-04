@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 271 task-keyed entries under `knowledge/`. They surface automatically via the
+> 275 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**271 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**275 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -207,6 +207,15 @@
 - **[portal-redesign-2026-10](../knowledge/portal-redesign-2026-10.md)** &mdash; &#9989; verified &middot; 2026-10-07  
   Bryson, 2026-10-07, "now lets look at the client portal" then "yes start". Portal now opens on RESULTS for a live client (leads 30 days + qualified, leads this month vs the same point last month, ad spend 30 days labelled "paid by you straight to Google/Meta", cost per lead, a 30-day leads-per-day bar chart, newest 3 leads, latest report teaser), with campaign progress below. New look matching the site (Inter, bigger text, full 1112px width on a computer, 2x2 tiles on a phone). Reports tab keeps past reports (new reportHistory on the client, written by report-shared). Leads show where they came from and the client's local time. Two emojis removed. The OS's second copy of the portal was DELETED; the OS preview now fetches and shows the real page.  
   <sub>*task:* change the client portal's look, its Status/results screen, reports, leads list, or the OS's Live Client View preview of it &nbsp;|&nbsp; *keywords:* client portal, portal redesign, results first, kpi, cost per lead, leads per day, report history, reportHistory, portal preview, PortalPreview, live client view, one portal, makePortalHTML</sub>
+
+## Client sites
+
+- **[landing-any-count](../knowledge/landing-any-count.md)** &mdash; &#9989; verified &middot; 2026-12-04  
+  Lists now fit their count. Landing page reviews show every review (no longer cut to 2) in a grid sized to the count (classes revs.n1..n6); steps n1/n2 centre; six gallery photos use g6 (3 across, nothing hidden on a phone). The proof quote only takes a review out of the list when there are 4+, the band snippets when 5+. Websites got SITE_COUNT_CSS (1 item centred, 2 as a pair, 4 as 2x2, 5 as 3 then 2 centred) and the Showcase tile wall's 5th tile spans the row. Policed in a browser by verify-any-count (standing rule in CLAUDE.md).  
+  <sub>*task:* make every list on landing pages and websites (reviews, benefits, steps, people, photos, services) look right with any number of items &nbsp;|&nbsp; *keywords:* any count, two reviews, grid columns, orphan, lopsided row, empty column, steps n1 n2, gallery g6, revs n1 n2 n4 n5, SITE_COUNT_CSS, bento n5, verify-any-count</sub>
+- **[service-areas](../knowledge/service-areas.md)** &mdash; &#9989; verified &middot; 2026-12-04  
+  netlify/lib/service-areas.mjs reads the client's service area into a clean list of places (drops states, zips, "and surrounding areas") and, at render time, rewrites any line that lists two or more of the places but not all of them so it names every one ("Serving Gilbert, Mesa, Chandler & Tempe" gains "& Apache Junction"). Applied to every AI-written line on the landing page and the website. One town named is not a list and is left alone. The landing page and website AI writers are also told AREA_RULE. The website no longer cuts the area off at 120 letters, and its short eyebrow only carries the areas when the whole list fits.  
+  <sub>*task:* make sure every place a client serves is listed whenever service areas are named on a landing page or website &nbsp;|&nbsp; *keywords:* service area, apache junction, towns, cities, serving, partial list, areaList, completeAreas, AREA_RULE, targetLocations, serviceArea</sub>
 
 ## Clients
 
@@ -696,6 +705,9 @@
 - **[house-health-score](../knowledge/house-health-score.md)** &mdash; &#9989; verified &middot; 2026-08-14  
   The client health formula scores a RELATIONSHIP (contract signed, contract active, runway to contract end), none of which exists on the house account — so it forfeited 2 points permanently, was hard-capped at 6.6/10 with perfect ads, and 2 of the points it did earn were free because `contractSigned`/`intakeComplete` are hardcoded true. Added `calcHouseHealth`: seven observable factors summing to exactly 10, each carrying the reason it scored what it did, shown in an "Ad Health Score" card. Client scoring is untouched. Also fixed a real bug found while building it — `deriveBotStatuses` read an `adPerf.campaigns` ARRAY that ads-sync never writes. 34 cases.  
   <sub>*task:* how BoldLine's own ad account is scored, and why it is not the client formula &nbsp;|&nbsp; *keywords:* health score, house account, my ads, calcHouseHealth, houseHealthFactors, ad health, internal client health, adPerf shape, ads-sync snapshot</sub>
+- **[landing-full-screen](../knowledge/landing-full-screen.md)** &mdash; &#9989; verified &middot; 2026-12-04  
+  A "Full screen" button on the OS landing preview opens the page over the whole OS window (phone or computer). Esc or "Close preview" shuts it. It is deliberately NOT a new tab: a tab would get the OS's address and the form could post a real lead. It renders the same HTML in an about:srcdoc frame, so the landing page's own about: guard shows the thank-you without sending anything and keeps the pixels off. Row added to verify-preview-safety; driven in a browser by verify-landing-full-screen.  
+  <sub>*task:* open a client's landing page full screen in the OS, as a visitor arriving from the ad would see it, without it being able to post a real lead &nbsp;|&nbsp; *keywords:* full screen, landing preview, as if from the ad, overlay, srcdoc, esc to close, preview safety</sub>
 - **[lead-check-alert-noise](../knowledge/lead-check-alert-noise.md)** &mdash; &#9989; verified &middot; 2026-09-12  
   On 2026-09-12 at 11pm the 15-minute lead mirror hit one Supabase "Gateway Timeout" reading the client list and sent Bryson a red alert immediately. Nothing was broken and Supabase answered fine a second later. Two defects. (1) No retry, so one momentary error ended the run, even though the retry for exactly this had been written months earlier beside the clock-skew incident and was welded to one query. `retryQuery` is now a general helper and all three Supabase calls in the mirror use it. (2) The job alerted on its own first bad run, at 96 runs a day. It now sends no alerts at all, logs loudly, and returns ok:false so it does not refresh its heartbeat. `alerts-watch` judges the heartbeat from outside every 15 minutes and alerts ONCE if the mirror has genuinely stalled past 2 hours, clearing the flag on recovery so a future stall alerts again. 53 checks, 16 mutations caught.  
   <sub>*task:* understand why the lead check alerted, or change how background jobs report their own health &nbsp;|&nbsp; *keywords:* lead check is not running, lead check has stopped, gateway timeout, 504, supabase timeout, house-leads, lead mirror, leadSync, heartbeat, retryQuery, loadAllClients, leadMirrorState, alert noise, too many alerts, false alarm, red alert at night, alerts-watch, STALE_HOURS, transient error, blip, retry, job health, my ads lead count frozen</sub>
@@ -894,6 +906,12 @@
 - **[os-report-period](../knowledge/os-report-period.md)** &mdash; &#9989; verified &middot; 2026-09-04  
   The monthly OS health report counted BoldLine's own ad account as a client (one client read as two) and reported LIFETIME lead totals under a monthly heading. It now excludes the internal account and reports it separately, counts leads for the calendar month just ended from the dates on the records, and labels the ad spend honestly as a trailing 30-day reading because that is the only spend figure stored. 18 checks, seven mutations caught.  
   <sub>*task:* fix or change what the monthly OS health report counts, or why its numbers look wrong &nbsp;|&nbsp; *keywords:* os health report, monthly report, two clients, client count wrong, internal account counted, buildOSDataBlock, leadsInMonth, MONTH_KEY, whole month, snapshot, trailing 30 days, spend30d, reporting period, ARIA report, liveStats leads lifetime</sub>
+
+## Reports & AI
+
+- **[landing-review](../knowledge/landing-review.md)** &mdash; &#9989; verified &middot; 2026-12-04  
+  The weekly internal briefing (report-shared processWeekly, Monday) now also gets the client's live landing page (rendered as a visitor sees it) plus the numbers that separate an ad problem from a page problem: ad click rate, and the share of clicks that became a lead (healthy service page 5 to 10%). The model writes a "Landing Page" section starting "Verdict: PAGE / ADS / BOTH / FINE / TOO EARLY" with reasons and up to three fixes. PAGE or BOTH sends Bryson an alert (email, text, push) and puts a note at the top of that client's Landing Page tab in the OS for 3 weeks. Nothing on the page is changed automatically; the client's own report never mentions it.  
+  <sub>*task:* have the weekly AI review judge the landing page too, and alert Bryson when the page is why clicks are not turning into leads &nbsp;|&nbsp; *keywords:* landing page review, conversion rate, page is the problem, verdict, weekly briefing, ads vs page, landingReview, LandingReviewNote, click rate</sub>
 
 ## Responsive
 

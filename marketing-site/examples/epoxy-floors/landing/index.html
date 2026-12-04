@@ -380,6 +380,16 @@ body.kit{font-family:'Archivo',system-ui,sans-serif;--r:28px}
 body.kit .headline,body.kit .sec-t,body.kit .formtitle,body.kit .offer h2,body.kit .form-copy h2,body.kit .bcard h3,body.kit .bnum h3,body.kit .brow h3,body.kit .brandmark,body.kit .faq summary{font-family:'Archivo',system-ui,sans-serif;letter-spacing:-.02em}
 body.kit .cta,body.kit .hdr-cta,body.kit .mcta a{border-radius:999px}
 
+.revs{align-items:stretch}
+@media(min-width:720px){
+.steps.n1{grid-template-columns:minmax(0,520px);justify-content:center}
+.steps.n2{grid-template-columns:repeat(2,minmax(0,420px));justify-content:center}
+.gal.g6{grid-template-columns:repeat(3,1fr)}
+.revs.n1{grid-template-columns:minmax(0,620px);justify-content:center}
+.revs.n2{grid-template-columns:repeat(2,minmax(0,460px));justify-content:center}
+.revs.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.revs.n5{grid-template-columns:repeat(6,minmax(0,1fr))}.revs.n5>*{grid-column:span 2}.revs.n5>:nth-child(4){grid-column:2/span 2}
+}
 .sec.alt{background:linear-gradient(180deg,rgba(21,21,24,0) 0,#151518 110px,#151518 calc(100% - 110px),rgba(21,21,24,0) 100%)}
 .formsec{background:linear-gradient(180deg,rgba(21,21,24,0) 0,#151518 120px,#151518 calc(100% - 60px),rgba(21,21,24,0) 100%)}
 .foot{border-top:0}
@@ -418,7 +428,7 @@ body{padding-top:44px}
 <section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">Why us</div><h2 class="sec-t">Why choose Ironwood Floor Coatings</h2></div><div class="belist"><div class="brow reveal" style="transition-delay:0ms"><div class="bico" aria-hidden="true"></div><div><h3>Ground properly so it never peels</h3></div></div><div class="brow reveal" style="transition-delay:50ms"><div class="bico" aria-hidden="true"></div><div><h3>Shrugs off oil, hot tires and Arizona heat</h3></div></div><div class="brow reveal" style="transition-delay:100ms"><div class="bico" aria-hidden="true"></div><div><h3>Fixed quote, measured on site</h3></div></div></div></div></section>
 <section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">Our work</div><h2 class="sec-t">See the results</h2></div><div class="gal g3" style="--galr:1.333"><div class="gitem reveal" style="transition-delay:0ms"><img src="/img/sample/epoxy-3.jpg" alt="Rendering of a finished garage floor" decoding="async"></div><div class="gitem reveal" style="transition-delay:60ms"><img src="/img/sample/epoxy-2.jpg" alt="Rendering of a metallic epoxy finish" decoding="async"></div><div class="gitem reveal" style="transition-delay:120ms"><img src="/img/sample/epoxy-1.jpg" alt="Rendering of a flake floor finish up close" decoding="async"></div></div></div></section>
 <section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">FAQ</div><h2 class="sec-t">Common questions</h2></div><div class="faqwrap"><details class="faq reveal" style="transition-delay:0ms"><summary>How long before I can park on it?</summary><p>Light foot traffic the next day, cars after about three days.</p></details></div></div></section>
-<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">How it works</div><h2 class="sec-t">Getting started is easy</h2></div><div class="steps"><div class="step reveal" style="transition-delay:0ms"><div class="num">1</div><h3>Tell us what you need</h3></div><div class="step reveal" style="transition-delay:70ms"><div class="num">2</div><h3>Get a fast, free quote</h3></div><div class="step reveal" style="transition-delay:140ms"><div class="num">3</div><h3>We handle the rest</h3></div></div></div></section>
+<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">How it works</div><h2 class="sec-t">Getting started is easy</h2></div><div class="steps n3"><div class="step reveal" style="transition-delay:0ms"><div class="num">1</div><h3>Tell us what you need</h3></div><div class="step reveal" style="transition-delay:70ms"><div class="num">2</div><h3>Get a fast, free quote</h3></div><div class="step reveal" style="transition-delay:140ms"><div class="num">3</div><h3>We handle the rest</h3></div></div></div></section>
 <section class="formsec"><div class="wrap"><div class="form-g">
   <div class="form-copy reveal">
     <h2>Ready to get started?</h2>
@@ -460,7 +470,7 @@ body{padding-top:44px}
     var ims=[].slice.call(gal.querySelectorAll('img'));
     var recount=function(){
       var n=gal.querySelectorAll('.gitem').length;
-      ['g1','g2','g3','g4','g5'].forEach(function(c){gal.classList.remove(c);});gal.classList.add(n<=1?'g1':n===2?'g2':n===4?'g4':n===5?'g5':'g3');
+      ['g1','g2','g3','g4','g5','g6'].forEach(function(c){gal.classList.remove(c);});gal.classList.add(n<=1?'g1':n===2?'g2':n===4?'g4':n===5?'g5':n>=6?'g6':'g3');
       if(!n){var sec=gal.closest('section');if(sec)sec.style.display='none';}
     };
     ims.forEach(function(i){

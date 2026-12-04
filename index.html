@@ -4408,6 +4408,7 @@ function LandingOptionsCard({client, onUpdate, audience}){
 function LandingPreview({client, overrideLanding, height, scaleTo}){
   const [html,setHtml]=useState("");
   const [state,setState]=useState("loading"); // loading | ok | err
+  const [full,setFull]=useState(false);
   const FRAME_W=390, FRAME_H=1000;
   const h=height||520;
   // 🔴 NEVER SCALE UP. A column wider than a phone gets the page at its own width; only a
@@ -4416,6 +4417,7 @@ function LandingPreview({client, overrideLanding, height, scaleTo}){
   const k=scaleTo?Math.min(1,scaleTo/FRAME_W):1;
   const fw=scaleTo?Math.round(scaleTo/k):FRAME_W;
   const key=JSON.stringify(overrideLanding||client.landingPage||{})+"|"+(client.callTrackingNumber||"")+"|"+(client.bookingUrl||"")+"|"+JSON.stringify(client.campaignSetup||{})+"|"+JSON.stringify(client.brandVoice||{})+"|"+JSON.stringify((client.mediaLibrary||[]).map(m=>m.url));
+  useEffect(()=>{ if(!full) return; const k=(e)=>{ if(e.key==="Escape") setFull(false); }; window.addEventListener("keydown",k); const o=document.body.style.overflow; document.body.style.overflow="hidden"; return ()=>{ window.removeEventListener("keydown",k); document.body.style.overflow=o; }; },[full]);
   useEffect(()=>{
     let dead=false; setState("loading");
     (async()=>{
@@ -4438,10 +4440,41 @@ function LandingPreview({client, overrideLanding, height, scaleTo}){
   // columns overlap each other and the card scrolls sideways, which is the standing no-sideways
   // -scrolling rule broken in the most visible place in the OS.
   if(scaleTo) return <div style={{width:scaleTo,height:h,overflow:"hidden",position:"relative",background:"#fff"}}>{frame}</div>;
-  return frame;
+  // 🔴 FULL SCREEN, AS A VISITOR FROM THE AD SEES IT (Bryson, 2026-12-03: "I also want to be able to open up the landing
+  // page full screen as if I just came from the ad it will be attached to"). The same page, filling the whole screen at
+  // the device's real width, in a frame with no web address of its own (srcdoc), so the page's preview guard holds:
+  // the form shows its thank-you and sends nothing, the ad pixels stay off. A new browser tab would get an address of
+  // the OS and could post a real lead, which is why this is an overlay. Esc or Close returns. KB landing-full-screen.
+  const fullView = full && html ? (()=>{ const v=(<div role="dialog" aria-label="Landing page, full screen" style={{position:"fixed",inset:0,zIndex:2147483000,background:"#000"}}>
+      <iframe srcDoc={html} title="Landing page, full screen" sandbox="allow-scripts allow-same-origin" onLoad={(e)=>{ try{ e.currentTarget.contentWindow.addEventListener("keydown",(ev)=>{ if(ev.key==="Escape") setFull(false); }); }catch(_){} }} style={{width:"100%",height:"100%",border:"none",display:"block",background:"#fff"}}/>
+      <button onClick={()=>setFull(false)} style={{position:"fixed",top:"calc(10px + env(safe-area-inset-top))",right:12,zIndex:2147483001,padding:"8px 14px",fontSize:12.5,fontWeight:800,borderRadius:999,border:"1px solid rgba(255,255,255,.25)",background:"rgba(15,15,18,.82)",color:"#fff",cursor:"pointer",fontFamily:"inherit",backdropFilter:"blur(8px)",WebkitBackdropFilter:"blur(8px)"}}>Close preview</button>
+    </div>); return (typeof ReactDOM!=="undefined"&&ReactDOM.createPortal)?ReactDOM.createPortal(v,document.body):v; })() : null;
+  return (<div style={{position:"relative"}}>
+    {frame}
+    {state==="ok"&&<button onClick={()=>setFull(true)} title="See the page the way someone who clicked the ad sees it" style={{position:"absolute",top:10,right:10,padding:"6px 11px",fontSize:11,fontWeight:800,borderRadius:999,border:"1px solid rgba(255,255,255,.3)",background:"rgba(15,15,18,.78)",color:"#fff",cursor:"pointer",fontFamily:"inherit",zIndex:2}}>⤢ Full screen</button>}
+    {fullView}
+  </div>);
 }
 // The new landing page design library (KB landing-mix): on for this page or not, and a new mix on demand. Each press
 // of Shuffle picks a different combination from the versions that suit this business; the preview below redraws.
+// The weekly review's verdict on the page itself (Bryson, 2026-12-04: "if they deem it that the landing page is the
+// reason we arent converting then I need to know"). Shown only while it needs him: the page judged the problem in the last
+// three weeks. Written by the weekly briefing (report-shared processWeekly). KB landing-review.
+function LandingReviewNote({client}){
+  const r=client.landingReview;
+  if(!r||!(r.verdict==="page"||r.verdict==="both")) return null;
+  if(Date.now()-new Date(r.at).getTime()>21*864e5) return null;
+  const lines=String(r.note||"").replace(/\*\*/g,"").split(/\n+/).map(x=>x.trim()).filter(Boolean).slice(0,8);
+  const when=new Date(r.at).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"America/Phoenix"});
+  return (
+    <div role="status" style={{marginBottom:10,padding:"10px 12px",borderRadius:10,background:"rgba(245,158,11,0.08)",border:"1px solid rgba(245,158,11,0.35)"}}>
+      <div style={{fontSize:12,fontWeight:700,color:C.text,marginBottom:4}}>This page looks like why clicks aren't turning into leads</div>
+      <div style={{fontSize:11,color:C.textMuted,marginBottom:lines.length?6:0}}>Weekly review, {when}: {r.leads} lead{r.leads===1?"":"s"} from {r.clicks} ad clicks ({(Number(r.rate||0)*100).toFixed(1)}%; a healthy page gets 5 to 10%).{r.verdict==="both"?" The ads could be stronger too.":""}</div>
+      {lines.map((x,i)=><div key={i} style={{fontSize:11,color:C.text,lineHeight:1.5,marginTop:2}}>{x}</div>)}
+    </div>
+  );
+}
+
 function LandingMixRow({client,onUpdate}){
   const lp=client.landingPage||{}, on=lp.mix===true, live=lp.mixLive===true, sameAsLive=live&&String(lp.liveMixSeed||"")===String(lp.mixSeed||"");
   const set=(patch)=>onUpdate&&onUpdate({...client,landingPage:{...lp,...patch}});
@@ -15399,6 +15432,7 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
                   <span style={{fontSize:9,fontWeight:700,padding:"2px 7px",borderRadius:20,backgroundColor:"rgba(34,211,160,0.12)",border:"1px solid rgba(34,211,160,0.3)",color:C.green}}>Published</span>
                 )}
               </div>
+              <LandingReviewNote client={client}/>
               {!client.storeUrl&&<div style={{marginBottom:10}}><ContactWaysRow client={client} onUpdate={onUpdate}/></div>}
               {client.landingPage&&client.landingPage.headline&&<LandingMixRow client={client} onUpdate={onUpdate}/>}
               {client.landingPage&&client.landingPage.headline&&<LandingEditor client={client} onUpdate={onUpdate}/>}

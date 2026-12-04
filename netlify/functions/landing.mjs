@@ -16,6 +16,7 @@ import { brandFonts, withFont, fontLinks, brandAccents, beforeAfterPairs, before
 import { healthBlocks, looksHealth } from "../lib/health-mode.mjs";
 import { tidyReview } from "../lib/review-format.mjs";
 import { mixOn, pickMix, mixCss, quoteCut, liveLanding } from "../lib/landing-mix.mjs";
+import { clientAreas, completeAreas } from "../lib/service-areas.mjs";
 // 🔴 NO ZOOM ON AN IPHONE (Bryson, 2026-10-08, screenshot of the contact page cut off after sending).
 // Safari on iPhone zooms the page in when someone taps a form box whose text is under 16px, and it
 // stays zoomed after they submit, so the page reads as cut off. Every form box on a phone is 16px.
@@ -213,7 +214,11 @@ export function renderLandingPage(cl, opts = {}) {
   // hand-typed pair instead, since after hand-off there is nobody on our side to run it.
   const convId    = HO ? (HO.conversionId || "")    : String((cl && cl.conversionId) || "");
   const formLabel = HO ? (HO.conversionLabel || "") : String((((cl && cl.conversionActions) || {}).form || {}).label || "");
-  const lp = cl.landingPage || {};
+  // 🔴 EVERY SERVICE AREA (Bryson, 2026-12-04): a line the AI wrote that lists some of the towns gets all of them.
+  const PLACES = sellsNationally(cl) ? [] : clientAreas(cl);
+  const allAreas = (v, k = "") => typeof v === "string" ? (/path|url|seed|slug|logo|token|^id$/i.test(k) ? v : completeAreas(v, PLACES))
+    : Array.isArray(v) ? v.map((x) => allAreas(x, k)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, allAreas(x, kk)])) : v;
+  const lp = PLACES.length >= 2 ? allAreas(cl.landingPage || {}) : (cl.landingPage || {});
   const cs = cl.campaignSetup || {};
   const bv = cl.brandVoice || {};
   // 🔴 THE BUSINESS NAME IS TIDIED BEFORE IT IS PRINTED. Found on the live Stencil and
@@ -1095,7 +1100,7 @@ a{color:inherit}
 
   const stepsInner = MIX && MIX.steps === "timeline" ? `<div class="mx-tl" style="--n:${steps.length}">${steps.map((s, i) => `<div class="mx-ts reveal" style="transition-delay:${i * 80}ms"><span class="mx-dot">${i + 1}</span><h3>${esc(s)}</h3></div>`).join("")}</div>`
     : MIX && MIX.steps === "bignum" ? `<div class="mx-bn" style="--n:${steps.length}">${steps.map((s, i) => `<div class="mx-bi reveal" style="transition-delay:${i * 80}ms"><span class="mx-num">${String(i + 1).padStart(2, "0")}</span><h3>${esc(s)}</h3></div>`).join("")}</div>`
-    : `<div class="steps">${steps.map((s, i) => `<div class="step reveal" style="transition-delay:${i * 70}ms"><div class="num">${i + 1}</div><h3>${esc(s)}</h3></div>`).join("")}</div>`;
+    : `<div class="steps n${steps.length}">${steps.map((s, i) => `<div class="step reveal" style="transition-delay:${i * 70}ms"><div class="num">${i + 1}</div><h3>${esc(s)}</h3></div>`).join("")}</div>`;
   const stepsSection = `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">How it works</div><h2 class="sec-t">Getting started is easy</h2></div>${stepsInner}</div></section>`;
 
   // 🔴 EVERY TILE THE SAME SHAPE FROM THE FIRST PAINT (Bryson, 2026-12-01, on a preview with a tall photo beside an
@@ -1107,7 +1112,7 @@ a{color:inherit}
     const m = !rs.length ? 4 / 3 : rs.length % 2 ? rs[(rs.length - 1) / 2] : (rs[rs.length / 2 - 1] + rs[rs.length / 2]) / 2;
     return Math.max(0.62, Math.min(1.6, m)).toFixed(3); };
   const galKind = (list) => (MIX && MIX.gallery === "strip" && list.length >= 3 ? " strip" : MIX && MIX.gallery === "mosaic" && (list.length === 3 || list.length === 5) ? " mos" : "");
-  const galleryOf = (list, kicker, title) => `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">${esc(kicker)}</div><h2 class="sec-t">${esc(title)}</h2></div><div class="gal ${gridFor(list.length)}${galKind(list)}" style="--galr:${shapeOf(list)}">${list.map((p, i) => `<div class="gitem reveal" style="transition-delay:${i * 60}ms"><img src="${esc(sized(p.url, 1100))}" alt="${esc(photoAlt(p, cl.name))}"${i < GALLERY_EAGER ? '' : ' loading="lazy"'} decoding="async"></div>`).join("")}</div>${galKind(list) === " strip" ? '<div class="mx-hint">Swipe for more</div>' : ""}</div></section>`;
+  const galleryOf = (list, kicker, title) => `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">${esc(kicker)}</div><h2 class="sec-t">${esc(title)}</h2></div><div class="gal ${list.length >= 6 ? "g6" : gridFor(list.length)}${galKind(list)}" style="--galr:${shapeOf(list)}">${list.map((p, i) => `<div class="gitem reveal" style="transition-delay:${i * 60}ms"><img src="${esc(sized(p.url, 1100))}" alt="${esc(photoAlt(p, cl.name))}"${i < GALLERY_EAGER ? '' : ' loading="lazy"'} decoding="async"></div>`).join("")}</div>${galKind(list) === " strip" ? '<div class="mx-hint">Swipe for more</div>' : ""}</div></section>`;
   // Titled for what is IN it, including photos picked by hand: only real work is ever called "Our work".
   const titleFor = (list) => { const k = [...new Set(list.map(kindOf))];
     if (k.length === 1 && k[0] === "results") return ["Our work", HEALTHY ? "A closer look" : "See the results"];
@@ -1177,16 +1182,19 @@ a{color:inherit}
   // Proof right under the hero (KB landing-mix): their best review as a big quote, or their real rating with two short
   // reviews. Whatever it shows is left out of the reviews further down, so nothing is said twice.
   let proofSection = "", reviewsShown = reviewList;
-  if (MIX && MIX.proof === "quote" && reviewList.length) {
+  // 🔴 EVERY REVIEW STAYS IN THE REVIEWS SECTION unless there are plenty (Bryson, 2026-12-03: "there is only two reviews
+  // (even though there is 3 and I want the 3 shown)"). The big quote up top takes one only when four or more exist; the
+  // rating band takes two snippets only when five or more do. KB landing-any-count.
+  if (MIX && MIX.proof === "quote" && reviewList.length >= 4) {
     const top = reviewList[0];
     proofSection = `<section class="mx-proof"><div class="wrap"><figure class="mx-quote reveal"><div class="stars" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</div><blockquote>&ldquo;${esc(quoteCut(top.q))}&rdquo;</blockquote>${top.who ? `<figcaption>${esc(top.who)}</figcaption>` : ""}</figure></div></section>`;
     reviewsShown = reviewList.slice(1);
   } else if (MIX && MIX.proof === "band" && R) {
-    const snips = reviewList.slice(0, 2);
+    const snips = reviewList.length >= 5 ? reviewList.slice(0, 2) : [];
     proofSection = `<section class="mx-band"><div class="wrap mx-bandg n${snips.length}"><div class="mx-score reveal"><b>${R.stars.toFixed(1)}</b><div><span class="stars" aria-hidden="true">${"&#9733;".repeat(Math.max(1, Math.min(5, Math.round(R.stars))))}</span><small>from ${R.count} ${R.source ? esc(R.source) + " " : ""}review${R.count === 1 ? "" : "s"}</small></div></div>${snips.map((r, i) => `<div class="mx-snip reveal" style="transition-delay:${(i + 1) * 70}ms"><p>&ldquo;${esc(quoteCut(r.q, 170))}&rdquo;</p>${r.who ? `<span>${esc(r.who)}</span>` : ""}</div>`).join("")}</div></section>`;
     reviewsShown = reviewList.slice(2);
   }
-  const reviewsSection = reviewsShown.length ? `<section class="sec alt"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">Reviews</div><h2 class="sec-t">What clients say</h2></div><div class="revs">${reviewsShown.map((r, i) => `<div class="rev reveal" style="transition-delay:${i * 70}ms"><div class="stars">★★★★★</div><p>${esc(r.q)}</p>${r.who ? `<div class="who">${esc(r.who)}</div>` : ""}</div>`).join("")}</div></div></section>` : "";
+  const reviewsSection = reviewsShown.length ? `<section class="sec alt"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">Reviews</div><h2 class="sec-t">What clients say</h2></div><div class="revs n${Math.min(6, reviewsShown.length)}">${reviewsShown.map((r, i) => `<div class="rev reveal" style="transition-delay:${i * 70}ms"><div class="stars">★★★★★</div><p>${esc(r.q)}</p>${r.who ? `<div class="who">${esc(r.who)}</div>` : ""}</div>`).join("")}</div></div></section>` : "";
 
   // FAQ — AI-written honest Q&A (no fabricated specifics). Native <details> accordion, no JS.
   const faqs = Array.isArray(lp.faqs) ? lp.faqs.filter((f) => f && f.q && f.a).slice(0, 6) : [];
@@ -1524,7 +1532,7 @@ fbq('init',${JSON.stringify(metaPixelId)});fbq('track','PageView');})();
     var ims=[].slice.call(gal.querySelectorAll('img'));
     var recount=function(){
       var n=gal.querySelectorAll('.gitem').length;
-      ['g1','g2','g3','g4','g5'].forEach(function(c){gal.classList.remove(c);});gal.classList.add(n<=1?'g1':n===2?'g2':n===4?'g4':n===5?'g5':'g3');
+      ['g1','g2','g3','g4','g5','g6'].forEach(function(c){gal.classList.remove(c);});gal.classList.add(n<=1?'g1':n===2?'g2':n===4?'g4':n===5?'g5':n>=6?'g6':'g3');
       if(!n){var sec=gal.closest('section');if(sec)sec.style.display='none';}
     };
     ims.forEach(function(i){
@@ -1682,6 +1690,21 @@ fbq('init',${JSON.stringify(metaPixelId)});fbq('track','PageView');})();
 .ppl-card .ppl-bio{margin-top:8px;font-size:14.5px}
 @media(max-width:519px){.ppl-grid{grid-template-columns:1fr;gap:16px}.ppl-card{display:grid;grid-template-columns:104px minmax(0,1fr);column-gap:14px;align-items:start}.ppl-card .ppl-ph{grid-row:span 3}.ppl-card .ppl-ph img{aspect-ratio:1}.ppl-card h3{margin-top:2px}}
 @media(min-width:720px){.ppl-one{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px}.ppl-one .ppl-ph{margin:0}.ppl-grid.n3{grid-template-columns:repeat(3,1fr)}.ppl-grid.n4{grid-template-columns:repeat(4,1fr)}}` : "";
+  // 🔴 EVERY LIST FITS ITS COUNT (Bryson, 2026-12-03: "always make sure with anything for the landing pages and websites
+  // that they are always formatted no matter how many there are or how big they are"). Reviews used to be a fixed three
+  // columns, so two left an empty third. Now 1 sits centred, 2 sit side by side centred, 4 go two by two, 5 go three then
+  // two centred, 3 and 6 fill rows of three; cards in a row share a height. KB landing-any-count.
+  const countStyle = `
+.revs{align-items:stretch}
+@media(min-width:720px){
+.steps.n1{grid-template-columns:minmax(0,520px);justify-content:center}
+.steps.n2{grid-template-columns:repeat(2,minmax(0,420px));justify-content:center}
+.gal.g6{grid-template-columns:repeat(3,1fr)}
+.revs.n1{grid-template-columns:minmax(0,620px);justify-content:center}
+.revs.n2{grid-template-columns:repeat(2,minmax(0,460px));justify-content:center}
+.revs.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.revs.n5{grid-template-columns:repeat(6,minmax(0,1fr))}.revs.n5>*{grid-column:span 2}.revs.n5>:nth-child(4){grid-column:2/span 2}
+}`;
   const fadeStyle = `
 .sec.alt{background:linear-gradient(180deg,${clear(P.surface)} 0,${P.surface} 110px,${P.surface} calc(100% - 110px),${clear(P.surface)} 100%)}
 .formsec{background:linear-gradient(180deg,${clear(P.formBg)} 0,${P.formBg} 120px,${P.formBg} calc(100% - 60px),${clear(P.formBg)} 100%)}
@@ -1720,7 +1743,7 @@ body.kit .headline,body.kit .sec-t,body.kit .formtitle,body.kit .offer h2,body.k
 body.kit .cta,body.kit .hdr-cta,body.kit .mcta a{border-radius:${K.theme === "editorial" ? "2px" : "999px"}}
 ` : "";
 
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>document.documentElement.className+=' js'</script><title>${esc(lp.headline)} | ${esc(name)}</title><meta name="description" content="${esc(lp.subheadline || "")}"><meta property="og:title" content="${esc(lp.headline)} | ${esc(name)}"><meta property="og:description" content="${esc(lp.subheadline || "")}">${hero ? `<meta property="og:image" content="${esc(hero.url)}">` : ""}${kitHead}${BF.hrefs.length ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>${fontLinks(BF.hrefs)}` : ""}${moodHead}<style>${css}${STD_CSS}${kitCss}${ownFontCss}${moodFontCss}${accentCss}${mixStyle}${peopleStyle}${fadeStyle}${IOS_NO_ZOOM}</style>${baSection ? `<style>.ba-sec{--ba-r:var(--r,14px);--ba-mute:${P.muted}}${BEFORE_AFTER_CSS}</style>` : ""}${bookHere ? `<style>.bk{--bk-ac:${P.brand};--bk-on:${P.onBrand};--bk-card:${P.cardBg};--bk-line:${P.border};--bk-ink:${P.text};--bk-mute:${P.muted};--bk-bg2:${P.inBg};--bk-r:12px}${BOOKING_WIDGET_CSS}.bk-h{font-size:19px}.formsub a{color:inherit;font-weight:700}.form-g>*,#lead-form{min-width:0}</style>` : ""}</head><body class="${bodyClass}${P.kit ? " kit" : ""}">
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>document.documentElement.className+=' js'</script><title>${esc(lp.headline)} | ${esc(name)}</title><meta name="description" content="${esc(lp.subheadline || "")}"><meta property="og:title" content="${esc(lp.headline)} | ${esc(name)}"><meta property="og:description" content="${esc(lp.subheadline || "")}">${hero ? `<meta property="og:image" content="${esc(hero.url)}">` : ""}${kitHead}${BF.hrefs.length ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>${fontLinks(BF.hrefs)}` : ""}${moodHead}<style>${css}${STD_CSS}${kitCss}${ownFontCss}${moodFontCss}${accentCss}${mixStyle}${peopleStyle}${countStyle}${fadeStyle}${IOS_NO_ZOOM}</style>${baSection ? `<style>.ba-sec{--ba-r:var(--r,14px);--ba-mute:${P.muted}}${BEFORE_AFTER_CSS}</style>` : ""}${bookHere ? `<style>.bk{--bk-ac:${P.brand};--bk-on:${P.onBrand};--bk-card:${P.cardBg};--bk-line:${P.border};--bk-ink:${P.text};--bk-mute:${P.muted};--bk-bg2:${P.inBg};--bk-r:12px}${BOOKING_WIDGET_CSS}.bk-h{font-size:19px}.formsub a{color:inherit;font-weight:700}.form-g>*,#lead-form{min-width:0}</style>` : ""}</head><body class="${bodyClass}${P.kit ? " kit" : ""}">
 ${annHTML}
 <header class="hdr"><div class="wrap">${logoUrl ? `<div class="brandmark"><img class="blogo" src="${esc(sized(logoUrl, 400))}" alt="${esc(name)}"></div>` : `<div class="brandmark"><span class="dot"></span>${esc(name)}</div>`}${phone ? `<a class="hdr-cta" href="${telHref}">${esc(phone)}</a>` : ""}</div></header>
 ${heroSection}
