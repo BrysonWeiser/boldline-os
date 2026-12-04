@@ -24,8 +24,22 @@ ok("🔴 the gallery shows his photos in his order, and a deleted one drops out"
 ok("no hand edits: the page is exactly as before", JSON.stringify(heads(renderLandingPage(base))) === JSON.stringify(heads(renderLandingPage({ ...base, landingPage: { ...base.landingPage, sectionOrder: [], hiddenSections: [] } }))));
 
 // 2. Regenerate keeps what he set by hand and the design he put live.
-ok("🔴 Regenerate keeps hand edits and the live design", /\["mix","mixSeed","mixLive","liveMixSeed","sectionOrder","hiddenSections","galleryPaths","heroPath","heroPicked","mode"\]/.test(S)
+ok("🔴 Regenerate keeps hand edits and the live design", /\["mix","mixSeed","mixLive","liveMixSeed","sectionOrder","hiddenSections","galleryPaths","heroPath","heroPicked","mode","people","peopleTitle"\]/.test(S)
   && /onUpdate\(\{\.\.\.client, landingPage:\{\.\.\.d\.landingPage,\.\.\.keep,published:/.test(S) && /k!=="heroPath"\|\|client\.landingPage\.heroPicked/.test(S));
+
+// 2a. Meet who you'll be working with (Bryson, 2026-12-03: "I want to highlight him more then the images of the clinic
+// because people dont care about the look of the clinic they care about whos going to be working on them").
+const P0 = { id: "c1", name: "Springbok Wellness", niche: "Chiropractor", leadToken: "lt", landingSlug: "sb", reviews: "Great care - Sam T.",
+  mediaLibrary: [{ path: "c1/doc", url: U + "doc.jpg", category: "photo", label: "doc", subject: "team" }, ...["a", "b", "c"].map((n) => ({ path: "c1/" + n, url: U + n + ".jpg", category: "photo", label: n }))], landingPage: { headline: "x", bullets: ["A: a"] } };
+const H0 = renderLandingPage(P0);
+ok("🔴 a photo marked as owner or team gets its own section, ahead of the building photos", heads(H0)[0] === "Springbok Wellness" && /class="sec ppl-sec"/.test(H0) && H0.indexOf("ppl-sec") < H0.indexOf("Take a look inside"));
+ok("…and leaves the building gallery", !/client-media\/c1\/doc\.jpg/.test(H0.slice(H0.indexOf("Take a look inside"))));
+const H1 = renderLandingPage({ ...P0, landingPage: { ...P0.landingPage, peopleTitle: "Meet your chiropractor", people: [{ photoPath: "c1/doc", name: "Dr. Brendon Gibb", role: "Owner and chiropractor", bio: "He listens first." }] } });
+ok("🔴 one person is a feature: his title, the name, role and words", /<div class="sec-k">Meet your chiropractor<\/div><h2 class="sec-t">Dr\. Brendon Gibb<\/h2><div class="ppl-role">Owner and chiropractor<\/div><p class="ppl-bio">He listens first\.<\/p>/.test(H1));
+const H2 = renderLandingPage({ ...P0, landingPage: { ...P0.landingPage, people: [{ photoPath: "c1/doc", name: "A" }, { photoPath: "c1/a", name: "B" }, { photoPath: "c1/gone", name: "C" }] } });
+ok("several people are cards, a missing photo still keeps the name", /class="ppl-grid n3"/.test(H2) && (H2.match(/class="ppl-card/g) || []).length === 3 && (H2.match(/class="ppl-ph"/g) || []).length === 2);
+ok("he can move or hide it like any section", heads(renderLandingPage({ ...P0, landingPage: { ...P0.landingPage, hiddenSections: ["people"] } })).every((h) => !/Meet/.test(h)));
+ok("Regenerate keeps the people and the title", /"mode","people","peopleTitle"\]/.test(S));
 
 // 2b. Light or dark, by hand (Bryson, 2026-12-02: "I also want the option to be able to make the landing pages dark or light themed").
 const { landingTheme } = await import("../netlify/functions/landing.mjs");
@@ -36,7 +50,7 @@ ok("🔴 his choice wins over the website's look, both ways", modeOf(darkSite, "
 ok("…keeping the website's brand colour and fonts", modeOf(darkSite, "light").brand.toLowerCase() === modeOf(darkSite).brand.toLowerCase() && !!modeOf(darkSite, "light").kit && !!modeOf(lightSite, "dark").kit);
 ok("Automatic is exactly the old behaviour", modeOf(darkSite).mode === "dark" && modeOf(lightSite).mode === "light" && landingTheme({ name: "x", brandTheme: "dark", landingPage: {} }).mode === "dark");
 ok("works with no website too", landingTheme({ name: "x", brandTheme: "dark", landingPage: { mode: "light" } }).mode === "light" && landingTheme({ name: "x", landingPage: { mode: "dark" } }).mode === "dark");
-ok("the editor has the Light or dark tab, and Regenerate keeps the choice", /\["mode","Light or dark"\]/.test(S) && /\[\["","Automatic"\],\["light","Light"\],\["dark","Dark"\]\]/.test(S) && /"heroPicked","mode"\]/.test(S));
+ok("the editor has the Light or dark tab, and Regenerate keeps the choice", /\["mode","Light or dark"\]/.test(S) && /\[\["","Automatic"\],\["light","Light"\],\["dark","Dark"\]\]/.test(S) && /"heroPicked","mode","people","peopleTitle"\]/.test(S));
 
 // 3. Driven in a browser: every button does what it says.
 const Babel = require("@babel/standalone");
@@ -71,6 +85,13 @@ await p.getByRole("button", { name: /^Use e$/ }).click();
 await p.getByRole("button", { name: "Move later" }).first().click();
 await click("Words");
 await p.locator("input").first().fill("Chiropractic care in Gilbert — same week");
+await click("People");
+await click("Meet your doctor");
+await click("Add a person");
+await p.getByPlaceholder("Name, like Dr. Brendon Gibb").fill("Dr. Brendon Gibb — DC");
+await p.getByPlaceholder("Role, like Owner and chiropractor").fill("Owner and chiropractor");
+await p.getByPlaceholder(/A few words about them/).fill("He listens first.");
+await p.getByRole("button", { name: "Use c for Dr. Brendon Gibb — DC" }).click();
 const before = await p.evaluate(() => window.__client.landingPage.headline);
 ok("nothing changes until Save", before === "Chiropractic care in Gilbert");
 await click("Save changes");
@@ -78,6 +99,8 @@ const c1 = await p.evaluate(() => window.__client);
 const L1 = c1.landingPage;
 ok("🔴 moving and hiding are saved", Array.isArray(L1.sectionOrder) && L1.sectionOrder.indexOf("benefits") < L1.sectionOrder.indexOf("beforeAfter") && JSON.stringify(L1.hiddenSections) === '["proof"]', JSON.stringify(L1.sectionOrder));
 ok("🔴 the top photo and the gallery (swapped and reordered) are saved", L1.heroPath === "c1/e" && L1.heroPicked === true && JSON.stringify(L1.galleryPaths) === '["c1/b","c1/e","c1/c","c1/d"]', JSON.stringify(L1.galleryPaths));
+ok("🔴 the person he added is saved with their photo, name, role and words, under his title", L1.peopleTitle === "Meet your doctor" && Array.isArray(L1.people) && L1.people.length === 1
+  && L1.people[0].photoPath === "c1/c" && L1.people[0].name === "Dr. Brendon Gibb, DC" && L1.people[0].role === "Owner and chiropractor" && L1.people[0].bio === "He listens first.", JSON.stringify(L1.people));
 ok("🔴 typed long dashes are removed (house rule)", L1.headline === "Chiropractic care in Gilbert, same week", L1.headline);
 ok("saving keeps it live, keeps the design, asks first on a live page, and keeps an undo copy", L1.published === true && L1.mixLive === true && confirms === 1 && (c1.landingPageUndo || []).length === 1);
 await click("Undo last edit");

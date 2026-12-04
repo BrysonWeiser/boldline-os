@@ -4463,14 +4463,14 @@ function LandingMixRow({client,onUpdate}){
 // makes. I want to easily be able to move things or change pictures to other pictures in the gallery"). KB landing-editor.
 // Edits a DRAFT shown in the preview; Save writes it (with a confirm when the page is live) and keeps the last five
 // versions for Undo. Regenerate keeps what is set here (LANDING_KEEP_ON_REGEN).
-const LANDING_KEEP_ON_REGEN = ["mix","mixSeed","mixLive","liveMixSeed","sectionOrder","hiddenSections","galleryPaths","heroPath","heroPicked","mode"];
-const LE_SECTIONS = {proof:"Top review",beforeAfter:"Before and after",benefits:"Why choose us",reviews:"Reviews",steps:"How it works",gallery:"Photo gallery",about:"Team and building photos",faq:"Questions",offer:"Offer"};
+const LANDING_KEEP_ON_REGEN = ["mix","mixSeed","mixLive","liveMixSeed","sectionOrder","hiddenSections","galleryPaths","heroPath","heroPicked","mode","people","peopleTitle"];
+const LE_SECTIONS = {proof:"Top review",people:"Meet the team or owner",beforeAfter:"Before and after",benefits:"Why choose us",reviews:"Reviews",steps:"How it works",gallery:"Photo gallery",about:"Team and building photos",faq:"Questions",offer:"Offer"};
 const LE_ORDERS = {a:["benefits","reviews","steps","gallery","about","faq","offer"],b:["benefits","gallery","about","reviews","offer","faq","steps"],c:["offer","benefits","reviews","gallery","about","faq","steps"],d:["benefits","gallery","about","steps","reviews","faq","offer"]};
 const leFNV = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 // The order the page uses today, worked out the same way the server does, so the list matches the preview.
 const leDefaultOrder = (cl) => { const lp = cl.landingPage||{}, d = lp.design||{};
   const o = d.order && LE_ORDERS[d.order] ? d.order : ["a","b","c","d"][(leFNV(String(cl.landingSlug||cl.name||"boldline")) >>> 19) % 4];
-  const list = LE_ORDERS[o].slice(); list.splice(1,0,"beforeAfter"); return ["proof",...list]; };
+  const list = LE_ORDERS[o].slice(); list.splice(1,0,"beforeAfter"); return ["proof","people",...list]; };
 const leNoDash = (t) => String(t==null?"":t).replace(/\s*[—–]\s*/g, ", ");
 const leIsPhoto = (m) => m && m.url && (m.category==="photo" || (m.category==="logo" && m.both));
 function LandingEditor({client,onUpdate}){
@@ -4497,7 +4497,10 @@ function LandingEditor({client,onUpdate}){
     if(lp.published&&!window.confirm(`Save these changes to ${client.name}'s landing page?\n\nIt is live, so visitors see the changes straight away. Undo puts it back.`)) return;
     const clean={...draft, headline:leNoDash(draft.headline), subheadline:leNoDash(draft.subheadline), ctaText:leNoDash(draft.ctaText),
       bullets:(draft.bullets||[]).map(leNoDash).filter(x=>x.trim()), steps:(draft.steps||[]).map(leNoDash).filter(x=>x.trim()),
-      faqs:(draft.faqs||[]).map(f=>({q:leNoDash(f.q),a:leNoDash(f.a)})).filter(f=>f.q.trim()&&f.a.trim()), published:lp.published, editedAt:new Date().toISOString()};
+      faqs:(draft.faqs||[]).map(f=>({q:leNoDash(f.q),a:leNoDash(f.a)})).filter(f=>f.q.trim()&&f.a.trim()),
+      ...(draft.peopleTitle!=null?{peopleTitle:leNoDash(draft.peopleTitle).trim()}:{}),
+      ...(Array.isArray(draft.people)?{people:draft.people.map(x=>({photoPath:x.photoPath||"",name:leNoDash(x.name).trim(),role:leNoDash(x.role).trim(),bio:leNoDash(x.bio).trim()})).filter(x=>x.photoPath||x.name)}:{}),
+      published:lp.published, editedAt:new Date().toISOString()};
     onUpdate&&onUpdate({...client, landingPage:clean, landingPageUndo:[lp,...(client.landingPageUndo||[])].slice(0,5)});
     setOpen(false);
   };
@@ -4514,7 +4517,7 @@ function LandingEditor({client,onUpdate}){
   </div>);
   return (<div style={{border:`1px solid ${C.borderAccent}`,borderRadius:12,padding:12,marginBottom:10}}>
     <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
-      {[["layout","Move sections"],["photos","Photos"],["words","Words"],["mode","Light or dark"]].map(([k,l])=><button key={k} onClick={()=>setTab(k)} style={b(tab===k)}>{l}</button>)}
+      {[["layout","Move sections"],["people","People"],["photos","Photos"],["words","Words"],["mode","Light or dark"]].map(([k,l])=><button key={k} onClick={()=>setTab(k)} style={b(tab===k)}>{l}</button>)}
     </div>
     {tab==="layout"&&<div>
       <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.55,marginBottom:8}}>Top to bottom, the order they appear under the headline. Use the arrows to move one, or hide it. The form always sits at the bottom.</div>
@@ -4546,6 +4549,29 @@ function LandingEditor({client,onUpdate}){
       </div>}
       {photos.length===0&&<div style={{fontSize:11,color:C.textMuted}}>No photos yet. Add them in the Brand kit or Client Media.</div>}
     </div>}
+    {tab==="people"&&(()=>{ const ppl=Array.isArray(draft.people)?draft.people:[]; const setP=(a)=>up({people:a.slice(0,4)});
+      const teamPh=photos.filter(m=>m.subject==="team");
+      const edit=(i,k,v)=>setP(ppl.map((x,j)=>j===i?{...x,[k]:v}:x));
+      const mv=(i,d)=>{ const a=ppl.slice(), j=i+d; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; setP(a); };
+      return <div>
+        <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.55,marginBottom:8}}>The people visitors will work with. It sits near the top of the page, above photos of the building. One person gets a big feature; two to four sit side by side.</div>
+        <div style={{fontSize:11,fontWeight:700,color:C.textDim,marginBottom:6}}>Section title</div>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:6}}>{["Meet who you'll be working with","Meet the owner","Meet the team","Meet your doctor"].map(t=><button key={t} onClick={()=>up({peopleTitle:t})} style={b((draft.peopleTitle||"")===t)}>{t}</button>)}</div>
+        <input value={draft.peopleTitle||""} onChange={e=>up({peopleTitle:e.target.value})} placeholder="Or type your own title" style={inp}/>
+        {ppl.length===0&&<div style={{fontSize:11,color:C.textMuted,lineHeight:1.55,margin:"6px 0 8px"}}>{teamPh.length?`Right now the page shows ${teamPh.length===1?"the photo":"the photos"} marked as owner or team, with no names. Add the people to give each a name and a few words.`:"No photo is marked as owner or team yet. Add a person and pick their photo below."}</div>}
+        {ppl.map((x,i)=><div key={i} style={{border:`1px solid ${C.border}`,borderRadius:10,padding:10,marginBottom:8}}>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>{photos.map(m=><button key={m.path} onClick={()=>edit(i,"photoPath",m.path)} style={{padding:0,border:0,background:"none",cursor:"pointer"}} aria-label={`Use ${m.label||"this photo"} for ${x.name||"this person"}`}>{thumb(m,x.photoPath===m.path)}</button>)}</div>
+          <input value={x.name||""} onChange={e=>edit(i,"name",e.target.value)} placeholder="Name, like Dr. Brendon Gibb" style={inp}/>
+          <input value={x.role||""} onChange={e=>edit(i,"role",e.target.value)} placeholder="Role, like Owner and chiropractor" style={inp}/>
+          <textarea value={x.bio||""} onChange={e=>edit(i,"bio",e.target.value)} rows={3} placeholder="A few words about them: experience, what they focus on, why people like working with them" style={inp}/>
+          <div style={{display:"flex",gap:5}}>
+            <button onClick={()=>mv(i,-1)} disabled={i===0} style={mini} aria-label="Move this person earlier">↑</button>
+            <button onClick={()=>mv(i,1)} disabled={i===ppl.length-1} style={mini} aria-label="Move this person later">↓</button>
+            <button onClick={()=>setP(ppl.filter((_,j)=>j!==i))} style={mini}>Remove this person</button>
+          </div>
+        </div>)}
+        {ppl.length<4&&<button onClick={()=>setP([...ppl,{photoPath:(teamPh[ppl.length]||teamPh[0]||{}).path||"",name:"",role:"",bio:""}])} style={b(true)}>Add a person</button>}
+      </div>; })()}
     {tab==="mode"&&<div>
       <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.55,marginBottom:8}}>Light or dark background for this landing page. It keeps their colours and fonts either way, and never changes their website.</div>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
