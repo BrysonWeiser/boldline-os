@@ -8,6 +8,14 @@ summary: 2026-12-03. Pushes to BrysonWeiser/boldline-os started failing with 403
 verified: 2026-12-03
 ---
 
+## Update (2026-12-03): solely owned, so move it
+
+- Bryson: "the detailing business is solely owned by me" (earlier KB notes describe an October co-owned version with a
+  friend; this one is his alone). Recommended instead of the collaborator route: TRANSFER the detailing repo from
+  covetdetailing to BrysonWeiser (repo Settings > General > Danger Zone > Transfer ownership), accept as BrysonWeiser,
+  reconnect claude.ai GitHub as BrysonWeiser, make sure the Claude app on BrysonWeiser covers both repos, then check
+  any hosting hooked to the old repo still deploys. Still two separate repos; the separation rule is unchanged.
+
 ## State when this was written
 
 - Three commits (people section + deploy log + this rule) were committed locally on the dev branch and merged locally
