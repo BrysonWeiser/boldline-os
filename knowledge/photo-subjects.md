@@ -51,3 +51,9 @@ verified: 2026-12-01
   "Our work"; no work = the About-style title; a mix = "Inside <name> / Take a look".
 - Websites (site-render `photosFor`): own photos ordered results, unsorted, customers, place, team, so the hero and
   service tiles take real work first; building/team still lead the About page (photoPicks).
+
+## 2026-12-04: never two "Take a look inside" sections (Bryson, Springbok screenshot)
+When he hand-picks building photos for the gallery, the building photos he left out used to make a second section with
+the same title right below. Now, if the gallery already shows every kind of photo the leftovers are, the separate
+"Team and building photos" section is skipped (what he left out stays out). A trade's "results" gallery plus its
+"inside" photos still get two sections, since they're different. Pinned in verify-photo-subjects.

@@ -42,3 +42,9 @@ checks were re-pointed at page-written rows.
 Don't add BoldLine-style furniture (tick rows, "Free quote, no obligation" pills, generic trust
 strips) as a default on client pages. Anything like that has to be written for that client, or not
 be there.
+
+## 2026-12-04: the bar across the top is gone (Bryson: "I also don't like the bar at the top let's get rid of it. It makes the landing page look cheap")
+The coloured strip above the header used to repeat the client's main offer by default (on Springbok it read
+"Chiropractic, lower back, hips, neck, TMJ jaw pain, headaches, rib pain"). Now no client page has it unless the page
+sets its own `landingPage.announce` on purpose. The offer section lower on the page is unchanged. Pinned in
+verify-landing-pages (section 7c).
