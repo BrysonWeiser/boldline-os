@@ -32,10 +32,11 @@ ok("🔴 Regenerate keeps hand edits and the live design", /\["mix","mixSeed","m
 const P0 = { id: "c1", name: "Springbok Wellness", niche: "Chiropractor", leadToken: "lt", landingSlug: "sb", reviews: "Great care - Sam T.",
   mediaLibrary: [{ path: "c1/doc", url: U + "doc.jpg", category: "photo", label: "doc", subject: "team" }, ...["a", "b", "c"].map((n) => ({ path: "c1/" + n, url: U + n + ".jpg", category: "photo", label: n }))], landingPage: { headline: "x", bullets: ["A: a"] } };
 const H0 = renderLandingPage(P0);
-ok("🔴 a photo marked as owner or team gets its own section, ahead of the building photos", heads(H0)[0] === "Springbok Wellness" && /class="sec ppl-sec"/.test(H0) && H0.indexOf("ppl-sec") < H0.indexOf("Take a look inside"));
+ok("🔴 a photo marked as owner or team gets its own section, ahead of the building photos", heads(H0)[0] === "Meet who you'll be working with" && /class="sec ppl-sec"/.test(H0) && H0.indexOf("ppl-sec") < H0.indexOf("Take a look inside"));
 ok("…and leaves the building gallery", !/client-media\/c1\/doc\.jpg/.test(H0.slice(H0.indexOf("Take a look inside"))));
 const H1 = renderLandingPage({ ...P0, landingPage: { ...P0.landingPage, peopleTitle: "Meet your chiropractor", people: [{ photoPath: "c1/doc", name: "Dr. Brendon Gibb", role: "Owner and chiropractor", bio: "He listens first." }] } });
-ok("🔴 one person is a feature: his title, the name, role and words", /<div class="sec-k">Meet your chiropractor<\/div><h2 class="sec-t">Dr\. Brendon Gibb<\/h2><div class="ppl-role">Owner and chiropractor<\/div><p class="ppl-bio">He listens first\.<\/p>/.test(H1));
+ok("🔴 one person is a feature: his title ABOVE the photo, then the name, role and words under it", /<h2 class="sec-t">Meet your chiropractor<\/h2><\/div><div class="ppl-one reveal"><div class="ppl-ph"><img[^>]*><\/div><div class="ppl-tx"><h3 class="ppl-name">Dr\. Brendon Gibb<\/h3><div class="ppl-role">Owner and chiropractor<\/div><p class="ppl-bio">He listens first\.<\/p>/.test(H1));
+ok("a photo with no name or description is just the title and the photo, never the business name as a heading", /<h2 class="sec-t">Meet the owner<\/h2><\/div><div class="ppl-one reveal"><div class="ppl-ph"><img[^>]*><\/div><\/div>/.test(renderLandingPage({ ...P0, landingPage: { ...P0.landingPage, peopleTitle: "Meet the owner", people: [{ photoPath: "c1/doc" }] } })));
 const H2 = renderLandingPage({ ...P0, landingPage: { ...P0.landingPage, people: [{ photoPath: "c1/doc", name: "A" }, { photoPath: "c1/a", name: "B" }, { photoPath: "c1/gone", name: "C" }] } });
 ok("several people are cards, a missing photo still keeps the name", /class="ppl-grid n3"/.test(H2) && (H2.match(/class="ppl-card/g) || []).length === 3 && (H2.match(/class="ppl-ph"/g) || []).length === 2);
 ok("he can move or hide it like any section", heads(renderLandingPage({ ...P0, landingPage: { ...P0.landingPage, hiddenSections: ["people"] } })).every((h) => !/Meet/.test(h)));
@@ -90,7 +91,7 @@ await click("Meet your doctor");
 await click("Add a person");
 await p.getByPlaceholder("Name, like Dr. Brendon Gibb").fill("Dr. Brendon Gibb — DC");
 await p.getByPlaceholder("Role, like Owner and chiropractor").fill("Owner and chiropractor");
-await p.getByPlaceholder(/A few words about them/).fill("He listens first.");
+await p.getByPlaceholder(/Short description, shown under the photo/).fill("He listens first.");
 await p.getByRole("button", { name: "Use c for Dr. Brendon Gibb — DC" }).click();
 const before = await p.evaluate(() => window.__client.landingPage.headline);
 ok("nothing changes until Save", before === "Chiropractic care in Gilbert");

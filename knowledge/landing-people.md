@@ -14,3 +14,11 @@ verified: 2026-12-03
   Add a person, tap his photo, type name/role/bio, Save.
 - Tests: `verify-landing-editor` 2a (6 checks + People tab in the click-through); `verify-photo-subjects` updated
   (team photos are no longer a "Meet the team" gallery).
+
+## 2026-12-04: one person, title on top (Bryson, screenshot of Springbok: "I want the actual meet the owner/who your working with thing above the picture and then the option for a brief description below")
+- One-person layout is now a single centred column at every width: the section title ("Meet who you'll be working with",
+  "Meet the owner", ...) is the big heading ABOVE the photo; under the photo come the name (`h3.ppl-name`), the role and
+  the short description, each only if filled in. The old side-by-side layout put the business name ("Springbok
+  Chiropractic, LLC") as the heading beside the photo when no name was typed; that fallback is gone.
+- Editor: the description box now says "Short description, shown under the photo (optional)".
+- Tests: verify-landing-editor (title above photo, photo-only case), verify-photo-subjects updated.

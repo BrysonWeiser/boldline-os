@@ -34,7 +34,7 @@ ok("🔴 photos picked by hand are titled for what they show", heads(renderLandi
 ok("only real results are ever called Our work", heads(page([ph("a", "results"), ph("b", "results"), ph("c")])).includes("Our work A closer look"));
 const trade = renderLandingPage({ id: "c2", name: "Desert Gloss", niche: "Auto Detailing", leadToken: "lt", landingSlug: "dg", landingPage: { headline: "x" }, mediaLibrary: [ph("a", "results"), ph("b", "results"), ph("t", "team")] });
 // Team photos have their own people section since 2026-12-03 (KB landing-people), ahead of the gallery.
-ok("results and the team each get their own section", heads(trade).includes("Our work See the results") && /class="sec ppl-sec"/.test(trade) && heads(trade).some((x) => /^Meet who you'll be working with/.test(x)));
+ok("results and the team each get their own section", heads(trade).includes("Our work See the results") && /class="sec ppl-sec"/.test(trade) && /<h2 class="sec-t">Meet who you'll be working with</.test(trade));
 const resultsSec = trade.slice(trade.indexOf("See the results"), trade.indexOf("</section>", trade.indexOf("See the results")));
 ok("…and the team photo is not in the results", !/t\.jpg/.test(resultsSec));
 ok("people go to the people section and the building keeps its own", (() => { const h = page([ph("t", "team"), ph("p", "place")]); return /class="sec ppl-sec"/.test(h) && heads(h).includes("About Springbok Wellness Take a look inside"); })());
