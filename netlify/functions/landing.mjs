@@ -1122,7 +1122,13 @@ a{color:inherit}
   // The team, customers and the building: titled for what is actually in it.
   const aboutKinds = [...new Set(aboutPhotos.map(kindOf))];
   const aboutTitle = aboutKinds.length > 1 ? "Get to know us" : aboutKinds[0] === "team" ? "Meet the team" : aboutKinds[0] === "customers" ? "The people we work with" : "Take a look inside";
-  const aboutGallerySection = aboutPhotos.length >= 1 ? galleryOf(aboutPhotos, `About ${name || "us"}`, aboutTitle) : "";
+  // 🔴 NEVER TWO SECTIONS OF THE SAME PHOTOS (Bryson, 2026-12-04, Springbok: "Why are there two take a look inside
+  // sections"). He hand-picked building photos for the gallery, and the building photos he left out made a second
+  // "Take a look inside" below it. When the gallery already shows every kind the leftovers are, the gallery IS that
+  // section, and what he left out stays out. KB photo-subjects.
+  const galKinds = new Set(photos.map(kindOf));
+  const aboutCovered = !!gallerySection && aboutKinds.every((k) => galKinds.has(k));
+  const aboutGallerySection = aboutPhotos.length >= 1 && !aboutCovered ? galleryOf(aboutPhotos, `About ${name || "us"}`, aboutTitle) : "";
   // The people section: one person is a big feature (photo, name, role, bio); several are a row of cards.
   const pplTitle = String(lp.peopleTitle || "").trim().slice(0, 60) || (people.length === 1 ? "Meet who you'll be working with" : "Meet the team");
   const pplImg = (x, w) => (x.m ? `<div class="ppl-ph"><img src="${esc(sized(x.m.url, w))}" alt="${esc(x.name || photoAlt(x.m, cl.name))}" loading="lazy" decoding="async"></div>` : "");
@@ -1648,7 +1654,12 @@ fbq('init',${JSON.stringify(metaPixelId)});fbq('track','PageView');})();
   });` : "";
   const formJS = `${HO ? handoffFormJS : managedFormJS}\n${navJS}\n${headerJS}\n${stickyJS}\n${storeJS}${bookHere ? "\n" + bookingWidgetJS(cl) : ""}${baSection ? "\n" + BEFORE_AFTER_JS : ""}`;
 
-  const annHTML = offer ? `<div class="ann"><b>${esc(offer.slice(0, 90))}</b></div>` : "";
+  // 🔴 NO BAR ACROSS THE TOP OF A CLIENT'S PAGE (Bryson, 2026-12-04: "I also don't like the bar at the top let's get rid
+  // of it. It makes the landing page look cheap"). It used to repeat their main offer by default. Only a page that
+  // writes its own bar on purpose (`announce`, as BoldLine's audience pages can) still gets one. The offer itself still
+  // has its own section further down. KB client-pages-not-boldline-furniture.
+  const annText = lp.announce != null ? String(lp.announce).trim() : "";
+  const annHTML = annText ? `<div class="ann"><b>${esc(annText.slice(0, 90))}</b></div>` : "";
   // Built as labels first so the stagger delay counts the chips that SURVIVE the filter.
   // No defaults, for the reason given at the trust row above.
   const chipLabels = (ownChips || []).map((c) => esc(c))

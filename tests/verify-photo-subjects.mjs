@@ -69,5 +69,9 @@ const { renderSite: RS } = await import("../netlify/lib/site-render.mjs");
 const siteHome = RS({ id: "c1", name: "Desert Gloss", niche: "Auto Detailing", website: { theme: "showcase" }, mediaLibrary: [ph("p", "place"), ph("t", "team"), ph("r", "results")] }, "home", { base: "https://boldlinemedia.netlify.app/site/x", theme: "showcase" });
 ok("🔴 on a website their work comes first, ahead of the building and the team", siteHome.indexOf("/r.jpg") > 0 && siteHome.indexOf("/r.jpg") < siteHome.indexOf("/p.jpg"));
 
+// Never two sections of the same photos (Bryson, 2026-12-04: "Why are there two take a look inside sections").
+{ const lib = [ph("t", "team"), ph("p1", "place"), ph("p2", "place"), ph("p3", "place")];
+  const h = renderLandingPage({ id: "c1", name: "Springbok Wellness", niche: "Chiropractor", leadToken: "lt", landingSlug: "sb", mediaLibrary: lib, landingPage: { headline: "x", galleryPaths: [lib[1].path, lib[2].path] } });
+  ok("🔴 building photos picked by hand for the gallery: one 'Take a look inside', never two", (h.match(/<h2 class="sec-t">Take a look inside</g) || []).length === 1 && !/p3\.jpg/.test(h)); }
 if (fails.length) { console.log(`✕ ${fails.length} failed, ${pass} passed`); fails.forEach((f) => console.log("  ✕ " + f)); process.exit(1); }
 console.log(`✓ verify-photo-subjects: ${pass} checks passed`);

@@ -502,7 +502,8 @@ t("🔴 a landing page uses exactly ONE relative address, and it is the proxied 
         assert.ok(!h.includes(line), `"${line}" is back on a client's page`);
       assert.match(h, /<footer class="foot">[^]*?Serving Eugene, OR/);
     }
-    assert.match(renderLandingPage(cli), /class="ann"><b>25\+ piece orders/);
+    // 🔴 No bar across the top unless a page writes its own (Bryson, 2026-12-04: "It makes the landing page look cheap").
+    assert.ok(!/class="ann"/.test(renderLandingPage(cli)), "the main offer is back as a bar across the top");
   });
 
   // ── 7d. 🔴 NOTHING IS SAID TWICE ───────────────────────────────────────────
