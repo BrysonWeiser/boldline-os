@@ -178,6 +178,12 @@ automated.
   that editing style for future videos ... I'll tell you specifically when to add other things").** Captions in the house
   style, placed low (y=1560 of 1920). Never cut his words without asking. When he asks for screens, each one shows the
   literal thing he is saying. Full spec in KB `video-editing-style`.
+- **THE AGENCY AND THE DETAILING BUSINESS STAY SEPARATE (Bryson, 2026-12-03: "make sure the agency and the detailing
+  business stay seperate and the repos in github and you dont combine").** BoldLine (this repo, BrysonWeiser/boldline-os)
+  and his detailing business (its own GitHub repo under the covetdetailing account, worked on in its OWN Claude sessions)
+  are separate codebases. From an agency session never read, clone, change, push to, or copy code into or out of the
+  detailing repo, and never merge the two. His GitHub login may reach both (BrysonWeiser as a collaborator on the
+  detailing repo) only so one Claude sign-in serves both; that is access, not a merge. Details in KB `github-two-businesses`.
 - **Confirm before irreversible or outward-facing actions.**
 - **Default to the cheaper model; flag when a task needs Opus (Bryson, 2026-07-02).**
   Bryson runs on **Sonnet** by default to control credit usage. Before ATTEMPTING a
