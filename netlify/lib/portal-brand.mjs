@@ -5,6 +5,7 @@
 // website, fonts, the logo, and before and after pairs. Written for the client: plain words, no emojis, no dashes.
 // Saves go to portal.mjs (brandKit / readBrand / sniffBrand / beforeAfter), which checks everything again. KB brand-kit.
 import { logoEntryOf } from "./media-roles.mjs";
+import { cleanLogo } from "./logo-cutout.mjs";
 import { parseColor } from "./brand-kit.mjs";
 
 const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -14,7 +15,7 @@ export function brandKitCardHTML(cl) {
   const c = cl || {}, k = c.brandKit || {}, br = c.brand || {};
   const start = { primary: k.primary || (c.website && c.website.brandColor) || c.brandColor || br.color || "", secondary: k.secondary || "", accent: k.accent || "" };
   const lib = c.mediaLibrary || [];
-  const logo = (logoEntryOf(c) || {}).url || c.brandLogo || br.logoUrl || "";
+  const logo = cleanLogo(c, (logoEntryOf(c) || {}).url || c.brandLogo || br.logoUrl || "");
   const pairs = c.beforeAfter || [];
   const slot = ([f, l, d], i) => {
     const v = parseColor(start[f]);
@@ -83,7 +84,7 @@ bkMsg('bk-site-msg',r.color||r.logo?(r.logo?'Took your logo. ':'')+(r.color?'You
 function bkSave(btn){var k={},bad=false;['primary','secondary','accent'].forEach(function(f){var v=document.getElementById('bk-'+f).value;if(v.trim()&&!bkParse(v))bad=true;k[f]=v;});if(bad){bkMsg('bk-save-msg','Fix the colour codes in red first (like #1D4ED8).','err');return;}
 k.headingFont=document.getElementById('bk-headingFont').value;k.bodyFont=document.getElementById('bk-bodyFont').value;btn.disabled=true;btn.textContent='Saving...';
 bkPost({brandKit:k}).then(function(r){btn.disabled=false;btn.textContent='Save my brand kit';bkMsg('bk-save-msg',r&&r.ok?'Saved. Your website, landing page and emails use these now.':(r&&r.error)||(BL_PREVIEW?'Preview only, nothing saved':'That did not save. Try again.'),r&&r.ok?'ok':'err');});}
-function bkLogo(inp){var f=inp.files&&inp.files[0];inp.value='';if(!f)return;var l=document.getElementById('bk-logo-l');l.textContent='Uploading...';bkUp(f,'logo',true).then(function(u){l.textContent='Replace my logo';var b=document.getElementById('bk-logo');b.innerHTML='';var im=document.createElement('img');im.src=u.url;b.appendChild(im);bkMsg('bk-logo-msg','Logo saved. Your website, landing page and emails use it.','ok');
+function bkLogo(inp){var f=inp.files&&inp.files[0];inp.value='';if(!f)return;var l=document.getElementById('bk-logo-l');l.textContent='Uploading...';bkUp(f,'logo',true).then(function(u){if(typeof blLogoAfter==='function')blLogoAfter(u.url);l.textContent='Replace my logo';var b=document.getElementById('bk-logo');b.innerHTML='';var im=document.createElement('img');im.src=u.url;b.appendChild(im);bkMsg('bk-logo-msg','Logo saved. Your website, landing page and emails use it.','ok');
 if(/^image\\//.test(f.type)&&!bkParse(document.getElementById('bk-primary').value)){(f.type==='image/svg+xml'?f.text().then(bkSvg):bkPalette(f)).then(function(cs){if(cs.length){bkShow(cs.map(function(h){return {hex:h,name:'From your logo'};}));bkMsg('bk-file-msg','Your logo\\'s colours are above. Tap one to use it, then press Save.','ok');}});}}).catch(function(e){l.textContent='Upload my logo';bkMsg('bk-logo-msg',e.message||(BL_PREVIEW?'Preview only, nothing saved':'That did not upload.'),'err');});}
 function bkPick(inp,w){var f=inp.files&&inp.files[0];inp.value='';if(!f)return;BK[w]=f;document.getElementById(w==='b'?'bk-b-l':'bk-a-l').textContent=(w==='b'?'Before: ':'After: ')+(f.name||'photo').slice(0,18);}
 function bkPairAdd(btn){if(!BK.b||!BK.a){bkMsg('bk-ba-msg','Pick a before photo and an after photo first.','err');return;}btn.disabled=true;btn.textContent='Uploading...';var b;

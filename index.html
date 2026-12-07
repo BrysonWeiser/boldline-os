@@ -10960,6 +10960,122 @@ const bkUpload = async (client, file0, category, { confirm = true, subject = "" 
   if (!conf || !conf.ok) throw new Error((conf && conf.error) || "It uploaded but could not be saved.");
   return { path: sign.path, mediaLibrary: conf.mediaLibrary, url: ((conf.mediaLibrary || []).find((m) => m.path === sign.path) || {}).url || "" };
 };
+// A LOGO IS JUST THE LOGO, NEVER A BOX (Bryson, 2026-12-07; KB logo-cutout). A copy of netlify/lib/logo-cutout.mjs between
+// the same markers (the portal runs the same text); tests/verify-logo-cutout.mjs checks they are identical.
+// LOGO-CUTOUT-MIRROR-START
+function blCutout(px, w, h) {
+  var n = w * h, i, k, x, y, o;
+  if (!n) return { changed: false, why: "empty" };
+  var edge = [];
+  for (x = 0; x < w; x++) { edge.push(x); if (h > 1) edge.push((h - 1) * w + x); }
+  for (y = 1; y < h - 1; y++) { edge.push(y * w); if (w > 1) edge.push(y * w + w - 1); }
+  var clear = 0, rs = [], gs = [], bs = [];
+  for (k = 0; k < edge.length; k++) { o = edge[k] * 4; if (px[o + 3] < 32) clear++; else { rs.push(px[o]); gs.push(px[o + 1]); bs.push(px[o + 2]); } }
+  if (clear > edge.length * 0.5) return { changed: false, why: "clear" };
+  var med = function (a) { a.sort(function (p, q) { return p - q; }); return a[a.length >> 1]; };
+  var R = med(rs), G = med(gs), B = med(bs), TOL = 34;
+  var near = function (j) { var q = j * 4; return px[q + 3] < 32 || (Math.abs(px[q] - R) <= TOL && Math.abs(px[q + 1] - G) <= TOL && Math.abs(px[q + 2] - B) <= TOL); };
+  var hits = 0;
+  for (k = 0; k < edge.length; k++) if (near(edge[k])) hits++;
+  if (hits < edge.length * 0.75) return { changed: false, why: "busy" };
+  var lum = 0.299 * R + 0.587 * G + 0.114 * B, spread = Math.max(R, G, B) - Math.min(R, G, B);
+  if (lum < 205 || spread > 45) return { changed: false, why: "designed" };
+  var bg = new Uint8Array(n), stack = [];
+  for (k = 0; k < edge.length; k++) if (!bg[edge[k]] && near(edge[k])) { bg[edge[k]] = 1; stack.push(edge[k]); }
+  while (stack.length) {
+    i = stack.pop(); x = i % w; y = (i - x) / w;
+    if (x > 0 && !bg[i - 1] && near(i - 1)) { bg[i - 1] = 1; stack.push(i - 1); }
+    if (x < w - 1 && !bg[i + 1] && near(i + 1)) { bg[i + 1] = 1; stack.push(i + 1); }
+    if (y > 0 && !bg[i - w] && near(i - w)) { bg[i - w] = 1; stack.push(i - w); }
+    if (y < h - 1 && !bg[i + w] && near(i + w)) { bg[i + w] = 1; stack.push(i + w); }
+  }
+  var gone = 0;
+  for (i = 0; i < n; i++) if (bg[i]) gone++;
+  if (gone < n * 0.03) return { changed: false, why: "none" };
+  if (n - gone < 64) return { changed: false, why: "empty" };
+  var cl = function (v) { return v < 0 ? 0 : v > 255 ? 255 : Math.round(v); };
+  var dif = function (q) { return Math.max(Math.abs(px[q] - R), Math.abs(px[q + 1] - G), Math.abs(px[q + 2] - B)); };
+  var rim = new Uint8Array(n), rims = [];
+  for (i = 0; i < n; i++) {
+    if (bg[i]) continue;
+    x = i % w; y = (i - x) / w;
+    if ((x > 0 && bg[i - 1]) || (x < w - 1 && bg[i + 1]) || (y > 0 && bg[i - w]) || (y < h - 1 && bg[i + w])) { rim[i] = 1; rims.push(i); }
+  }
+  for (k = 0; k < rims.length; k++) {
+    i = rims[k]; x = i % w; y = (i - x) / w; o = i * 4;
+    var s = -1, sd = 0, dx, dy, j;
+    for (dy = -1; dy <= 1; dy++) for (dx = -1; dx <= 1; dx++) {
+      if (x + dx < 0 || x + dx >= w || y + dy < 0 || y + dy >= h) continue;
+      j = i + dy * w + dx;
+      if (!bg[j] && !rim[j] && dif(j * 4) > sd) { sd = dif(j * 4); s = j * 4; }
+    }
+    var a;
+    if (s >= 0) {
+      var ch = 0, best = -1, c;
+      for (c = 0; c < 3; c++) { var span = Math.abs(px[s + c] - [R, G, B][c]); if (span > best) { best = span; ch = c; } }
+      a = best > 0 ? (px[o + ch] - [R, G, B][ch]) / (px[s + ch] - [R, G, B][ch]) : 1;
+      a = a < 0.05 ? 0.05 : a > 1 ? 1 : a;
+    } else a = Math.min(1, dif(o) / 96);
+    if (a >= 1) continue;
+    px[o] = cl((px[o] - R * (1 - a)) / a); px[o + 1] = cl((px[o + 1] - G * (1 - a)) / a); px[o + 2] = cl((px[o + 2] - B * (1 - a)) / a);
+    px[o + 3] = Math.round(px[o + 3] * a);
+  }
+  var x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (i = 0; i < n; i++) {
+    if (bg[i]) { px[i * 4 + 3] = 0; continue; }
+    if (px[i * 4 + 3] < 16) continue;
+    x = i % w; y = (i - x) / w;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 < 0) return { changed: false, why: "empty" };
+  var pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.02);
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+  return { changed: true, why: "cut", box: [x0, y0, x1 - x0 + 1, y1 - y0 + 1] };
+}
+function blLogoUrls(cl) {
+  var c = cl || {}, out = [];
+  var add = function (u) { u = String(u || ""); if (/^https:\/\//.test(u) && out.indexOf(u) < 0) out.push(u); };
+  add((c.landingPage || {}).logo); add(c.brandLogo);
+  (c.mediaLibrary || []).forEach(function (m) { if (m && m.url && (m.category === "logo" || (m.category === "photo" && m.both))) add(m.url); });
+  add((c.brand || {}).logoUrl); add((c.siteBrand || {}).logo);
+  return out;
+}
+function blLogoMark(token, body, done) {
+  fetch("/.netlify/functions/media?action=logoclean&token=" + encodeURIComponent(token), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(function (r) { return r.json(); }).then(function (d) { if (done) done(d || { ok: false }); }).catch(function () { if (done) done({ ok: false }); });
+}
+function blLogoFix(token, from, done) {
+  if (/\.svg(\?|#|$)/i.test(from)) { blLogoMark(token, { from: from, none: "svg" }, done); return; }
+  var img = new globalThis.Image();
+  img.crossOrigin = "anonymous";
+  img.onerror = function () { if (done) done({ ok: false, unreadable: true }); };
+  img.onload = function () {
+    var cut, c, o;
+    try {
+      var w = img.naturalWidth, h = img.naturalHeight, mx = 1200;
+      if (w > mx || h > mx) { if (w >= h) { h = Math.round(h * mx / w); w = mx; } else { w = Math.round(w * mx / h); h = mx; } }
+      c = globalThis.document.createElement("canvas"); c.width = w; c.height = h;
+      var x = c.getContext("2d"); x.drawImage(img, 0, 0, w, h);
+      var d = x.getImageData(0, 0, w, h);
+      cut = blCutout(d.data, w, h);
+      if (cut.changed) { x.putImageData(d, 0, 0); o = globalThis.document.createElement("canvas"); o.width = cut.box[2]; o.height = cut.box[3]; o.getContext("2d").drawImage(c, cut.box[0], cut.box[1], cut.box[2], cut.box[3], 0, 0, cut.box[2], cut.box[3]); }
+    } catch (e) { if (done) done({ ok: false, unreadable: true }); return; }
+    if (!cut.changed) { blLogoMark(token, { from: from, none: cut.why }, done); return; }
+    o.toBlob(function (b) {
+      if (!b) { if (done) done({ ok: false }); return; }
+      var q = "&token=" + encodeURIComponent(token);
+      fetch("/.netlify/functions/media?action=sign" + q, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filename: "logo-clear.png", category: "logo-clean" }) })
+        .then(function (r) { return r.json(); })
+        .then(function (s) {
+          if (!s || !s.ok) throw 0;
+          return fetch(s.signedUrl, { method: "PUT", headers: { "Content-Type": "image/png" }, body: b }).then(function (p) { if (!p.ok) throw 0; blLogoMark(token, { from: from, path: s.path }, done); });
+        })
+        .catch(function () { if (done) done({ ok: false }); });
+    }, "image/png");
+  };
+  img.src = from + (from.indexOf("?") < 0 ? "?" : "&") + "blcut=1";
+}
+// LOGO-CUTOUT-MIRROR-END
 function BrandKitCard({client,onUpdate,onOpenAssets}){
   const k0 = client.brandKit || {};
   const br = client.brand || {};
@@ -10975,6 +11091,9 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
   const isLogoI = (m) => !!m && (m.category==="logo" || (m.category==="photo" && !!m.both));
   const logos = lib.filter(m=>isLogoI(m)&&m.url);
   const logo = (logos.find(m=>client.brandLogo&&m.url===client.brandLogo)||logos[0]||{}).url || client.brandLogo || br.logoUrl || "";
+  // Its cleaned copy (KB logo-cutout), and the switch to keep a background that is meant to be there.
+  const lc = (logo && client.logoClean && client.logoClean[logo]) || {};
+  const lcShown = lc.url && !lc.keep ? lc.url : "";
   const media = lib.filter(m=>m&&(m.category==="photo"||m.category==="video"||(m.category==="logo"&&m.both)));
   const SLOTS = [["primary","Main colour","Buttons, links and highlights everywhere"],["secondary","Second colour","Background glows and marked numbers"],["accent","Accent colour","Small touches: stars, dots and lines"]];
   const pick = (hex) => { const c = bkParseColor(hex); if(!c) return; setKit(k=>({...k,[slot]:c})); const i = SLOTS.findIndex(x=>x[0]===slot); if(i<SLOTS.length-1) setSlot(SLOTS[i+1][0]); };
@@ -11019,6 +11138,10 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
   };
   // A business added with a website gets its branding pulled the first time this card opens.
   useEffect(()=>{ if(br.website && !br.fetchedAt) pull(); },[client.id]); // eslint-disable-line
+  const keepBg = () => { if(!client.portalToken) return; setBusy("keepbg");
+    blLogoMark(client.portalToken, { from: logo, keep: !lc.keep }, (d) => { setBusy("");
+      if (d && d.ok) { onUpdate({...client, logoClean: d.logoClean}); say("logo", lc.keep ? "Background removed again." : "Its own background is back everywhere.", true); }
+      else say("logo", (d && d.error) || "That didn't save. Try again.", false); }); };
   const uploadLogo = async (file) => { if(!file) return; setBusy("logo"); try { const r = await bkUpload(client, file, "logo");
       onUpdate({...client, mediaLibrary: r.mediaLibrary || lib, brandLogo: r.url || client.brandLogo, brand:{...br, logoUrl: r.url || br.logoUrl}}); say("logo","Logo saved. The website, landing page and emails use it.",true);
       if (/^image\//.test(file.type) && !k0.primary) { const cs = file.type==="image/svg+xml" ? bkSvgColors(await file.text()) : await bkPalette(file); if (cs.length) { setFound(cs.map(hex=>({hex,name:"From the logo"}))); } }
@@ -11088,11 +11211,16 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
 
       <div style={sub}>Logo</div>
       <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-        <div style={{width:120,height:56,borderRadius:10,backgroundColor:"#fff",display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0}}>
-          {logo ? <img src={logo} alt="" style={{maxWidth:"90%",maxHeight:"80%",objectFit:"contain"}}/> : <span style={{fontSize:10.5,color:"#6B7280"}}>No logo yet</span>}</div>
+        <div style={{width:120,height:56,borderRadius:10,background:lcShown?"repeating-conic-gradient(#ECECEC 0 25%,#fff 0 50%) 0 0/12px 12px":"#fff",display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0}}>
+          {logo ? <img src={lcShown||logo} alt="" style={{maxWidth:"90%",maxHeight:"80%",objectFit:"contain"}}/> : <span style={{fontSize:10.5,color:"#6B7280"}}>No logo yet</span>}</div>
         {fileBtn(logo?"Replace the logo":"Upload the logo","image/png,image/jpeg,image/webp,image/svg+xml,.svg",uploadLogo,"logo")}
       </div>
-      <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:6}}>A PNG or SVG with a see-through background looks best.</div>
+      <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:6}}>{!logo?"A PNG or SVG with a see-through background looks best."
+        :lc.url&&!lc.keep?"Its plain background was removed automatically, so it sits on any colour without a box."
+        :lc.url&&lc.keep?"Showing it with its own background, as you chose."
+        :lc.none==="designed"||lc.none==="busy"?"Its background looks like part of the design, so it was left as it is."
+        :lc.none?"It already has no background.":"Its background is being checked. A plain one is removed automatically."}
+        {lc.url&&<button onClick={keepBg} disabled={busy==="keepbg"} style={{marginLeft:8,padding:"3px 9px",fontSize:10.5,fontWeight:700,borderRadius:7,border:`1px solid ${C.border}`,background:"transparent",color:C.textDim,cursor:"pointer"}}>{lc.keep?"Remove the background":"Keep its background"}</button>}</div>
       {note("logo")}
 
       <div style={sub}>Photos and video</div>
@@ -12370,7 +12498,7 @@ function BlogCard({client}){
 
 // ─── Website deal (mirror of netlify/lib/website-deal.mjs; pinned by tests/verify-website-deal.mjs) ───
 // The OS only READS cl.websiteDeal; the server owns it (SERVER_OWNED_KEYS). WD-MIRROR-START
-const SERVER_OWNED_KEYS=["websiteDeal","emailSenderStatus","customerEmailLog","emailOptOut","siteAiJob","websiteIntake","payConnect","payLog","googleLinkRequest","metaAccess","gbp","gbpDrafts","gbpLog","addOnBilling","pitchSite","siteBrand","completePrepay","siteBrandTried","portalUse"];   // emails: KB business-emails; siteAiJob: KB site-editor; websiteIntake: KB website-needs (the client writes it in the portal); pay*: KB payments-connect
+const SERVER_OWNED_KEYS=["websiteDeal","emailSenderStatus","customerEmailLog","emailOptOut","siteAiJob","websiteIntake","payConnect","payLog","googleLinkRequest","metaAccess","gbp","gbpDrafts","gbpLog","addOnBilling","pitchSite","siteBrand","completePrepay","siteBrandTried","portalUse","logoClean"];   // emails: KB business-emails; siteAiJob: KB site-editor; websiteIntake: KB website-needs (the client writes it in the portal); pay*: KB payments-connect
 // Mirror of WEBSITE_OFFER in netlify/lib/pricing-shared.mjs (pinned by tests/verify-website-deal.mjs).
 const WEBSITE_OFFER={build:1500,care:100,pages:5,carePlanEdits:2,revisionRounds:2,extraPage:200,blogSetup:300,blogMonthly:150,blogPostsPerMonth:4,emailSetup:99,hosting:25,buyout:2500};
 const WD_DEFAULTS={price:WEBSITE_OFFER.build,plan:"full",care:WEBSITE_OFFER.care};
@@ -24346,6 +24474,20 @@ function App({onLogout}) {
   }, []);
 
   useEffect(() => { loadClients(); }, [loadClients]);
+
+  // 🔴 A LOGO IS JUST THE LOGO (Bryson, 2026-12-07: "it should just be the logo with no background even if they upload one
+  // with a background"). Every logo the OS knows about is checked once, quietly, one at a time: a plain light background
+  // is removed and the see-through copy recorded on the server (logoClean), which live refresh brings back here. Coloured
+  // or busy backgrounds are left alone. The upload itself is never changed. KB logo-cutout.
+  const logoTried = useRef(new Set());
+  useEffect(() => {
+    if (dataState !== "ready") return;
+    const todo = [];
+    clients.forEach((c) => { if (!c || !c.portalToken) return; blLogoUrls(c).forEach((u) => { const k = c.id + "|" + u;
+      if (!(c.logoClean && c.logoClean[u]) && !logoTried.current.has(k)) { logoTried.current.add(k); todo.push([c.portalToken, u]); } }); });
+    let i = 0; const next = () => { if (i >= todo.length) return; const [t, u] = todo[i++]; blLogoFix(t, u, () => setTimeout(next, 400)); };
+    next();
+  }, [clients, dataState]);
 
   // ── Website leads (boldlinemedia.com contact form + quiz) ──
   const loadLeads = useCallback(async () => {

@@ -1,4 +1,5 @@
 import { isLogoImg, isPhotoImg, logoEntryOf, subjectOf, isResultsPhoto } from "../lib/media-roles.mjs";
+import { cleanLogo } from "../lib/logo-cutout.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { findPage, clientForPage } from "../lib/landing-pages-shared.mjs";
@@ -305,7 +306,8 @@ export function renderLandingPage(cl, opts = {}) {
   // one on their current website (siteBrand). Only an https address is ever used.
   const libLogo = [logoEntryOf(cl)].filter((m) => m && /^https:\/\//.test(String(m.url || ""))).map((m) => m.url)[0];
   const siteLogo = cl.siteBrand && /^https:\/\//.test(String(cl.siteBrand.logo || "")) ? cl.siteBrand.logo : "";
-  const logoUrl = lp.logo || cl.brandLogo || libLogo || (cl.brand && /^https:\/\//.test(String(cl.brand.logoUrl || "")) ? cl.brand.logoUrl : "") || siteLogo || "";
+  // Its see-through copy when the OS has cleaned it (never a white box on a coloured header; KB logo-cutout).
+  const logoUrl = cleanLogo(cl, lp.logo || cl.brandLogo || libLogo || (cl.brand && /^https:\/\//.test(String(cl.brand.logoUrl || "")) ? cl.brand.logoUrl : "") || siteLogo || "");
   const bullets = Array.isArray(lp.bullets) ? lp.bullets : [];
   // Their own number in hand-off mode: the tracking number dies with the rental.
   // 🔴 PHONE, FORM OR BOTH (Bryson, 2026-11-30; booking.mjs contactWaysOf, KB landing-contact-ways). Form only: the
