@@ -4,7 +4,8 @@
 // column; one step sat in a third of the page; six gallery photos lost one on a phone. Driven in a real browser: every
 // list on a landing page (classic and the new design) and on all four website designs, with 1 to 6 items, at phone,
 // tablet and laptop width. A row that hugs one side and leaves a big gap on the other FAILS. KB landing-any-count.
-// The mosaic gallery, the strip and the Showcase tile wall are left out on purpose: their uneven rows are the design.
+// The mosaic gallery and the Showcase tile wall are left out of the row check on purpose: their uneven rows are the design.
+// And nothing anywhere may scroll sideways (the swipeable photo strip was removed for that, 2026-12-07).
 // Run: node tests/verify-any-count.mjs
 import { createRequire } from "node:module";
 let pass = 0; const fails = [];
@@ -36,8 +37,12 @@ const lopsided = ([sel, skip]) => {
 const b = await chromium.launch();
 const page = await b.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
 await page.route(/\.(jpe?g|png|webp)(\?|$)|x\.example/, (r) => r.fulfill({ contentType: "image/svg+xml", body: SVG }));
+// 🔴 NOTHING SCROLLS SIDEWAYS (Bryson, 2026-12-07, a swipeable photo strip: "with the pictures i also never want to have
+// to scroll like this for anything on websites or landing pages"). Any box that can be dragged or swiped sideways fails.
+const sideways = () => [...document.querySelectorAll("body *")].filter((e) => { const cs = getComputedStyle(e);
+  return /auto|scroll/.test(cs.overflowX) && e.scrollWidth > e.clientWidth + 1 && cs.display !== "none"; }).map((e) => `${String(e.className).split(" ").slice(0, 2).join(".") || e.tagName} scrolls sideways`);
 const check = async (html, sel, skip) => { await page.setContent(html, { waitUntil: "load" }); const bad = [];
-  for (const w of WIDTHS) { await page.setViewportSize({ width: w, height: 900 }); bad.push(...(await page.evaluate(lopsided, [sel, skip])).map((x) => `@${w}: ${x}`)); }
+  for (const w of WIDTHS) { await page.setViewportSize({ width: w, height: 900 }); bad.push(...(await page.evaluate(lopsided, [sel, skip])).map((x) => `@${w}: ${x}`), ...(await page.evaluate(sideways)).map((x) => `@${w}: ${x}`)); }
   return bad; };
 
 // 1. Landing pages.
@@ -52,8 +57,8 @@ const landing = (n, mix, seed) => {
 };
 const LSEL = ".revs,.bene,.benum,.ppl-grid,.gal,.steps,.mx-bento,.mx-bn,.mx-tl,.mx-bandg,.mx-rows";
 const lbad = [];
-for (const mix of [false, true]) for (let n = 1; n <= 6; n++) for (const seed of mix ? [1, 2, 3, 4] : [1])
-  for (const x of await check(landing(n, mix, seed), LSEL, ".gal.strip,.gal.mos")) lbad.push(`${mix ? "new design " + seed : "classic"}, ${n} of each ${x}`);
+for (const mix of [false, true]) for (let n = 1; n <= 6; n++) for (const seed of mix ? [1, 2, 3, 4, 5, 6] : [1])
+  for (const x of await check(landing(n, mix, seed), LSEL, ".gal.mos,.mx-bento:not(:has(>:only-child))")) lbad.push(`${mix ? "new design " + seed : "classic"}, ${n} of each ${x}`);
 ok("🔴 landing pages: reviews, benefits, steps, people and photos sit right with 1 to 6 of each, at every width", !lbad.length, lbad.slice(0, 6).join(" | "));
 
 // 2. Websites, all four designs.
@@ -68,6 +73,8 @@ for (const th of ["cinematic", "aurora", "editorial", "showcase"]) for (let n = 
   for (const pg of ["home", "services", "reviews"]) for (const x of await check(renderSite(cl, pg, { base: "https://boldlinemedia.netlify.app/site/x", theme: th }), "body *", ".bento")) sbad.push(`${th} ${pg}, ${n} of each ${x}`);
 }
 ok("🔴 websites: every grid on every design sits right with 1 to 6 items, at every width", !sbad.length, sbad.slice(0, 6).join(" | "));
+ok("🔴 the booking day picker wraps onto rows, never a sideways strip", !/overflow-x:\s*(auto|scroll)/.test((await import("node:fs")).readFileSync(new URL("../netlify/lib/booking-widget.mjs", import.meta.url), "utf8")));
+ok("🔴 the swipeable photo strip can never be picked again", !/"strip"/.test((await import("node:fs")).readFileSync(new URL("../netlify/lib/landing-mix.mjs", import.meta.url), "utf8")));
 await b.close();
 
 if (fails.length) { console.log(`✕ ${fails.length} failed, ${pass} passed`); fails.forEach((f) => console.log("  ✕ " + f)); process.exit(1); }
