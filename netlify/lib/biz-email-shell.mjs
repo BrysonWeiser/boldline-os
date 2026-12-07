@@ -11,6 +11,7 @@
 
 const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const hex6 = (h) => /^#[0-9a-f]{6}$/i.test(String(h || ""));
+import { cleanLogo } from "./logo-cutout.mjs";
 const https = (u) => (/^https:\/\/[^\s"'<>]+$/i.test(String(u || "").trim()) ? String(u).trim() : "");
 const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 const textOn = (hex) => { const L = lum(hex); return 1.05 / (L + 0.05) >= (L + 0.05) / 0.05 ? "#FFFFFF" : "#0B0B0C"; };
@@ -28,8 +29,8 @@ export function bizBrand(cl) {
     color, on: textOn(color),
     // Brand colour as words: a light colour (a gold, a yellow) is unreadable as text on white.
     ink: textOn(color) === "#FFFFFF" ? color : "#374151",
-    logo: https(b.logoUrl) || https(c.brandLogo) || https(c.landingPage && c.landingPage.logo)
-      || https(((c.mediaLibrary || []).find((m) => m && (m.category === "logo" || (m.category === "photo" && m.both))) || {}).url),
+    logo: https(cleanLogo(c, https(b.logoUrl) || https(c.brandLogo) || https(c.landingPage && c.landingPage.logo)
+      || https(((c.mediaLibrary || []).find((m) => m && (m.category === "logo" || (m.category === "photo" && m.both))) || {}).url))),
     website, phone: String(c.businessPhone || c.callTrackingNumber || "").trim(), email: String(c.email || "").trim(),
     area: String(c.businessAddress || (c.campaignSetup || {}).serviceArea || "").trim(),
   };

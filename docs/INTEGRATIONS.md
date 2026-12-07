@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 277 task-keyed entries under `knowledge/`. They surface automatically via the
+> 278 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**277 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**278 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -222,6 +222,9 @@
 - **[landing-any-count](../knowledge/landing-any-count.md)** &mdash; &#9989; verified &middot; 2026-12-07  
   Lists now fit their count. Landing page reviews show every review (no longer cut to 2) in a grid sized to the count (classes revs.n1..n6); steps n1/n2 centre; six gallery photos use g6 (3 across, nothing hidden on a phone). The proof quote only takes a review out of the list when there are 4+, the band snippets when 5+. Websites got SITE_COUNT_CSS (1 item centred, 2 as a pair, 4 as 2x2, 5 as 3 then 2 centred) and the Showcase tile wall's 5th tile spans the row. Policed in a browser by verify-any-count (standing rule in CLAUDE.md). 2026-12-07: nothing scrolls sideways any more; the swipe photo strip is gone for good and booking days wrap.  
   <sub>*task:* make every list on landing pages and websites (reviews, benefits, steps, people, photos, services) look right with any number of items &nbsp;|&nbsp; *keywords:* any count, sideways scroll, swipe strip, no horizontal scroll, booking days wrap, two reviews, grid columns, orphan, lopsided row, empty column, steps n1 n2, gallery g6, revs n1 n2 n4 n5, SITE_COUNT_CSS, bento n5, verify-any-count</sub>
+- **[logo-cutout](../knowledge/logo-cutout.md)** &mdash; &#9989; verified &middot; 2026-12-07  
+  Every client logo is cleaned once, in the browser (the OS in the background, the portal right after a logo upload). A plain near-white, cream or light grey background that runs in from the edges is removed, the margin trimmed, and a see-through PNG saved to the client's logo-clean folder. The server records it in logoClean against the ORIGINAL address (server-owned); landing pages, all four website designs, business emails and the portal brand kit show the cleaned copy. Coloured or dark panels, photos and already see-through logos are left alone. OS Brand kit has "Keep its background" per logo.  
+  <sub>*task:* remove the plain background from a client's logo so it never sits in a white box on a landing page, website, email or portal &nbsp;|&nbsp; *keywords:* logo background, white box, rectangle, transparent logo, see-through, cutout, logoClean, keep its background, blCutout, blLogoFix, logo-clean folder, cleanLogo</sub>
 - **[service-areas](../knowledge/service-areas.md)** &mdash; &#9989; verified &middot; 2026-12-04  
   netlify/lib/service-areas.mjs reads the client's service area into a clean list of places (drops states, zips, "and surrounding areas") and, at render time, rewrites any line that lists two or more of the places but not all of them so it names every one ("Serving Gilbert, Mesa, Chandler & Tempe" gains "& Apache Junction"). Applied to every AI-written line on the landing page and the website. One town named is not a list and is left alone. The landing page and website AI writers are also told AREA_RULE. The website no longer cuts the area off at 120 letters, and its short eyebrow only carries the areas when the whole list fits.  
   <sub>*task:* make sure every place a client serves is listed whenever service areas are named on a landing page or website &nbsp;|&nbsp; *keywords:* service area, apache junction, towns, cities, serving, partial list, areaList, completeAreas, AREA_RULE, targetLocations, serviceArea</sub>

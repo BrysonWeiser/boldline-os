@@ -7,6 +7,8 @@
 // file and ran it, which only worked BECAUSE the escapes were collapsing. The test passed on
 // a string that parses only in its broken form.
 import { readFileSync } from "node:fs";
+// The logo cleaner is spliced into the script as a value (KB logo-cutout), so the literal needs it in scope.
+const { LOGO_CUTOUT_JS } = await import("../../netlify/lib/logo-cutout.mjs");
 
 export const PORTAL_FILES = {
   live: "netlify/functions/portal.mjs",   // what Sebastian opens
@@ -25,7 +27,7 @@ export function emittedPortalScript(file) {
     i++;
   }
   if (end < 0) return null;
-  const cl = { portalToken: "tok" };            // the one interpolation in the literal
+  const cl = { portalToken: "tok" };            // the literal's interpolations: this and LOGO_CUTOUT_JS
   // eslint-disable-next-line no-eval
   const html = eval(s.slice(start, end + 1));
   return {

@@ -3,6 +3,7 @@ import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { gbpReady, loadConn, accessToken, addPhoto, photoAllowed, PHOTO_CATS } from "../lib/gbp.mjs";
 import { dispatchAlert } from "../lib/alerts-shared.mjs";
 import { applyImageUse, dropLogo, SUBJECT_KEYS } from "../lib/media-roles.mjs";
+import { applyLogoClean } from "../lib/logo-cutout.mjs";
 
 const BUCKET = "client-media";
 
@@ -17,7 +18,7 @@ export default async (req) => {
   const token = url.searchParams.get("token");
   const action = url.searchParams.get("action");
   if (!token) return json({ ok: false, error: "Missing token" }, 400);
-  if (action !== "sign" && action !== "confirm" && action !== "delete" && action !== "google" && action !== "use") return json({ ok: false, error: "Invalid action" }, 400);
+  if (action !== "sign" && action !== "confirm" && action !== "delete" && action !== "google" && action !== "logoclean" && action !== "use") return json({ ok: false, error: "Invalid action" }, 400);
 
   let body;
   try {
@@ -48,6 +49,21 @@ export default async (req) => {
       return json({ ok: false, error: "sign failed" }, 500);
     }
     return json({ ok: true, signedUrl: signed.signedUrl, path }, 200);
+  }
+
+  // ── A LOGO WITHOUT ITS BOX (Bryson, 2026-12-07; KB logo-cutout). The browser cleaned one of THIS client's current
+  // logos and uploaded the see-through copy to their logo-clean folder (or found nothing to clean); this records it
+  // against the original address. Bryson's "Keep its background" switch lands here too. The upload itself is never
+  // touched. A preview can't reach it: the portal preview refuses every POST and pages never call it while rendering.
+  if (action === "logoclean") {
+    const pubUrl = (p) => supabaseAdmin.storage.from(BUCKET).getPublicUrl(p).data.publicUrl;
+    const { data: fresh } = await supabaseAdmin.from("clients").select("data").eq("id", data.id).maybeSingle();
+    const r = applyLogoClean((fresh && fresh.data) || data.data || {}, data.id, body, pubUrl);
+    if (r.error) return json({ ok: false, error: r.error }, 400);
+    const { error: lcErr } = await supabaseAdmin.from("clients").update({ data: r.next, updated_at: new Date().toISOString() }).eq("id", data.id);
+    if (lcErr) { console.error("Logo clean save failed:", lcErr); return json({ ok: false, error: "save failed" }, 500); }
+    if (r.dropped) await supabaseAdmin.storage.from(BUCKET).remove([r.dropped]).catch(() => {});
+    return json({ ok: true, logoClean: r.next.logoClean }, 200);
   }
 
   // "confirm" and "delete" both operate on a path scoped to this client

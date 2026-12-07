@@ -39,6 +39,7 @@
 //     fabricated testimonials, counts, ratings or years in business.
 
 import { isPhotoImg, logoEntryOf, subjectOf } from "./media-roles.mjs";
+import { cleanLogo } from "./logo-cutout.mjs";
 import { areaList, joinAreas, completeAreas } from "./service-areas.mjs";
 import { termsOf } from "./website-deal.mjs";
 import { bookingOn, bookingConfig, intakeOf, contactWaysOf, shownPhoneOf } from "./booking.mjs";
@@ -259,7 +260,8 @@ function photosFor(cl) {
   return own.concat(stock);
 }
 // Their uploaded logo, else the one on their current website (siteBrand).
-const logoOf = (cl) => { const m = logoEntryOf(cl); return (m && httpsUrl(m.url)) || httpsUrl(cl && cl.siteBrand && cl.siteBrand.logo); };
+// Its see-through copy when the OS has cleaned it (KB logo-cutout).
+const logoOf = (cl) => { const m = logoEntryOf(cl); return httpsUrl(cleanLogo(cl, (m && httpsUrl(m.url)) || httpsUrl(cl && cl.siteBrand && cl.siteBrand.logo))); };
 
 // ── Palettes ──────────────────────────────────────────────────────────────────────────────
 // The 3D backdrop's colors: a base set per scene, leaned toward the client's own color.
