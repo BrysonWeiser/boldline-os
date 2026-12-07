@@ -52,7 +52,8 @@ ok("🔴 a pay link that is not https is never shown", !/Pay now/.test(websitePo
 ok("🔴 no visitor numbers before it is live (nothing honest to show)", !/Visitors/.test(R));
 ok("when the numbers are not ready yet it says so instead of showing zeros", /Visitor numbers will show here soon/.test(websitePortalHTML(live, { siteUrl: SITE, stats: null })));
 ok("before signing there is no payments card", !/Payments/.test(websitePortalHTML({ ...base, websiteDeal: { agreement: ag("sent") } }, { siteUrl: SITE })));
-ok("the request script posts to the portal like every other portal action", /fetch\('\/\.netlify\/functions\/portal\?token='\+encodeURIComponent\(TOKEN\)/.test(WEBSITE_PORTAL_JS) && /websiteRequest:\{text:t\}/.test(WEBSITE_PORTAL_JS));
+const { EDIT_CARD_JS } = await import("../netlify/lib/edit-requests.mjs");
+ok("the request script posts to the portal like every other portal action", /fetch\('\/\.netlify\/functions\/portal\?token='\+encodeURIComponent\(TOKEN\)/.test(EDIT_CARD_JS) && /JSON\.stringify\(\{websiteRequest:body\}\)/.test(EDIT_CARD_JS));
 
 const fut = new Date(Date.now() + 2 * 86400e3).toISOString();
 const BL = websitePortalHTML(live, { siteUrl: SITE, stats, posts: [
@@ -123,12 +124,12 @@ ok("🔴 an ads client without a website sees no change at all", !/show\('websit
 const PSRC = src("netlify/functions/portal.mjs");
 ok("the website-only Account tab drops the ad-account connections but keeps the help chat", /\+ \(webOnly \? assistantWidget : connectSection\)/.test(PSRC));
 const reqBlock = PSRC.slice(PSRC.indexOf("if (body.websiteRequest"), PSRC.indexOf("// Approval decision from the portal"));
-ok("🔴 a change request must say something, is capped at 10 open, saves before alerting", /if \(!text\) return/.test(reqBlock) && />= 10\)/.test(reqBlock)
+ok("🔴 a change request must say something, is capped at 10 open, saves before alerting", /if \(r\.error\) return/.test(reqBlock) && />= 10\)/.test(reqBlock)
   && reqBlock.indexOf(".update({ data: next") < reqBlock.indexOf("dispatchAlert(") && /if \(ue\) return/.test(reqBlock));
 ok("🔴 visitor numbers and articles never break the portal (each read is best effort)", /if \(!ve\) site\.stats = summarize/.test(PSRC) && /catch \{ site\.posts = \[\]; \}/.test(PSRC));
 const UI = src("index.html");
 ok("open change requests raise an OS alert for every kind of client", /\.\.\.webRequestAlerts\(cl\)\];\n  const d = \(cl\.websiteDeal\)/.test(UI) && /const a = \[\.\.\.\(cl\.alerts\|\|\[\]\), \.\.\.webRequestAlerts\(cl\)\];\n  if \(!cl\.intakeComplete\)/.test(UI));
-ok("Bryson can mark a request done, which the client then sees", /status:"done",doneAt:new Date\(\)\.toISOString\(\)/.test(UI) && /r\.status === "done" \? "Done"/.test(src("netlify/lib/portal-website.mjs")));
+ok("Bryson can mark a request done, which the client then sees", /action:"request-done",clientId:client\.id,requestId:r\.id/.test(UI) && /status: "done", doneAt: now\.toISOString\(\)/.test(src("netlify/lib/edit-requests.mjs")) && /r\.status === "done" \? "Done"/.test(src("netlify/lib/edit-requests.mjs")));
 
 if (fails.length) console.error(fails.map((f) => "  FAIL  " + f).join("\n"));
 console.log(`verify-website-portal: ${pass} passed, ${fails.length} failed`);

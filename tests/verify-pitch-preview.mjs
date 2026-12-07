@@ -59,7 +59,7 @@ const client = { id: "sb1", name: "Springbok Chiropractic, LLC", reviewSenderNam
   ok("🔴 'Make it their website' only once signed AND paid (the builder's own lock)", /const unlocked=!wdBuildLock\(client\);/.test(comp) && /const adopt=async\(\)=>\{\s*if\(!unlocked\) return;/.test(comp) && /\{unlocked&&<button onClick=\{adopt\}/.test(comp));
   ok("adopting keeps it unpublished", /published:false,fromPitch:/.test(comp));
   ok("hidden on BoldLine's own accounts and once a site is live", /if\(!id\|\|client\.internal\|\|\(client\.website&&client\.website\.published\)\) return null;/.test(comp));
-  ok("on the Website tab with the agreement, both layouts", (UI.match(/<WebsiteNeedsCard client=\{client\}\/>\n\s*<PitchPreviewCard client=\{client\} onUpdate=\{onUpdate\}\/>/g) || []).length === 2);
+  ok("on the Website tab with the agreement, both layouts", (UI.match(/<WebsiteNeedsCard client=\{client\} onUpdate=\{onUpdate\}\/>\n\s*(<WebsiteRequestsCard client=\{client\} onUpdate=\{onUpdate\}\/>\n\s*)?<PitchPreviewCard client=\{client\} onUpdate=\{onUpdate\}\/>/g) || []).length === 2);
   ok("the website offer on Overview points to it", /Show them a preview<\/button>/.test(UI));
 }
 console.log(`verify-pitch-preview: ${pass} passed, ${fail} failed`);

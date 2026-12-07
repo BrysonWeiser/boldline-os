@@ -17,6 +17,8 @@ import { publishLock, termsOf, fullyPaid, exempt } from "../lib/website-deal.mjs
 import { exportSiteFiles, zipFiles } from "../lib/site-export.mjs";
 import { setupOf } from "../lib/own-site-setup.mjs";
 import { cleanDomain, altHost, liveDomain, domainRequest, sitemapXML, robotsTXT } from "../lib/site-domain.mjs";
+import { lookupOnline, onlinePatch } from "../lib/online-facts.mjs";
+import { requestDone } from "../lib/edit-requests.mjs";
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -96,6 +98,31 @@ export default async (req) => {
       const { data: row, error } = await supabase.from("clients").select("data").eq("id", id).maybeSingle();
       if (error) return json({ ok: false, error: error.message }, 500);
       return json({ ok: true, job: (row && row.data && row.data.siteJob) || null });
+    }
+    // What's already online about a client (their Google listing, their current website), as a patch of only the gaps.
+    // Read only: the OS applies the patch to its own copy and saves, so an open screen can never be raced. KB online-facts.
+    if (body.action === "online-facts") {
+      const id = String(body.clientId || "");
+      const { data: row, error } = await supabase.from("clients").select("data").eq("id", id).maybeSingle();
+      if (error || !row || !row.data) return json({ ok: false, error: "Client not found" }, 404);
+      const base = { ...row.data, ...(body.client && typeof body.client === "object" ? body.client : {}) };
+      try {
+        const facts = await lookupOnline(base);
+        const { patch, filled } = onlinePatch(base, facts);
+        return json({ ok: true, patch, filled, google: facts.google.ok ? { ...facts.google.place, hours: facts.google.hours, reviews: facts.google.reviews.length } : { why: facts.google.why } });
+      } catch (e) { return json({ ok: false, error: "Looking them up didn't work just now. Try again in a minute." }, 502); }
+    }
+    // A change request from their portal marked done (KB edit-requests). Server side, because the request list is
+    // server-owned: the portal adds to it while the OS is open, and an OS save must never erase a new one.
+    if (body.action === "request-done") {
+      const id = String(body.clientId || "");
+      const { data: row, error } = await supabase.from("clients").select("data").eq("id", id).maybeSingle();
+      if (error || !row || !row.data) return json({ ok: false, error: "Client not found" }, 404);
+      const next = requestDone(row.data, String(body.requestId || ""), body.applied ? String(body.applied).slice(0, 200) : "");
+      if (next.error) return json({ ok: false, error: next.error }, 400);
+      const { error: ue } = await supabase.from("clients").update({ data: next, updated_at: new Date().toISOString() }).eq("id", id);
+      if (ue) return json({ ok: false, error: "That didn't save. Try again." }, 500);
+      return json({ ok: true, websiteRequests: next.websiteRequests });
     }
     // Blog articles, for the OS: the full list (scheduled and held too), one article, hold, delete.
     if (["blog-list", "blog-post", "blog-hold", "blog-delete", "blog-save"].includes(body.action)) {

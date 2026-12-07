@@ -192,7 +192,13 @@ const { reviewAskDue } = await import("../netlify/lib/review-ask.mjs");
   ok("an ad client who is buying a website gets the tab", hasWebsite({ ...adsCl, websiteDeal: { agreement: { status: "sent" } } }) && hasWebsite({ ...adsCl, websiteDeal: { agreement: { status: "completed" } } }));
   const PS = src("netlify/functions/portal.mjs");
   const req = PS.slice(PS.indexOf("if (body.websiteRequest"), PS.indexOf("// Approval decision from the portal"));
-  ok("🔴 the portal refuses a website change request from a client with no website", /if \(!hasWebsite\(cur\)\) return \{ statusCode: 403/.test(req) && req.indexOf("!hasWebsite(cur)") < req.indexOf(".update("));
+  // Since 2026-12-07 every client can request an edit (KB edit-requests), but only of the kinds their plan has: a client
+  // with no website can never send a website change.
+  const { cleanRequest } = await import("../netlify/lib/edit-requests.mjs");
+  const { editHas } = await import("../netlify/lib/portal-website.mjs");
+  ok("🔴 the portal refuses a website change request from a client with no website", /const r = cleanRequest\(body\.websiteRequest, cur, editHas\(cur\)\);\n\s*if \(r\.error\) return/.test(req) && req.indexOf("cleanRequest(") < req.indexOf(".update(")
+    && !!cleanRequest({ kind: "wording", text: "Change the headline" }, adsCl, editHas(adsCl)).error && !!cleanRequest({ kind: "services", text: "x" }, adsCl, editHas(adsCl)).error
+    && !cleanRequest({ kind: "ads", text: "Push the spring offer" }, adsCl, editHas(adsCl)).error);
   ok("🔴 the blog actions need the blog in their deal", /if \(!termsOf\(cur\)\.blog\) return \{ statusCode: 403/.test(PS));
   ok("🔴 the preview email needs a SIGNED website agreement", rev.indexOf("if (!isSigned(cl)) return json") > 0 && rev.indexOf("if (!isSigned(cl)) return json") < rev.indexOf("autoSendClientEmail("));
   ok("🔴 the monthly summary needs a signed website deal", !monthlyEligible({ ...liveCl, websiteDeal: { ...liveCl.websiteDeal, agreement: { status: "declined", terms: T } } }, NOW));
