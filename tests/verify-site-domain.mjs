@@ -198,6 +198,8 @@ ok("🔴 My Ads (the house account) has no Website tab unless a site was built t
 {
   const i = UI.indexOf("const askAccess=d?"); const m = i > 0 ? UI.slice(i, UI.indexOf(':"";', i)) : "";
   ok("🔴 the access request asks to be invited to their domain account, by the signed-in email", /Delegate access, Share access, Members or Users/.test(m) && /Invite \$\{me\|\|"us"\}/.test(m) && /managing DNS/.test(m));
+  ok("🔴 it asks them to invite the AGENCY address, never whoever is signed in (his personal Gmail)", /const me="bryson@boldlinemedia\.com";/.test(UI) && !/setMe\(/.test(UI));
+  ok("🔴 no personal Gmail anywhere a client could see it", !/[a-z0-9._-]+@gmail\.com/i.test(src("netlify/functions/handover-export.mjs")) && !/Invite [^"`]*@gmail/i.test(UI));
   ok("🔴 and promises the domain stays theirs", /The domain stays in your name and you stay the owner/.test(m));
   ok("🔴 no dashes or emojis in it", !!m && !/[\u2014\u2013]/.test(m) && !/\p{Extended_Pictographic}/u.test(m));
   ok("the access request is step 1 and the main button; sending records elsewhere is only a fallback",

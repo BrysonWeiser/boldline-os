@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 276 task-keyed entries under `knowledge/`. They surface automatically via the
+> 277 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**276 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**277 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -135,6 +135,12 @@
 - **[newsletter-emails](../knowledge/newsletter-emails.md)** &mdash; &#9989; verified &middot; 2026-08-05  
   Weekly newsletter mirrored on the blog system (Bryson, 2026-07-25). One AI-drafted "quick tip + read the full post" companion email per blog post, scheduled ~2h after the post publishes (Mon ~10am AZ), reviewed/edited/rescheduled in the OS Website tab (NewsletterManagementCard, below the blog manager) alongside subscribers + analytics (total, new-this-month, unsubscribed, 6-month bar). SENDING IS LIVE as of 2026-08-05 — verified end-to-end (a real Send-Now hit 100% delivered from BoldLine Media <hello@boldlinemedia.com>). Broadcasts target a Resend SEGMENT via RESEND_SEGMENT_ID (Resend renamed Audiences→Segments in 2026; audience_id is gone), gated by NEWSLETTER_SENDING_ENABLED=1, and require a FULL-ACCESS Resend key. Needs a one-time SQL migration (docs/sql/newsletter-schema.sql).  
   <sub>*task:* the weekly newsletter — one companion email per blog post, reviewed/scheduled in the OS, plus subscribers + analytics; how it generates, sends (dormant), and where the UI lives &nbsp;|&nbsp; *keywords:* newsletter, newsletter_emails, newsletter-admin, newsletter-autopublish, newsletter-write-background, newsletter-shared, companion email, NewsletterManagementCard, broadcast, resend broadcast, NEWSLETTER_SENDING_ENABLED, subscribers, email analytics</sub>
+
+## Brand & identity
+
+- **[agency-email](../knowledge/agency-email.md)** &mdash; &#9989; verified &middot; 2026-12-07  
+  Anything agency-facing names bryson@boldlinemedia.com. His personal Gmail is only his OS sign-in and must never reach a client. Fixed 2026-12-07 in the website domain access request (it read the signed-in email) and the handover read-me sign-off.  
+  <sub>*task:* which email address a client, partner or registrar is ever told to use for BoldLine (the agency address, never his personal Gmail) &nbsp;|&nbsp; *keywords:* agency email, bryson@boldlinemedia.com, personal gmail, domain access request, delegate access, invite email, handover read-me, signed-in email</sub>
 
 ## Business
 

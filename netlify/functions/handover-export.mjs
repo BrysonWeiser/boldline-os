@@ -183,7 +183,7 @@ Clicks dropped to nothing → your ads are still pointing at the old address. St
 ────────────────────────────────────────────────────────
 
 BoldLine Media
-brysonaweiser@gmail.com
+bryson@boldlinemedia.com
 `;
 
 export default async (req) => {
