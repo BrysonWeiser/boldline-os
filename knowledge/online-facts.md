@@ -21,3 +21,5 @@ verified: 2026-12-07
 **Caveat worth knowing:** Google allows showing its reviews with credit to the reviewer; we credit by first name and initial and mark them as from Google. The fully clean source for ALL their reviews is their own Business Profile once linked (KB google-listing); Places gives up to five.
 
 **Test:** `tests/verify-online-facts.mjs` (32).
+
+**2026-12-07 follow-up (Bryson, screenshot: services unticked with no button, "How do I add or edit these such as the services"):** every typed item on the OS card now has "+ Add it yourself" when empty and "Edit" when filled, writing the field the website reads: services -> `services`, what makes you different -> `brandVoice.differentiator`, where you work -> `campaignSetup.serviceArea`, hours -> `website.hours`, phone and email -> `businessPhone` + `website.publicEmail` (and `email` only if empty). The client's own portal answer is the starting text. Reviews get "+ Add a review" (name, words, stars, max 12) beside the ✕ on each. The summary line no longer says "Nothing was missing" when services are still empty: it says their website doesn't list services clearly, or they have no website to read.

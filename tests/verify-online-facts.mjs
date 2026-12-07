@@ -106,6 +106,10 @@ const card = UI.slice(UI.indexOf("function WebsiteNeedsCard("), UI.indexOf("func
 ok("🔴 the OS fills each client once on its own, and he can check again", /wnOnlineTried\.add\(client\.id\); fill\(\);/.test(card) && /!client\.onlineFacts&&!wnOnlineTried\.has\(client\.id\)/.test(card) && /\{of\?"Check again":"Look now"\}/.test(card));
 ok("🔴 the OS applies the patch to its own copy (website merged, never replaced)", /onUpdate&&onUpdate\(\{\.\.\.client,\.\.\.p,website:\{\.\.\.\(client\.website\|\|\{\}\),\.\.\.\(p\.website\|\|\{\}\)\}\}\)/.test(card));
 ok("🔴 hours and services are editable right there; any review can be taken off", /hours:\{val:wv\.hours/.test(card) && /services:\{val:client\.services/.test(card) && /Take this review off the site/.test(card));
+ok("🔴 every item he can type has + Add when empty and Edit when filled (services, different, area, hours, contact)", ["services:{val:client.services", "different:{val:bv0.differentiator", "area:{val:cs0.serviceArea", "hours:{val:wv.hours", "contact:{val:"].every((k) => card.includes(k)) && /\+ Add \{i\.id==="contact"\?"them":"it"\} yourself/.test(card));
+ok("🔴 he can add a review by hand right there (name, words, stars), max 12", /\+ Add a review/.test(card) && /reviews:\[\.\.\.revs,\{name:nr\.name\.trim\(\),text:nr\.text\.trim\(\),stars:nr\.stars\}\]\.slice\(0,12\)/.test(card));
+ok("🔴 the card's state is all declared before it can return early (no hook after the return)", card.indexOf("const [nr,setNr]=useState(null)") < card.indexOf("if(!shown) return null;"));
+ok("it says plainly when services couldn't be read", /Their website doesn't list services clearly/.test(card) && /They have no website to read services from/.test(card));
 ok("it says where it came from and the rating", /From what's online\./.test(card) && /stars<\/b> from \{of\.count\} reviews/.test(card));
 ok("the card gets onUpdate on both Website tab layouts", (UI.match(/<WebsiteNeedsCard client=\{client\} onUpdate=\{onUpdate\}\/>/g) || []).length === 2);
 
