@@ -52,6 +52,10 @@ ok("120 combinations render with no dashes, emojis, stray links, and the right f
 const band = seeds.map((sd) => base({ gbpStats: { average: 4.9, total: 87 }, landingPage: { mixSeed: sd } })).map((c) => renderLandingPage(c)).find((h) => /class="mx-band"/.test(h));
 ok("🔴 with a real Google rating the band comes up, and the rating is shown once, never in the hero AND the band", !!band && (band.match(/from 87 /g) || []).length === 1);
 
+// 🔴 A page with no benefit lines never crashes, on any mix (the bento version did, 2026-12-07), and has no empty "Why choose".
+{ let crashed = ""; for (const sd of seeds.slice(0, 80)) { try { const h = renderLandingPage(base({ landingPage: { mixSeed: sd, bullets: [] } })); if (/Why choose/.test(h)) { crashed = `empty Why choose (seed ${sd})`; break; } } catch (e) { crashed = `seed ${sd}: ${e.message}`; break; } }
+  ok("🔴 no benefit lines: every mix renders, with no empty Why choose section", !crashed, crashed); }
+
 // 4. The live page only changes when he puts the design live.
 const lp = { headline: "x", mix: true, mixSeed: "abc" };
 ok("🔴 trying or shuffling never changes the live page", X.liveLanding({ landingPage: lp }).landingPage.mix === false
