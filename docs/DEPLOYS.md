@@ -792,3 +792,4 @@ Each row = the production state saved *before* that merge (the rollback target).
 | 2026-12-07 | 33187c6 | rollback/20261207204058 | 97716b5 | Domain access request and website handover read-me name the agency email, never the signed-in personal one |
 | 2026-12-07 | 2fa7cfd | rollback/20261207205746 | 5367de1 | Logo background removal: OS cleans every logo in the background, portal after upload; pages show the see-through copy; Keep its background switch |
 | 2026-12-07 | 39856d2 | rollback/20261207230210 | ffe6d72 | Website clients' hours, reviews, rating, phone, address, links and services filled from Google and their site (gaps only, editable); Request an edit in every portal with kinds, photos, one-tap Apply in the OS; websiteRequests server-owned |
+| 2026-12-07 | 6734363 | rollback/20261207232535 | ed2aa16 | What we need from them: + Add / Edit on services, story, area, hours, contact; + Add a review |
