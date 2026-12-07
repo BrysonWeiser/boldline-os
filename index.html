@@ -12508,13 +12508,16 @@ function WebsiteNeedsCard({client}){
 
 function SiteDomainCard({client,onUpdate}){
   const d=((client.websiteDeal)||{}).domain||null;
-  const [val,setVal]=useState(""); const [busy,setBusy]=useState(""); const [msg,setMsg]=useState(""); const [nf,setNf]=useState(null); const [me,setMe]=useState("");
+  const [val,setVal]=useState(""); const [busy,setBusy]=useState(""); const [msg,setMsg]=useState(""); const [nf,setNf]=useState(null);
+  // 🔴 THE AGENCY ADDRESS, NEVER THE SIGNED-IN ONE (Bryson, 2026-12-07: "it should be to bryson@boldlinemedia.com ...
+  // the [his personal gmail] shouldnt be connected to any of the agency things"). He signs in to the OS with his
+  // personal Gmail, so reading the session email put that in front of a client. KB agency-email.
+  const me="bryson@boldlinemedia.com";
   // On EVERY website client (Bryson, 2026-10-06: "i want to make sure for website clients that it will be under
   // them"); usable once they sign, since the address is part of what they are paying for.
   const shown=wdExempt(client)||wdAgreementLive(client)||isWebsiteOnly(client);
   const usable=wdExempt(client)||wdSigned(client);
   // Who the client invites to their domain account: whoever is signed in to the OS.
-  useEffect(()=>{ let gone=false; supabaseClient.auth.getSession().then(({data})=>{ if(!gone) setMe(((data&&data.session&&data.session.user)||{}).email||""); }).catch(()=>{}); return ()=>{ gone=true; }; },[]);
   // Read-only: is the Netlify key working? Shown before the first address is set, so he can see it.
   useEffect(()=>{ if(!usable) return; let gone=false; (async()=>{ try{
     const { data:{ session } }=await supabaseClient.auth.getSession();
