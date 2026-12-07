@@ -5,7 +5,7 @@
 //
 // The page already varied its layout, background, fonts, corners and section order, but every option was the same boxy
 // template. This adds better versions of each section (a proof band under the hero, photo-led benefits, a mosaic or
-// strip gallery, a timeline of steps) plus three overall looks, and picks one of each per business:
+// mosaic gallery, a timeline of steps) plus three overall looks, and picks one of each per business:
 //   - from a seed of the page's slug (and `landingPage.mixSeed`, which the OS "Shuffle the look" button changes), so a
 //     page keeps its look between visits and two businesses almost never share one;
 //   - ONLY from versions that suit what the business actually has. No photos means no photo designs, no reviews means
@@ -19,7 +19,9 @@ export const MIX_SLOTS = {
   hero: ["overlay", "split", "centered", "capture"],
   proof: ["quote", "band", "none"],
   benefits: ["photorows", "bento", "statement", "numbered"],
-  gallery: ["grid", "mosaic", "strip"],
+  // The sideways-swiping photo row is gone (Bryson, 2026-12-07: "with the pictures i also never want to
+  // have to scroll like this for anything on websites or landing pages"). KB landing-any-count.
+  gallery: ["grid", "mosaic"],
   steps: ["timeline", "bignum", "cards"],
   look: ["crisp", "soft", "bold"],
 };
@@ -47,7 +49,7 @@ export function pickMix(cl, f = {}) {
     f.form && !f.phoneOnly && !f.shop && !f.booking ? "capture" : ""]);
   const proof = f.reviews >= 4 && f.rating ? pick(["quote", "band"]) : f.reviews >= 4 ? "quote" : f.rating ? "band" : "none";   // a quote only when 4+ reviews, so the reviews section keeps 3 or more
   const benefits = pick(photos >= 2 ? ["photorows", "bento", "statement"] : photos >= 1 ? ["bento", "statement"] : ["statement", "numbered"]);
-  const gallery = pick(gal >= 2 ? ["grid", "strip", gal === 3 || gal === 5 ? "mosaic" : "", gal === 3 || gal === 5 ? "mosaic" : ""] : ["grid"]);
+  const gallery = pick(gal === 3 || gal === 5 ? ["grid", "mosaic"] : ["grid"]);
   const steps = pick(MIX_SLOTS.steps);
   const look = pick(MIX_SLOTS.look);
   return { hero, proof, benefits, gallery, steps, look };
@@ -102,11 +104,7 @@ export function mixCss(P) {
 .mx-n{font-size:14px;font-weight:850;color:${P.brand};letter-spacing:.06em;padding-top:6px}
 .mx-st h3{font-size:clamp(21px,2.8vw,32px);line-height:1.2;font-weight:800;color:${P.headline};letter-spacing:-.015em}
 .mx-st p{margin-top:8px;font-size:16px;line-height:1.6;color:${P.muted}}
-.gal.strip{display:flex!important;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
-.gal.strip>*{display:block!important;flex:0 0 78%;scroll-snap-align:start}
-.gal.strip .gitem img{aspect-ratio:4/5}
 .mix .hero-ov .eyebrow{background:rgba(0,0,0,.5);color:#fff;border-color:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.mx-hint{margin-top:10px;font-size:12.5px;color:${P.muted};text-align:center}
 .mx-tl{position:relative;display:grid;gap:26px;padding-left:50px}
 .mx-tl::before{content:"";position:absolute;left:17px;top:8px;bottom:8px;width:2px;background:${P.tint}}
 .mx-ts{position:relative}
@@ -157,8 +155,6 @@ body.mix::after{content:"";position:fixed;inset:0;z-index:2147483000;pointer-eve
 .mx-bento{grid-template-columns:1.35fr 1fr}
 .mx-bento .mx-big{grid-row:span var(--rows,2);min-height:420px}
 .mx-st{grid-template-columns:90px 1fr;gap:28px}
-.gal.strip>*{flex-basis:calc((100% - 36px) / 3.25)}
-.mx-hint{display:none}
 .gal.mos{grid-template-columns:2fr 1fr;grid-auto-rows:clamp(170px,17vw,250px)}
 .gal.mos.g5{grid-template-columns:2fr 1fr 1fr}
 .gal.mos>*,.gal.mos.g5>*,.gal.mos.g5>:last-child,.gal.mos.g5>:nth-child(4){grid-column:auto;display:block}

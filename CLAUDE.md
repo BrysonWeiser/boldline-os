@@ -127,7 +127,7 @@ automated.
 - **EVERY LIST FITS ITS COUNT (Bryson, 2026-12-04: "always make sure with anything for the landing pages and websites that
   they are always formatted no matter how many there are or how big they are").** Reviews, benefits, steps, people, photos,
   services: 1 item or 6, each row sits centred or fills the width, never hugging one side with an empty column beside it.
-  Every review he has is shown. Enforced in a browser by `verify-any-count` (landing classic + new design, all four website
+  Every review he has is shown. Nothing ever scrolls sideways: no swipe strips of photos or anything else (2026-12-07). Enforced in a browser by `verify-any-count` (landing classic + new design, all four website
   designs, 1 to 6 items, 3 widths); a new list goes into it. Details in KB `landing-any-count`.
 - **EVERY SERVICE AREA, EVERY TIME (Bryson, 2026-12-04: "make sure when listing the service areas that all of them are always
   included").** A line that names some of a client's towns names all of them; a list is never cut off. The AI writers are told

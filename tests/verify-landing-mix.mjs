@@ -26,7 +26,7 @@ const seen = {}; const seeds = Array.from({ length: 160 }, (_, i) => String(i));
 for (const sd of seeds) { const m = X.pickMix(base({ landingPage: { mixSeed: sd } }), { photos: 5, heroPhoto: true, overlaySuits: true, galleryCount: 5, reviews: 4, rating: true, form: true });
   for (const [k, v] of Object.entries(m)) (seen[k] = seen[k] || new Set()).add(v); }
 ok("🔴 every hero, proof, benefits, gallery, steps and look version comes up", ["overlay", "split", "capture"].every((v) => seen.hero.has(v)) && ["quote", "band"].every((v) => seen.proof.has(v))
-  && ["photorows", "bento", "statement"].every((v) => seen.benefits.has(v)) && ["grid", "strip", "mosaic"].every((v) => seen.gallery.has(v))
+  && ["photorows", "bento", "statement"].every((v) => seen.benefits.has(v)) && ["grid", "mosaic"].every((v) => seen.gallery.has(v)) && !seen.gallery.has("strip")
   && ["timeline", "bignum", "cards"].every((v) => seen.steps.has(v)) && ["crisp", "soft", "bold"].every((v) => seen.look.has(v)), JSON.stringify(Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, [...v]]))));
 const bare = seeds.map((sd) => X.pickMix(base({ landingPage: { mixSeed: sd } }), { photos: 0, heroPhoto: false, galleryCount: 0, reviews: 0, rating: false, form: true, phoneOnly: true }));
 ok("🔴 no photos: never a photo design; no reviews: no quote; phone only: never the form up top", bare.every((m) => !["photorows", "bento"].includes(m.benefits) && m.gallery === "grid" && m.proof === "none" && m.hero !== "capture" && m.hero !== "overlay"));

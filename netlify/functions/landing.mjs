@@ -1112,7 +1112,7 @@ a{color:inherit}
   if (MIX && MIX.benefits === "photorows" && mixPics.length) {
     benefitsInner = `<div class="mx-rows">${parsed.slice(0, 3).map((x, i) => `<div class="mx-row${i % 2 ? " flip" : ""} reveal"><div class="mx-ph">${pic(i)}</div><div class="mx-tx"><span class="mx-bar"></span><h3>${esc(x.h)}</h3>${x.p ? `<p>${esc(x.p)}</p>` : ""}</div></div>`).join("")}</div>`;
     benefitsAlt = false;
-  } else if (MIX && MIX.benefits === "bento" && mixPics.length && parsed.length) {
+  } else if (MIX && MIX.benefits === "bento" && mixPics.length && parsed.length >= 2) {   // one line alone would sit in half a row
     const [first, ...rest] = parsed;
     benefitsInner = `<div class="mx-bento" style="--rows:${Math.max(1, rest.length)}"><div class="mx-bc mx-big reveal">${pic(0, 1400)}<div class="mx-ov"><h3>${esc(first.h)}</h3>${first.p ? `<p>${esc(first.p)}</p>` : ""}</div></div>${rest.map((x, i) => `<div class="mx-bc reveal" style="transition-delay:${(i + 1) * 60}ms"><span class="mx-bar"></span><h3>${esc(x.h)}</h3>${x.p ? `<p>${esc(x.p)}</p>` : ""}</div>`).join("")}</div>`;
   } else if (MIX && MIX.benefits === "statement") {
@@ -1136,8 +1136,8 @@ a{color:inherit}
   const shapeOf = (list) => { const rs = list.map((p) => (Number(p.w) > 0 && Number(p.h) > 0 ? p.w / p.h : 0)).filter((r) => r > 0).sort((a, b) => a - b);
     const m = !rs.length ? 4 / 3 : rs.length % 2 ? rs[(rs.length - 1) / 2] : (rs[rs.length / 2 - 1] + rs[rs.length / 2]) / 2;
     return Math.max(0.62, Math.min(1.6, m)).toFixed(3); };
-  const galKind = (list) => (MIX && MIX.gallery === "strip" && list.length >= 3 ? " strip" : MIX && MIX.gallery === "mosaic" && (list.length === 3 || list.length === 5) ? " mos" : "");
-  const galleryOf = (list, kicker, title) => `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">${esc(kicker)}</div><h2 class="sec-t">${esc(title)}</h2></div><div class="gal ${list.length >= 6 ? "g6" : gridFor(list.length)}${galKind(list)}" style="--galr:${shapeOf(list)}">${list.map((p, i) => `<div class="gitem reveal" style="transition-delay:${i * 60}ms"><img src="${esc(sized(p.url, 1100))}" alt="${esc(photoAlt(p, cl.name))}"${i < GALLERY_EAGER ? '' : ' loading="lazy"'} decoding="async"></div>`).join("")}</div>${galKind(list) === " strip" ? '<div class="mx-hint">Swipe for more</div>' : ""}</div></section>`;
+  const galKind = (list) => (MIX && MIX.gallery === "mosaic" && (list.length === 3 || list.length === 5) ? " mos" : "");
+  const galleryOf = (list, kicker, title) => `<section class="sec"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">${esc(kicker)}</div><h2 class="sec-t">${esc(title)}</h2></div><div class="gal ${list.length >= 6 ? "g6" : gridFor(list.length)}${galKind(list)}" style="--galr:${shapeOf(list)}">${list.map((p, i) => `<div class="gitem reveal" style="transition-delay:${i * 60}ms"><img src="${esc(sized(p.url, 1100))}" alt="${esc(photoAlt(p, cl.name))}"${i < GALLERY_EAGER ? '' : ' loading="lazy"'} decoding="async"></div>`).join("")}</div></div></section>`;
   // Titled for what is IN it, including photos picked by hand: only real work is ever called "Our work".
   const titleFor = (list) => { const k = [...new Set(list.map(kindOf))];
     if (k.length === 1 && k[0] === "results") return ["Our work", HEALTHY ? "A closer look" : "See the results"];
