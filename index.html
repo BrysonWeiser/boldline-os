@@ -12638,7 +12638,7 @@ const wnMessage=(cl,opts)=>{ const portalUrl=(opts&&opts.portalUrl)||""; const f
 const wnOnlineTried=new Set();
 function WebsiteNeedsCard({client,onUpdate}){
   const [msg,setMsg]=useState(""); const [open,setOpen]=useState(null);
-  const [look,setLook]=useState(""); const [ed,setEd]=useState(null);
+  const [look,setLook]=useState(""); const [ed,setEd]=useState(null); const [nr,setNr]=useState(null);
   const shown=!client.internal&&(wdAgreementLive(client)||isWebsiteOnly(client))&&!(client.website&&client.website.published&&wdDeal(client).launchedAt);
   const fill=async()=>{ setLook("busy");
     try{ const w=client.website||{};
@@ -12652,10 +12652,17 @@ function WebsiteNeedsCard({client,onUpdate}){
   const of=client.onlineFacts||null;
   // What the site will use for these three, editable in place.
   const wv=client.website||{};
-  const editable={ hours:{val:wv.hours||"",save:(v)=>({...client,website:{...wv,hours:v.trim()}}),rows:2},
-    services:{val:client.services||"",save:(v)=>({...client,services:v.trim()}),rows:6} };
   const revs=wv.reviews||[];
   const ns=wnStatus(client), wi=wnIntake(client);
+  // 🔴 EVERYTHING HE CAN TYPE, HE CAN ADD OR EDIT HERE (Bryson, 2026-12-07: "How do I add or edit these such as the
+  // services"). Each writes the field the website reads (the client's own answer, if they sent one, is the start).
+  const cs0=client.campaignSetup||{}, bv0=client.brandVoice||{};
+  const editable={
+    services:{val:client.services||WN_S(wi.services),save:(v)=>({...client,services:v.trim()}),rows:6,ph:"One per line, e.g.\nAdjustment, $49\nMassage, 60 minutes, $80"},
+    different:{val:bv0.differentiator||WN_S(wi.different),save:(v)=>({...client,brandVoice:{...bv0,differentiator:v.trim()}}),rows:4,ph:"Why customers pick them, and how they got started"},
+    area:{val:cs0.serviceArea||WN_S(wi.area),save:(v)=>({...client,campaignSetup:{...cs0,serviceArea:v.trim()}}),rows:2,ph:"Every town or area they serve"},
+    hours:{val:wv.hours||WN_S(wi.hours),save:(v)=>({...client,website:{...wv,hours:v.trim()}}),rows:2,ph:"e.g. Mon to Fri 9am to 5pm; Sat 9am to 1pm"},
+    contact:{val:[client.businessPhone,wv.publicEmail||client.email].filter(Boolean).join("\n"),save:(v)=>{ const [ph,em]=String(v).split("\n").map(x=>x.trim()); return {...client,businessPhone:ph||"",...(WN_S(client.email)?{}:{email:em||""}),website:{...wv,publicEmail:em||""}}; },rows:2,ph:"Phone on the first line\nEmail on the second"} };
   const portalUrl=client.portalToken?`${window.location.origin}/portal?token=${client.portalToken}`:"";
   const copy=async()=>{ const t=wnMessage(client,{portalUrl}); try{ await navigator.clipboard.writeText(t); setMsg("✓ Copied. Paste it into a text or email to them."); }catch(e){ setMsg(t); } };
   const pct=Math.round(ns.done/Math.max(1,ns.total)*100);
@@ -12669,7 +12676,7 @@ function WebsiteNeedsCard({client,onUpdate}){
       <div style={{padding:"9px 11px",borderRadius:9,background:C.bg3,border:`1px solid ${C.border}`,marginBottom:9,fontSize:11.5,color:C.textDim,lineHeight:1.55}}>
         <b style={{color:C.text}}>From what's online. </b>
         {look==="busy"?"Looking them up on Google and their website…"
-          :of&&of.found?<>Found them on Google{of.rating?<>: <b style={{color:C.text}}>{Number(of.rating).toFixed(1)} stars</b> from {of.count} reviews</>:null}. {of.filled&&of.filled.length?<>Took {of.filled.join(", ")}.</>:"Nothing was missing."} Edit anything below.</>
+          :of&&of.found?<>Found them on Google{of.rating?<>: <b style={{color:C.text}}>{Number(of.rating).toFixed(1)} stars</b> from {of.count} reviews</>:null}. {of.filled&&of.filled.length?<>Took {of.filled.join(", ")}.</>:"Nothing new to take."}{!WN_S(client.services)&&!WN_S(wi.services)?(of.site?" Their website doesn't list services clearly, so add them below.":" They have no website to read services from, so add them below."):""} Tap Edit or Add on anything below.</>
           :of?<>{of.why||"Couldn't find them online."}</>
           :"Their hours, reviews, phone, address and services get filled in from Google and their website."}
         {look!=="busy"&&onUpdate&&<button onClick={fill} style={{marginLeft:6,padding:0,border:"none",background:"none",color:C.gold,fontSize:11.5,fontWeight:700,cursor:"pointer"}}>{of?"Check again":"Look now"}</button>}
@@ -12685,16 +12692,24 @@ function WebsiteNeedsCard({client,onUpdate}){
             {ans&&<button onClick={()=>setOpen(isOpen?null:i.id)} style={{marginTop:4,padding:0,border:"none",background:"none",color:C.gold,fontSize:11.5,fontWeight:700,cursor:"pointer"}}>{isOpen?"Hide what they sent":"See what they sent"}</button>}
             {ans&&isOpen&&<div style={{marginTop:5,padding:"8px 10px",borderRadius:8,background:C.bg3,border:`1px solid ${C.border}`,fontSize:12,color:C.textDim,lineHeight:1.55,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{ans}</div>}
             {onUpdate&&editable[i.id]&&(ed&&ed.id===i.id
-              ?<div style={{marginTop:6}}><textarea value={ed.val} onChange={e=>setEd({...ed,val:e.target.value})} rows={editable[i.id].rows} style={{...inp,width:"100%",resize:"vertical",fontSize:12}}/>
+              ?<div style={{marginTop:6}}><textarea value={ed.val} onChange={e=>setEd({...ed,val:e.target.value})} rows={editable[i.id].rows} placeholder={editable[i.id].ph} style={{...inp,width:"100%",resize:"vertical",fontSize:12}}/>
                 <div style={{display:"flex",gap:7,marginTop:6}}><button onClick={()=>{ onUpdate(editable[i.id].save(ed.val)); setEd(null); }} style={{padding:"6px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,border:"none",background:C.gold,color:"#0a0800",cursor:"pointer"}}>Save</button><button onClick={()=>setEd(null)} style={{padding:"6px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,border:`1px solid ${C.border}`,background:"transparent",color:C.textDim,cursor:"pointer"}}>Cancel</button></div></div>
               :editable[i.id].val
                 ?<div style={{marginTop:4,fontSize:11.5,color:C.textDim,lineHeight:1.55,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{editable[i.id].val} <button onClick={()=>setEd({id:i.id,val:editable[i.id].val})} style={{padding:0,border:"none",background:"none",color:C.gold,fontSize:11.5,fontWeight:700,cursor:"pointer"}}>Edit</button></div>
-                :null)}
+                :<button onClick={()=>setEd({id:i.id,val:""})} style={{marginTop:5,padding:"5px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,border:`1px solid ${C.gold}66`,background:"transparent",color:C.gold,cursor:"pointer"}}>+ Add {i.id==="contact"?"them":"it"} yourself</button>)}
             {onUpdate&&i.id==="reviews"&&revs.length>0&&<div style={{marginTop:5}}>{revs.map((r,k)=>(
               <div key={k} style={{display:"flex",gap:8,alignItems:"flex-start",padding:"5px 0",fontSize:11.5,color:C.textDim,lineHeight:1.5}}>
                 <div style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}><b style={{color:C.text}}>{r.name}</b> {"★".repeat(Math.max(1,Math.min(5,Number(r.stars)||5)))}{r.source?<span style={{color:C.textMuted}}> · {r.source}</span>:null}<br/>{String(r.text||"").slice(0,220)}{String(r.text||"").length>220?"…":""}</div>
                 <button title="Take this review off the site" onClick={()=>onUpdate({...client,website:{...wv,reviews:revs.filter((_,j)=>j!==k)}})} style={{flexShrink:0,padding:"2px 8px",fontSize:11,borderRadius:7,border:`1px solid ${C.border}`,background:"transparent",color:C.textDim,cursor:"pointer"}}>✕</button>
-              </div>))}<div style={{fontSize:10.5,color:C.textMuted}}>Edit the words or add more under Edit the website.</div></div>}
+              </div>))}</div>}
+            {onUpdate&&i.id==="reviews"&&(nr
+              ?<div style={{marginTop:6}}><input value={nr.name} onChange={e=>setNr({...nr,name:e.target.value})} placeholder="Customer's first name" style={{...inp,fontSize:12,marginBottom:6}}/>
+                <textarea value={nr.text} onChange={e=>setNr({...nr,text:e.target.value})} rows={3} placeholder="What they said" style={{...inp,width:"100%",resize:"vertical",fontSize:12}}/>
+                <div style={{display:"flex",gap:7,marginTop:6,alignItems:"center",flexWrap:"wrap"}}>
+                  <select value={nr.stars} onChange={e=>setNr({...nr,stars:Number(e.target.value)})} style={{...inp,width:"auto",fontSize:12,padding:"6px 8px"}}>{[5,4,3].map(n=><option key={n} value={n}>{n} stars</option>)}</select>
+                  <button disabled={!nr.name.trim()||!nr.text.trim()} onClick={()=>{ onUpdate({...client,website:{...wv,reviews:[...revs,{name:nr.name.trim(),text:nr.text.trim(),stars:nr.stars}].slice(0,12)}}); setNr(null); }} style={{padding:"6px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,border:"none",background:C.gold,color:"#0a0800",cursor:"pointer",opacity:nr.name.trim()&&nr.text.trim()?1:.5}}>Add review</button>
+                  <button onClick={()=>setNr(null)} style={{padding:"6px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,border:`1px solid ${C.border}`,background:"transparent",color:C.textDim,cursor:"pointer"}}>Cancel</button></div></div>
+              :revs.length<12&&<button onClick={()=>setNr({name:"",text:"",stars:5})} style={{marginTop:5,padding:"5px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,border:`1px solid ${C.gold}66`,background:"transparent",color:C.gold,cursor:"pointer"}}>+ Add a review</button>)}
           </div>
         </div>); })}
       <button onClick={copy} style={{marginTop:10,width:"100%",padding:"10px 14px",fontSize:12,fontWeight:700,borderRadius:9,border:"none",backgroundColor:C.gold,color:"#0a0800",cursor:"pointer"}}>{ns.complete?"Copy a thank-you message":"Copy what's missing as a message"}</button>
