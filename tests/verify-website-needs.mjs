@@ -108,7 +108,7 @@ const FULL = {
   const drift = probes.filter((p) => JSON.stringify(os.wnStatus(p).items.map((i) => [i.id, i.isDone, i.note])) !== JSON.stringify(needsStatus(p).items.map((i) => [i.id, i.isDone, i.note])));
   ok("🔴 the call and the portal tick off the same things", drift.length === 0, drift.map((d) => JSON.stringify(d)).join(" | "));
   ok("and copy the same message", probes.every((p) => os.wnMessage(p, { portalUrl: "u" }) === needsMessage(p, { portalUrl: "u" })));
-  ok("the card sits under the agreement on both Website tab layouts", (UI.match(/<WebsiteDealCard client=\{client\} onUpdate=\{onUpdate\}\/>\n\s*<WebsiteNeedsCard client=\{client\}\/>/g) || []).length === 2);
+  ok("the card sits under the agreement on both Website tab layouts", (UI.match(/<WebsiteDealCard client=\{client\} onUpdate=\{onUpdate\}\/>\n\s*<WebsiteNeedsCard client=\{client\} onUpdate=\{onUpdate\}\/>/g) || []).length === 2);
   ok("it is only for paying website clients, never his own businesses", /const shown=!client\.internal&&\(wdAgreementLive\(client\)\|\|isWebsiteOnly\(client\)\)/.test(UI));
 }
 

@@ -11,7 +11,7 @@
 import { brandFromHTML, safePublicUrl } from "./biz-email.mjs";
 
 const UA = "Mozilla/5.0 (compatible; BoldLine brand-check)";
-async function fetchText(url, { fetchImpl = fetch, accept = "text/html", max = 900000, ms = 7000 } = {}) {
+export async function fetchText(url, { fetchImpl = fetch, accept = "text/html", max = 900000, ms = 7000 } = {}) {
   let u = safePublicUrl(url);
   for (let hop = 0; u && hop < 4; hop++) {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);

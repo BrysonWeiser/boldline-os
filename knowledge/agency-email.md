@@ -21,3 +21,5 @@ verified: 2026-12-07
 **Guarded:** `tests/verify-site-domain.mjs` fails if the access request reads the signed-in email again, or any Gmail address appears in the handover export or in an "Invite ..." line.
 
 **Springbok:** if Brendon already invited the Gmail at his domain company, the access still works, but resend the corrected message so the agency address is the one on file.
+
+**Does an invite to bryson@ actually arrive? (Bryson, 2026-12-07: "that email just sends emails to theboldlinemedia@gmail.com")** Yes. Checked live 2026-12-07: boldlinemedia.com's mail records point at Cloudflare Email Routing (route1/2/3.mx.cloudflare.net), which forwards bryson@ into theboldlinemedia@gmail.com (set up and tested 2026-10-05, KB account-email-map). A domain company's invite, and every sign-up code and login code after it, lands in the business Gmail. Forwarded mail can land in Spam, so check there first if one seems missing. Registrars (GoDaddy, Namecheap, Squarespace, Cloudflare) send the invite to the address and the link then asks you to sign in or create an account with them; creating it with bryson@ keeps all agency domain access on the agency address.

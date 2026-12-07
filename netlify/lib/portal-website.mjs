@@ -12,6 +12,7 @@
 import { dealOf, termsOf, amountsOf, buildTotal, monthlyTotal, isSigned, firstPaid, fullyPaid, agreementLive, exempt, completeCovered } from "./website-deal.mjs";
 import { needsStatus, intakeOf, INTAKE_FIELDS } from "./website-needs.mjs";
 import { setupOf, setupWords } from "./own-site-setup.mjs";
+import { editCardHTML } from "./edit-requests.mjs";
 
 const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const money = (n) => `$${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
@@ -28,6 +29,9 @@ export const CARE_EDITS_PER_MONTH = 2;
 // they were an ad client before that the website tab pops up"). A Complete client's website is in their ONE agreement
 // (the Contract tab), never a separate website agreement, so `agreementLive` never saw it and they got no Website tab.
 export const hasWebsite = (cl) => !!(cl && !exempt(cl) && (agreementLive(cl) || cl.packageId === "w-site" || (completeCovered(cl) && !!cl.contractSigned)));
+// What a client can ask to change in "Request an edit" (KB edit-requests): website kinds for a website, landing page and
+// ads for anyone on an ads plan (everyone but the website-only package).
+export const editHas = (cl) => ({ website: hasWebsite(cl), landing: !!cl && cl.packageId !== "w-site", ads: !!cl && cl.packageId !== "w-site" });
 
 // Where it stands, in one line for the client.
 export function websiteStatus(cl) {
@@ -205,10 +209,10 @@ export function websitePortalHTML(cl, ctx = {}) {
 
   // Ask for a change. The care plan includes a couple of small ones a month; counted so nobody is surprised.
   const monthKey = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/Phoenix" }).slice(0, 7);
-  const reqs = (cl.websiteRequests || []).filter((r) => r && r.text);
+  const reqs = (cl.websiteRequests || []).filter((r) => r && (r.text || r.hours || r.contact || r.photos));
   const used = reqs.filter((r) => r.at && monthKey(Date.parse(r.at)) === monthKey(now)).length;
-  const recent = reqs.slice(-4).reverse().map((r) => `<div style="padding:7px 0;border-top:1px solid rgba(255,255,255,.06);font-size:12px;color:#D1D5DB;line-height:1.5"><span style="float:right;font-size:10.5px;color:${r.status === "done" ? "#10B981" : "#9CA3AF"}">${r.status === "done" ? "Done" : "Received " + esc(date(r.at))}</span>${esc(String(r.text).slice(0, 160))}</div>`).join("");
-  const reqCard = `<div class="card" id="web-req-card"><div class="lbl">Ask for a change</div><div style="font-size:12px;color:#9CA3AF;line-height:1.6;margin-bottom:8px">New hours, a price, a photo, a sentence that's wrong: tell us and we'll do it.${t.mgmt === "hosting" ? " Your plan is hosting only, so we'll quote any change before we do it." : t.care > 0 && st.key === "live" ? ` Your care plan includes ${CARE_EDITS_PER_MONTH} small changes a month (${Math.min(used, CARE_EDITS_PER_MONTH)} used this month). Bigger changes we'll quote first.` : ""}</div><textarea class="inp" id="web-req" rows="3" maxlength="1000" placeholder="What would you like changed?"></textarea><button class="btn" onclick="blWebReq(this)">Send request</button><div id="web-req-msg" style="font-size:11.5px;color:#9CA3AF;margin-top:8px"></div>${recent}</div>`;
+  // 🔴 REQUEST AN EDIT (Bryson, 2026-12-07; KB edit-requests): the common changes as one tap, "Something else" for the rest.
+  const reqCard = editCardHTML(cl, editHas(cl), { intro: `New hours, a price, a photo, a sentence that's wrong: tell us and we'll do it.${t.mgmt === "hosting" ? " Your plan is hosting only, so we'll quote any change before we do it." : t.care > 0 && st.key === "live" ? ` Your care plan includes ${CARE_EDITS_PER_MONTH} small changes a month (${Math.min(used, CARE_EDITS_PER_MONTH)} used this month). Bigger changes we'll quote first.` : ""}` });
 
   // Bought outright: the files card leads, because it's the one thing they came for once it's paid.
   const filesCard = siteFilesCardHTML(cl);
@@ -222,7 +226,6 @@ function blEsc(s){var d=document.createElement('div');d.textContent=s==null?'':S
 function blBlogOpen(slug,btn){var row=document.querySelector('.bl-post[data-slug="'+slug+'"]');var box=row&&row.querySelector('.bl-edit');if(!box)return;if(box.innerHTML){box.innerHTML='';btn.textContent='Read and edit';return;}btn.disabled=true;btn.textContent='Opening...';blPost({blogGet:{slug:slug}}).then(function(d){var p=d.post||{};var h='<div style="margin-top:10px"><div class="lbl">Title</div><input class="inp bl-t" value="'+blEsc(p.title)+'">';(p.blocks||[]).forEach(function(b){h+=b.kind==='h2'?'<div class="lbl">Heading</div><input class="inp bl-b" data-kind="h2" value="'+blEsc(b.text)+'">':'<textarea class="inp bl-b" data-kind="p" rows="5">'+blEsc(b.text)+'</textarea>';});h+='<button class="btn" onclick="blBlogSave(\\''+slug+'\\',this)">Save changes</button><div class="bl-msg" style="font-size:11.5px;margin-top:8px;color:#9CA3AF"></div></div>';box.innerHTML=h;btn.disabled=false;btn.textContent='Close';}).catch(function(e){btn.disabled=false;btn.textContent='Read and edit';alert(e.message);});}
 function blBlogSave(slug,btn){var row=document.querySelector('.bl-post[data-slug="'+slug+'"]');var t=row.querySelector('.bl-t').value;var blocks=[];row.querySelectorAll('.bl-b').forEach(function(el){blocks.push({kind:el.getAttribute('data-kind'),text:el.value});});var msg=row.querySelector('.bl-msg');btn.disabled=true;btn.textContent='Saving...';blPost({blogEdit:{slug:slug,title:t,blocks:blocks}}).then(function(){btn.disabled=false;btn.textContent='Save changes';msg.style.color='#10B981';msg.textContent='Saved. Your changes are on the article now.';}).catch(function(e){btn.disabled=false;btn.textContent='Save changes';msg.style.color='#F59E0B';msg.textContent=e.message;});}
 function blBlogHold(slug,held,btn){if(held&&!confirm('Hold this article? It will not go out until you release it.'))return;btn.disabled=true;blPost({blogHold:{slug:slug,held:held}}).then(function(){location.reload();}).catch(function(e){btn.disabled=false;alert(e.message);});}
-function blWebReq(btn){var ta=document.getElementById('web-req'),msg=document.getElementById('web-req-msg');var t=(ta&&ta.value||'').trim();if(!t){if(msg)msg.textContent='Tell us what you would like changed first.';return;}btn.disabled=true;btn.textContent='Sending...';fetch('/.netlify/functions/portal?token='+encodeURIComponent(TOKEN),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({websiteRequest:{text:t}})}).then(function(r){return r.json().then(function(d){if(!r.ok||!d||!d.ok)throw new Error((d&&d.error)||'');return d;});}).then(function(){ta.value='';btn.textContent='Sent';if(msg){msg.style.color='#10B981';msg.textContent='Got it. We will be in touch, usually within one business day.';}setTimeout(function(){btn.disabled=false;btn.textContent='Send request';},2500);}).catch(function(e){btn.disabled=false;btn.textContent='Send request';if(msg){msg.style.color='#F59E0B';msg.textContent=(e&&e.message)||'That did not send. Please try again.';}});}
 function blGoTo(where){var bs=document.querySelectorAll('.nb');for(var i=0;i<bs.length;i++){if((bs[i].getAttribute('onclick')||'').indexOf("'account'")>0){show('account',bs[i]);break;}}var el=where==='media'?document.querySelector('.media-card'):document.querySelector('[data-key="businessPhone"]');if(!el)return;var d=el.closest('details');if(d)d.open=true;setTimeout(function(){try{el.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}},80);}
 function blDom(v){var s=String(v||'').trim().toLowerCase();s=s.split('://').pop();s=s.split('/')[0];return s.indexOf('www.')===0?s.slice(4):s;}
 function blHow(){var c=document.querySelector('input[name="wf-how"]:checked'),w=document.getElementById('wf-link-wrap');if(w)w.style.display=c&&c.value==='link'?'block':'none';}
