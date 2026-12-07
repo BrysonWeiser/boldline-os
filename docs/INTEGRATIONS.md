@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 275 task-keyed entries under `knowledge/`. They surface automatically via the
+> 276 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**275 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**276 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -210,6 +210,9 @@
 
 ## Client sites
 
+- **[big-screen-sizes](../knowledge/big-screen-sizes.md)** &mdash; &#9989; verified &middot; 2026-12-07  
+  Landing pages (BIG_SCREEN_CSS in landing.mjs) and websites (SITE_BIG_CSS + HPH_CSS in site-render.mjs) grow their header from a laptop up. Landing logo 30px tall on phones, 46px from 1024px, 54px from 1500px; phone pill 13.5px to 16.5px to 18px; the small label over the headline, section labels, subheadline and main button grow too. Website logo 34px to 44px to 52px, phone 14.5px to 16.5px to 17.5px, links and header button larger, header 84px tall from 1500px. Phones unchanged. verify-big-screen drives both in a browser (classic + new design, all four website designs at 1024 to 1920) and checks sizes, that the top bar stays on one line, and no sideways scroll.  
+  <sub>*task:* make the logo, phone number and small details on landing pages and websites big enough on a laptop or big monitor &nbsp;|&nbsp; *keywords:* big screen, desktop sizes, logo too small, phone number too small, header, blogo, hdr-cta, BIG_SCREEN_CSS, SITE_BIG_CSS, wide monitor, 1920</sub>
 - **[landing-any-count](../knowledge/landing-any-count.md)** &mdash; &#9989; verified &middot; 2026-12-04  
   Lists now fit their count. Landing page reviews show every review (no longer cut to 2) in a grid sized to the count (classes revs.n1..n6); steps n1/n2 centre; six gallery photos use g6 (3 across, nothing hidden on a phone). The proof quote only takes a review out of the list when there are 4+, the band snippets when 5+. Websites got SITE_COUNT_CSS (1 item centred, 2 as a pair, 4 as 2x2, 5 as 3 then 2 centred) and the Showcase tile wall's 5th tile spans the row. Policed in a browser by verify-any-count (standing rule in CLAUDE.md).  
   <sub>*task:* make every list on landing pages and websites (reviews, benefits, steps, people, photos, services) look right with any number of items &nbsp;|&nbsp; *keywords:* any count, two reviews, grid columns, orphan, lopsided row, empty column, steps n1 n2, gallery g6, revs n1 n2 n4 n5, SITE_COUNT_CSS, bento n5, verify-any-count</sub>

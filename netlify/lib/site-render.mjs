@@ -560,7 +560,7 @@ body[data-tx=curtain] .veil.out{transform:translateY(-100%)}
 ${motionCss()}
 ${themeCss(theme)}
 ${siteFadeCss(theme)}
-${SITE_COUNT_CSS}
+${SITE_COUNT_CSS}${SITE_BIG_CSS}
 `;
 }
 
@@ -569,6 +569,12 @@ ${SITE_COUNT_CSS}
 // four columns, so one or two items sat on the left with empty columns beside them, and four in a row of three left
 // one alone. Counted by the browser (:has), so it holds for every list in every design: 1 sits centred, 2 side by side,
 // 4 go two by two, 5 go three then two centred. Shipped to the visitor, so no comments inside. KB landing-any-count.
+// Big enough on a computer (Bryson, 2026-12-07: "make sure for computer for landing pages and websites that the number
+// and the logo and other details are big enough"). The header's logo, phone number, links and button grow on a laptop
+// and again on a big monitor; phones are untouched. Placed after the header rules and HPH_CSS so it wins. KB big-screen-sizes.
+const SITE_BIG_CSS = `@media(min-width:1024px){.brand{font-size:19px;gap:12px}.brand img{height:44px}.hd .btn{min-height:46px;padding:0 22px;font-size:15.5px}}
+@media(min-width:1280px){.nav{font-size:15.5px}}
+@media(min-width:1500px){.hd .wrap{height:84px}.brand{font-size:20px}.brand img{height:52px}.nav{font-size:16.5px;gap:30px}.hd .btn{min-height:50px;padding:0 26px;font-size:16.5px}}`;
 const SITE_COUNT_CSS = `@media(min-width:981px){
 .grid.g2:has(>:only-child),.grid.g3:has(>:only-child),.grid.g4:has(>:only-child){grid-template-columns:minmax(0,640px);justify-content:center}
 .grid.g3:has(>:nth-child(2):last-child),.grid.g4:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1494,7 +1500,7 @@ ${bookingWidgetHTML(cl, { btnClass: "btn", headClass: "disp bk-h" })}
 <aside class="bk-side">${phone ? `<div class="bk-call"><div>Rather talk to a person?</div><a class="btn ghost" href="tel:${esc(digits(phone))}">Call ${esc(phone)}</a></div>` : ""}${hours.length ? `<p>${hours.map(esc).join("<br>")}</p>` : ""}</aside>
 </div></section>`;
 }
-const HPH_CSS = `.hd .hph{font-size:14.5px;font-weight:600;white-space:nowrap}@media (max-width:1000px){.hd .hph{display:none}}`;
+const HPH_CSS = `.hd .hph{font-size:14.5px;font-weight:600;white-space:nowrap}@media (max-width:1000px){.hd .hph{display:none}}@media(min-width:1280px){.hd .hph{font-size:16.5px}}@media(min-width:1500px){.hd .hph{font-size:17.5px}}`;
 const BOOK_CSS = `.bk{--bk-ac:var(--ac);--bk-on:var(--on);--bk-card:var(--card);--bk-line:var(--line);--bk-ink:var(--ink);--bk-mute:var(--mute);--bk-bg2:var(--bg2);--bk-r:var(--r)}
 ${BOOKING_WIDGET_CSS}
 .bk-wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:40px;align-items:start}

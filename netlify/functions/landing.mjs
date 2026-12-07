@@ -206,6 +206,29 @@ function withTags(url, cl) {
   return { href: path + (qs ? "?" + qs : "") + frag, filled };
 }
 
+// 🔴 BIG ENOUGH ON A COMPUTER (Bryson, 2026-12-07, Springbok full screen on a wide monitor: "make sure for computer for
+// landing pages and websites that the number and the logo and other details are big enough"). Sizes that read fine on a
+// phone looked like crumbs at 2000px: a 30px-tall logo, a 13.5px phone number, a 12px label over the headline. From a
+// laptop up they grow, and again on a big monitor. Phones are untouched. Pinned by verify-big-screen. KB big-screen-sizes.
+const BIG_SCREEN_CSS = `@media(min-width:1024px){
+.hdr .wrap{padding-top:16px;padding-bottom:16px}.hdr.stuck .wrap{padding-top:10px;padding-bottom:10px}
+.blogo{height:46px;max-width:260px}
+.brandmark{font-size:19px;gap:11px}
+.hdr-cta{font-size:16.5px;padding:11px 22px}
+.eyebrow{font-size:13.5px;padding:8px 15px}
+.sec-k{font-size:13.5px}
+.cta{font-size:17.5px;padding:17px 32px}
+}
+@media(min-width:1500px){
+.blogo{height:54px;max-width:300px}
+.brandmark{font-size:21px}
+.hdr-cta{font-size:18px;padding:12px 26px}
+.eyebrow{font-size:14.5px}
+.sec-k{font-size:14.5px}
+.subhead{font-size:21px}
+.cta{font-size:18.5px;padding:18px 36px}
+}`;
+
 export function renderLandingPage(cl, opts = {}) {
   const HO = opts.handoff || null;
 
@@ -1089,14 +1112,16 @@ a{color:inherit}
   if (MIX && MIX.benefits === "photorows" && mixPics.length) {
     benefitsInner = `<div class="mx-rows">${parsed.slice(0, 3).map((x, i) => `<div class="mx-row${i % 2 ? " flip" : ""} reveal"><div class="mx-ph">${pic(i)}</div><div class="mx-tx"><span class="mx-bar"></span><h3>${esc(x.h)}</h3>${x.p ? `<p>${esc(x.p)}</p>` : ""}</div></div>`).join("")}</div>`;
     benefitsAlt = false;
-  } else if (MIX && MIX.benefits === "bento" && mixPics.length) {
+  } else if (MIX && MIX.benefits === "bento" && mixPics.length && parsed.length) {
     const [first, ...rest] = parsed;
     benefitsInner = `<div class="mx-bento" style="--rows:${Math.max(1, rest.length)}"><div class="mx-bc mx-big reveal">${pic(0, 1400)}<div class="mx-ov"><h3>${esc(first.h)}</h3>${first.p ? `<p>${esc(first.p)}</p>` : ""}</div></div>${rest.map((x, i) => `<div class="mx-bc reveal" style="transition-delay:${(i + 1) * 60}ms"><span class="mx-bar"></span><h3>${esc(x.h)}</h3>${x.p ? `<p>${esc(x.p)}</p>` : ""}</div>`).join("")}</div>`;
   } else if (MIX && MIX.benefits === "statement") {
     benefitsInner = `<div class="mx-stmt">${parsed.map((x, i) => `<div class="mx-st reveal" style="transition-delay:${i * 50}ms"><span class="mx-n">${String(i + 1).padStart(2, "0")}</span><div><h3>${esc(x.h)}</h3>${x.p ? `<p>${esc(x.p)}</p>` : ""}</div></div>`).join("")}</div>`;
     benefitsAlt = false;
   }
-  const benefitsSection = `<section class="sec${benefitsAlt ? " alt" : ""}"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">Why us</div><h2 class="sec-t">Why choose ${esc(name)}</h2></div>${benefitsInner}</div></section>`;
+  // A page with no benefit lines has no "Why choose" section at all, rather than a heading over nothing (and the bento
+  // version used to crash the whole page on an empty list, 2026-12-07).
+  const benefitsSection = !parsed.length ? "" : `<section class="sec${benefitsAlt ? " alt" : ""}"><div class="wrap"><div class="sec-head reveal"><div class="sec-k">Why us</div><h2 class="sec-t">Why choose ${esc(name)}</h2></div>${benefitsInner}</div></section>`;
 
   const stepsInner = MIX && MIX.steps === "timeline" ? `<div class="mx-tl" style="--n:${steps.length}">${steps.map((s, i) => `<div class="mx-ts reveal" style="transition-delay:${i * 80}ms"><span class="mx-dot">${i + 1}</span><h3>${esc(s)}</h3></div>`).join("")}</div>`
     : MIX && MIX.steps === "bignum" ? `<div class="mx-bn" style="--n:${steps.length}">${steps.map((s, i) => `<div class="mx-bi reveal" style="transition-delay:${i * 80}ms"><span class="mx-num">${String(i + 1).padStart(2, "0")}</span><h3>${esc(s)}</h3></div>`).join("")}</div>`
@@ -1758,7 +1783,7 @@ body.kit .headline,body.kit .sec-t,body.kit .formtitle,body.kit .offer h2,body.k
 body.kit .cta,body.kit .hdr-cta,body.kit .mcta a{border-radius:${K.theme === "editorial" ? "2px" : "999px"}}
 ` : "";
 
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>document.documentElement.className+=' js'</script><title>${esc(lp.headline)} | ${esc(name)}</title><meta name="description" content="${esc(lp.subheadline || "")}"><meta property="og:title" content="${esc(lp.headline)} | ${esc(name)}"><meta property="og:description" content="${esc(lp.subheadline || "")}">${hero ? `<meta property="og:image" content="${esc(hero.url)}">` : ""}${kitHead}${BF.hrefs.length ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>${fontLinks(BF.hrefs)}` : ""}${moodHead}<style>${css}${STD_CSS}${kitCss}${ownFontCss}${moodFontCss}${accentCss}${mixStyle}${peopleStyle}${countStyle}${fadeStyle}${IOS_NO_ZOOM}</style>${baSection ? `<style>.ba-sec{--ba-r:var(--r,14px);--ba-mute:${P.muted}}${BEFORE_AFTER_CSS}</style>` : ""}${bookHere ? `<style>.bk{--bk-ac:${P.brand};--bk-on:${P.onBrand};--bk-card:${P.cardBg};--bk-line:${P.border};--bk-ink:${P.text};--bk-mute:${P.muted};--bk-bg2:${P.inBg};--bk-r:12px}${BOOKING_WIDGET_CSS}.bk-h{font-size:19px}.formsub a{color:inherit;font-weight:700}.form-g>*,#lead-form{min-width:0}</style>` : ""}</head><body class="${bodyClass}${P.kit ? " kit" : ""}">
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>document.documentElement.className+=' js'</script><title>${esc(lp.headline)} | ${esc(name)}</title><meta name="description" content="${esc(lp.subheadline || "")}"><meta property="og:title" content="${esc(lp.headline)} | ${esc(name)}"><meta property="og:description" content="${esc(lp.subheadline || "")}">${hero ? `<meta property="og:image" content="${esc(hero.url)}">` : ""}${kitHead}${BF.hrefs.length ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>${fontLinks(BF.hrefs)}` : ""}${moodHead}<style>${css}${STD_CSS}${kitCss}${ownFontCss}${moodFontCss}${accentCss}${mixStyle}${peopleStyle}${countStyle}${BIG_SCREEN_CSS}${fadeStyle}${IOS_NO_ZOOM}</style>${baSection ? `<style>.ba-sec{--ba-r:var(--r,14px);--ba-mute:${P.muted}}${BEFORE_AFTER_CSS}</style>` : ""}${bookHere ? `<style>.bk{--bk-ac:${P.brand};--bk-on:${P.onBrand};--bk-card:${P.cardBg};--bk-line:${P.border};--bk-ink:${P.text};--bk-mute:${P.muted};--bk-bg2:${P.inBg};--bk-r:12px}${BOOKING_WIDGET_CSS}.bk-h{font-size:19px}.formsub a{color:inherit;font-weight:700}.form-g>*,#lead-form{min-width:0}</style>` : ""}</head><body class="${bodyClass}${P.kit ? " kit" : ""}">
 ${annHTML}
 <header class="hdr"><div class="wrap">${logoUrl ? `<div class="brandmark"><img class="blogo" src="${esc(sized(logoUrl, 400))}" alt="${esc(name)}"></div>` : `<div class="brandmark"><span class="dot"></span>${esc(name)}</div>`}${phone ? `<a class="hdr-cta" href="${telHref}">${esc(phone)}</a>` : ""}</div></header>
 ${heroSection}
