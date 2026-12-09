@@ -22,3 +22,12 @@ verified: 2026-12-03
   Chiropractic, LLC") as the heading beside the photo when no name was typed; that fallback is gone.
 - Editor: the description box now says "Short description, shown under the photo (optional)".
 - Tests: verify-landing-editor (title above photo, photo-only case), verify-photo-subjects updated.
+
+## On the website's About page too (2026-12-09)
+Bryson: "for springbok wellness and other businesses it makes sense for I want to have a meet the doctor (or whoever the
+customer will be working with) in the about section". `sitePeopleOf(cl)` (site-render.mjs) reads the SAME
+`landingPage.people` + `peopleTitle`; `peopleSection` draws it on the About page right after the opening story, all four
+designs: one person = big photo + small title label + name + role in brand colour + bio; 2 to 4 = cards (count-aware grid).
+No names: photos marked team/owner make it. Their photos leave the About page's other photo. Editable from the website
+editor too ("Meet the doctor, owner or team", saves to landingPage once); the landing editor's People tab says the website
+shows the same people. Test: tests/verify-site-people.mjs (44, incl. browser 1 to 4 people at 390/768/1280).

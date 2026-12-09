@@ -39,7 +39,7 @@
 //     fabricated testimonials, counts, ratings or years in business.
 
 import { isPhotoImg, logoEntryOf, subjectOf } from "./media-roles.mjs";
-import { cleanLogo } from "./logo-cutout.mjs";
+import { logoSourceOf, logoFitJS, LOGO_FIT_CSS } from "./logo-cutout.mjs";
 import { areaList, joinAreas, completeAreas } from "./service-areas.mjs";
 import { termsOf } from "./website-deal.mjs";
 import { bookingOn, bookingConfig, intakeOf, contactWaysOf, shownPhoneOf } from "./booking.mjs";
@@ -259,9 +259,8 @@ function photosFor(cl) {
   const stock = (((cl && cl.website && cl.website.stock) || [])).filter((s) => s && httpsUrl(s.url)).map((s) => ({ url: httpsUrl(s.url), alt: clean(s.alt || "", 80), own: false }));
   return own.concat(stock);
 }
-// Their uploaded logo, else the one on their current website (siteBrand).
-// Its see-through copy when the OS has cleaned it (KB logo-cutout).
-const logoOf = (cl) => { const m = logoEntryOf(cl); return httpsUrl(cleanLogo(cl, (m && httpsUrl(m.url)) || httpsUrl(cl && cl.siteBrand && cl.siteBrand.logo))); };
+// The SAME logo the landing page shows (logoSourceOf), looked up before any address is rewritten (KB logo-cutout).
+const logoOf = (cl) => httpsUrl(logoSourceOf(cl, logoEntryOf(cl)));
 
 // ── Palettes ──────────────────────────────────────────────────────────────────────────────
 // The 3D backdrop's colors: a base set per scene, leaned toward the client's own color.
@@ -391,7 +390,7 @@ ${theme === "editorial" ? ".btn{border-radius:2px;letter-spacing:.02em}" : ""}
 .hd.solid{background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);border-bottom:1px solid var(--line)}
 .hd.hide{transform:translateY(-100%)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:-.01em;margin-right:auto}
-.brand img{height:34px;width:auto;border-radius:6px}
+.brand img{height:34px;width:auto;max-width:min(60vw,280px);object-fit:contain;transition:filter .3s}${LOGO_FIT_CSS}
 .nav{display:flex;gap:26px;font-size:14.5px;font-weight:500}
 .nav a{position:relative;color:var(--mute);transition:color .25s}
 .nav a:hover,.nav a[aria-current]{color:var(--ink)}
@@ -462,6 +461,7 @@ html.js .fill .w.lit{opacity:1}
 .ph img{width:100%;height:100%;object-fit:cover}
 .split{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(28px,5vw,80px);align-items:center}
 @media(max-width:880px){.split{grid-template-columns:minmax(0,1fr)}}
+.ppl .eyebrow{color:var(--ac);font-weight:600;letter-spacing:.02em;margin-bottom:10px}.ppl-role{color:var(--ac);font-weight:600;margin:6px 0 12px}.ppl .split h2{font-size:clamp(30px,4vw,50px);line-height:1.05}.ppl .split>.ph{width:100%;max-width:520px;justify-self:center}.ppl-card .ph img,.ppl .split>.ph img{object-position:50% 25%}
 /* A long email or street address must wrap, not widen the column past a small phone's edge. */
 .split>*{min-width:0}
 .info dd,.ft a,.ft p{overflow-wrap:anywhere}
@@ -1446,13 +1446,40 @@ ${photos.length > 1 ? `<section class="sec" style="padding-top:0"><div class="wr
 ${ctaBand(C, base)}`;
 }
 
+// 🔴 MEET WHO YOU'LL BE WORKING WITH, ON THE ABOUT PAGE (Bryson, 2026-12-09: "for springbok wellness and other businesses
+// it makes sense for I want to have a meet the doctor (or whoever the customer will be working with) in the about
+// section"). The SAME people as their landing page (`landingPage.people` + `peopleTitle`, KB landing-people), entered once
+// and edited from either editor. Without names, photos marked as the owner or team make the section by themselves.
+export function sitePeopleOf(cl) {
+  const lp = (cl && cl.landingPage) || {}, lib = (cl && cl.mediaLibrary) || [];
+  const ph = (m) => (m && httpsUrl(m.url) ? { url: sitePhoto(httpsUrl(m.url)), alt: clean(m.label || "", 80) } : null);
+  const named = (Array.isArray(lp.people) ? lp.people : []).map((x) => ({ photo: ph(lib.find((m) => m && x && m.path === x.photoPath)),
+    name: clean(x && x.name, 60), role: clean(x && x.role, 80), bio: clean(x && x.bio, 420) })).filter((x) => x.photo || x.name).slice(0, 4);
+  const people = named.length ? named : lib.filter((m) => isPhotoImg(m) && subjectOf(m) === "team" && httpsUrl(m.url)).slice(0, 4).map((m) => ({ photo: ph(m), name: "", role: "", bio: "" }));
+  const title = clean(lp.peopleTitle, 60) || (people.length === 1 ? "Meet who you'll be working with" : "Meet the team");
+  return { people, title };
+}
+function peopleSection(P) {
+  if (!P.people.length) return "";
+  const pic = (x, r) => (x.photo ? `<div class="ph rv" style="aspect-ratio:${r}"><img src="${esc(x.photo.url)}" alt="${esc(x.name || x.photo.alt)}" loading="lazy" decoding="async"></div>` : "");
+  const words = (x, big) => `${x.name ? `<h${big ? 2 : 3} class="${big ? "disp " : ""}rv"${big ? "" : ' style="margin-top:16px"'}>${esc(x.name)}</h${big ? 2 : 3}>` : ""}${x.role ? `<p class="rv ppl-role">${esc(x.role)}</p>` : ""}${x.bio ? `<p class="rv"${big ? ' style="font-size:18px"' : ""}>${esc(x.bio)}</p>` : ""}`;
+  if (P.people.length === 1) { const x = P.people[0];
+    return `<section class="sec ppl"><div class="wrap split" style="align-items:center">${pic(x, "4/5")}<div><p class="eyebrow rv">${esc(P.title)}</p>${words(x, true) || `<h2 class="disp rv">${esc(P.title)}</h2>`}</div></div></section>`; }
+  return `<section class="sec ppl"><div class="wrap"><div class="sec-h"><h2 class="disp rv">${esc(P.title)}</h2></div><div class="grid ${P.people.length === 4 ? "g4" : "g3"}">${P.people.map((x) => `<div class="ppl-card">${pic(x, "4/5")}${words(x, false)}</div>`).join("")}</div></div></section>`;
+}
+
 function aboutBody(theme, C, base, photos0, M, cl) {
+  const P = sitePeopleOf(cl);
+  // Their photos are in the people section, so the About page's own photo is something else (the building, the work).
+  const inPeople = new Set(P.people.map((x) => x.photo && x.photo.url).filter(Boolean));
+  photos0 = photos0.filter((p) => !inPeople.has(p.url));
   const pk = photoPicks(cl, photos0);
   const photos = pk.about ? [pk.about, ...photos0.filter((p) => p.url !== pk.about.url)] : photos0;
   const [first, ...rest] = C.about.story.length ? C.about.story : [C.hero.sub];
   // The word-by-word light goes wherever the home page did not use it.
   return `${pageHero(theme, C.about.headline, "", "About us", C.pagePh)}
 <section class="sec"><div class="wrap">${storyText(!(M.fill && M.scene !== "portal"), first)}</div></section>
+${peopleSection(P)}
 ${rest.length || photos.length ? `<section class="sec" style="padding-top:0"><div class="wrap split">${photoBlock(photos[0], "5/4")}<div>${rest.map((p) => `<p class="rv" style="font-size:19px;margin-bottom:18px">${esc(p)}</p>`).join("")}${C.area ? `<p class="rv" style="color:var(--mute)">Proudly serving ${esc(C.area)}.</p>` : ""}</div></div></section>` : ""}
 ${C.why.length ? `<section class="sec"><div class="wrap grid ${C.why.length === 4 ? "g4" : "g3"}">${C.why.map((w, i) => `<div class="card rv d${i % 3}"><span class="tick"></span><h3>${esc(w.title)}</h3><p>${esc(w.text)}</p></div>`).join("")}</div></section>` : ""}
 ${ctaBand(C, base)}`;
@@ -1620,7 +1647,7 @@ ${fontLinks(typeOf(theme, cl).fontHrefs)}
 ${header(cl, base, page, C, pages)}
 <main>${body}</main>
 ${footer(cl, base, C, pages)}
-<script>${motionScript(cl, M)}</script>${C.bookOn && page === "book" ? `<script>${bookingWidgetJS(cl)}</script>` : ""}${ba.length && page === "home" ? `<script>${BEFORE_AFTER_JS}</script>` : ""}${hasGl ? `<script>${glScript(P, theme, M.gl)}</script>` : ""}${opts.track ? `<script>${hitScript(opts.track, base)}</script>` : ""}
+<script>${motionScript(cl, M)}</script>${logoOf(cl) ? `<script>${logoFitJS(".hd .brand img")}</script>` : ""}${C.bookOn && page === "book" ? `<script>${bookingWidgetJS(cl)}</script>` : ""}${ba.length && page === "home" ? `<script>${BEFORE_AFTER_JS}</script>` : ""}${hasGl ? `<script>${glScript(P, theme, M.gl)}</script>` : ""}${opts.track ? `<script>${hitScript(opts.track, base)}</script>` : ""}
 </body></html>`;
   // A preview link has to stay a preview link as you click around, or Services lands on "coming soon".
   const q = String(opts.query || "");

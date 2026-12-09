@@ -218,7 +218,7 @@ ok("the Website tab exists and is wired in", /\["website","Website"\]/.test(UI) 
 }
 ok("the client gets three preview links to choose from, built on the site's own preview key", /previewLink\(id\)/.test(tab) && /previewKey:w\.previewKey\|\|siteKey\(\)/.test(tab));
 ok("🔴 rewriting the words asks first, because it replaces his edits", /window\.confirm\("Rewrite all the website text\?/.test(tab));
-ok("hand edits go through the no-dash rule too", /save\(\{content:siteDeDash\(c\)/.test(tab));
+ok("hand edits go through the no-dash rule too", /const wp=\{content:siteDeDash\(c\)/.test(tab) && /website:\{\.\.\.w,\.\.\.wp\}/.test(tab));
 ok("the 'Try different animations' button stores a new motion seed and nothing else", /save\(\{motionSeed:Math\.random\(\)\.toString\(36\)\.slice\(2,10\)\}\)/.test(tab));
 
 if (fails.length) console.error(fails.map((f) => "  FAIL  " + f).join("\n"));

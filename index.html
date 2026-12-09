@@ -4587,7 +4587,7 @@ function LandingEditor({client,onUpdate}){
       const edit=(i,k,v)=>setP(ppl.map((x,j)=>j===i?{...x,[k]:v}:x));
       const mv=(i,d)=>{ const a=ppl.slice(), j=i+d; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; setP(a); };
       return <div>
-        <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.55,marginBottom:8}}>The people visitors will work with. It sits near the top of the page, above photos of the building. One person gets a big feature; two to four sit side by side.</div>
+        <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.55,marginBottom:8}}>The people visitors will work with. It sits near the top of the page, above photos of the building. One person gets a big feature; two to four sit side by side. Their website's About page shows the same people.</div>
         <div style={{fontSize:11,fontWeight:700,color:C.textDim,marginBottom:6}}>Section title</div>
         <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:6}}>{["Meet who you'll be working with","Meet the owner","Meet the team","Meet your doctor"].map(t=><button key={t} onClick={()=>up({peopleTitle:t})} style={b((draft.peopleTitle||"")===t)}>{t}</button>)}</div>
         <input value={draft.peopleTitle||""} onChange={e=>up({peopleTitle:e.target.value})} placeholder="Or type your own title" style={inp}/>
@@ -13450,7 +13450,7 @@ function WebsiteTab({client,onUpdate}){
 
   const svc=(content.services||[]);
   const E=edit||{};
-  const startEdit=()=>setEdit({brandName:w.brandName||"",brandColor:w.brandColor||"",headline:(content.hero||{}).headline||"",lineA:(content.hero||{}).lineA||"",lineB:(content.hero||{}).lineB||"",sub:(content.hero||{}).sub||"",button:(content.cta||{}).button||"",story:((content.about||{}).story||[]).join("\n\n"),services:svc.map(x=>({...x})),hours:w.hours||"",publicEmail:w.publicEmail||"",googleListingUrl:w.googleListingUrl||"",reviews:(w.reviews||[]).map(x=>({...x}))});
+  const startEdit=()=>setEdit({brandName:w.brandName||"",brandColor:w.brandColor||"",headline:(content.hero||{}).headline||"",lineA:(content.hero||{}).lineA||"",lineB:(content.hero||{}).lineB||"",sub:(content.hero||{}).sub||"",button:(content.cta||{}).button||"",story:((content.about||{}).story||[]).join("\n\n"),services:svc.map(x=>({...x})),people:(((client.landingPage||{}).people)||[]).map(x=>({...x})),peopleTitle:(client.landingPage||{}).peopleTitle||"",hours:w.hours||"",publicEmail:w.publicEmail||"",googleListingUrl:w.googleListingUrl||"",reviews:(w.reviews||[]).map(x=>({...x}))});
   // 🔴 TYPED SERVICES ARE REWORDED BEFORE THEY GO ON THE SITE (Bryson, 2026-12-09: "what's typed in is reworded to be clear
   // and look/sound better"). Save rewords any service he added or changed and puts it back in the editor to look at;
   // the second Save puts it on the site. Same services, same order, prices kept exactly. KB service-polish.
@@ -13474,7 +13474,12 @@ function WebsiteTab({client,onUpdate}){
     const c={...content,hero:{...(content.hero||{}),headline:E.headline,lineA:E.lineA,lineB:E.lineB,sub:E.sub},cta:{...(content.cta||{}),button:E.button},about:{...(content.about||{}),story:String(E.story||"").split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean)},services:(E.services||[]).filter(x=>x&&x.name&&x.name.trim())};
     const color=/^#[0-9a-f]{6}$/i.test(String(E.brandColor||"").trim())?E.brandColor.trim():"";
     const g=String(E.googleListingUrl||"").trim();
-    save({content:siteDeDash(c),brandName:E.brandName.trim(),brandColor:color,hours:E.hours.trim(),publicEmail:E.publicEmail.trim(),googleListingUrl:/^https:\/\//.test(g)?g:"",reviews:(E.reviews||[]).filter(r=>r&&r.name&&r.text).map(r=>({name:r.name.trim(),text:r.text.trim(),stars:Math.max(1,Math.min(5,Number(r.stars)||5))}))});
+    // The people are shared with their landing page (KB landing-people), so they are saved there, once.
+    const lp0=client.landingPage||{};
+    const ppl=(E.people||[]).map(x=>({photoPath:x.photoPath||"",name:leNoDash(x.name||"").trim(),role:leNoDash(x.role||"").trim(),bio:leNoDash(x.bio||"").trim()})).filter(x=>x.photoPath||x.name).slice(0,4);
+    const pplChanged=JSON.stringify(ppl)!==JSON.stringify(lp0.people||[])||leNoDash(E.peopleTitle||"").trim()!==(lp0.peopleTitle||"");
+    const wp={content:siteDeDash(c),brandName:E.brandName.trim(),brandColor:color,hours:E.hours.trim(),publicEmail:E.publicEmail.trim(),googleListingUrl:/^https:\/\//.test(g)?g:"",reviews:(E.reviews||[]).filter(r=>r&&r.name&&r.text).map(r=>({name:r.name.trim(),text:r.text.trim(),stars:Math.max(1,Math.min(5,Number(r.stars)||5))}))};
+    onUpdate&&onUpdate({...client,website:{...w,...wp},...(pplChanged?{landingPage:{...lp0,people:ppl,peopleTitle:leNoDash(E.peopleTitle||"").trim()}}:{})});
     setEdit(null); setMsg("✓ Saved.");
   };
   const F=(k,ph,area)=>area
@@ -13568,6 +13573,24 @@ function WebsiteTab({client,onUpdate}){
               <button onClick={()=>setEdit({...E,services:E.services.filter((_,j)=>j!==i)})} style={btn(false,false)}>✕</button>
             </div>))}
           <button onClick={()=>setEdit({...E,services:[...(E.services||[]),{name:"",blurb:"",detail:""}]})} style={{...btn(false,false),marginBottom:12}}>+ Add a service</button>
+          {/* 🔴 MEET THE DOCTOR (Bryson, 2026-12-09): the About page's "Meet who you'll be working with". Same people as the
+              landing page, so they are typed once. KB landing-people. */}
+          <div style={lbl}>Meet the doctor, owner or team (About page, shared with their landing page)</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:6}}>{["Meet who you'll be working with","Meet the owner","Meet the team","Meet your doctor"].map(t=><button key={t} onClick={()=>setEdit({...E,peopleTitle:t})} style={{...btn((E.peopleTitle||"")===t,false),padding:"6px 10px",fontSize:11.5}}>{t}</button>)}</div>
+          <input value={E.peopleTitle||""} onChange={e=>setEdit({...E,peopleTitle:e.target.value})} placeholder="Or type your own title" style={{...inp,marginBottom:8}}/>
+          {(()=>{ const pics=(client.mediaLibrary||[]).filter(m=>m&&m.url&&(m.category==="photo"||(m.category==="logo"&&m.both)));
+            const ppl=E.people||[]; const setP=(a)=>setEdit({...E,people:a.slice(0,4)}); const ed1=(i,k,v)=>setP(ppl.map((x,j)=>j===i?{...x,[k]:v}:x));
+            return <div style={{marginBottom:12}}>
+              {ppl.length===0&&<div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:8}}>No one added yet. Add the person customers will work with, pick their photo, and write a line or two about them.</div>}
+              {ppl.map((x,i)=><div key={i} style={{border:`1px solid ${C.border}`,borderRadius:10,padding:10,marginBottom:8}}>
+                <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>{pics.map(m=><button key={m.path||m.url} onClick={()=>ed1(i,"photoPath",m.path)} aria-label={`Use ${m.label||"this photo"}`} style={{padding:0,border:`2px solid ${x.photoPath===m.path?C.gold:"transparent"}`,borderRadius:8,background:"none",cursor:"pointer",lineHeight:0}}><img src={m.url} alt="" style={{width:46,height:46,objectFit:"cover",borderRadius:6}}/></button>)}</div>
+                <input value={x.name||""} onChange={e=>ed1(i,"name",e.target.value)} placeholder="Name, like Dr. Brendon Gibb" style={{...inp,marginBottom:6}}/>
+                <input value={x.role||""} onChange={e=>ed1(i,"role",e.target.value)} placeholder="Role, like Owner and chiropractor" style={{...inp,marginBottom:6}}/>
+                <textarea value={x.bio||""} onChange={e=>ed1(i,"bio",e.target.value)} rows={3} placeholder="A line or two about them (optional): experience, what they focus on, why people like working with them" style={{...inp,marginBottom:6,resize:"vertical"}}/>
+                <button onClick={()=>setP(ppl.filter((_,j)=>j!==i))} style={btn(false,false)}>Remove this person</button>
+              </div>)}
+              {ppl.length<4&&<button onClick={()=>setP([...ppl,{photoPath:"",name:"",role:"",bio:""}])} style={btn(false,false)}>+ Add a person</button>}
+            </div>; })()}
           <div style={lbl}>Hours (optional)</div>{F("hours","Mon to Fri, 8am to 6pm")}
           <div style={lbl}>Email shown on the site (optional)</div>{F("publicEmail","hello@theirbusiness.com")}
           <div style={lbl}>Their Google listing link, for "Read our reviews" (optional)</div>{F("googleListingUrl","https://maps.app.goo.gl/...")}

@@ -30,3 +30,19 @@ verified: 2026-12-07
 **Mirror:** the functions between `LOGO-CUTOUT-MIRROR-START/END` are copied into index.html and must match exactly. `tests/helpers/portal-script.mjs` imports `LOGO_CUTOUT_JS` because the portal literal interpolates it.
 
 **Test:** `tests/verify-logo-cutout.mjs` (51 checks): the pixel rules, the server record, every page using the cleaned copy, who may run it, and an end-to-end run in a real browser (white background cleaned and uploaded; navy panel left alone).
+
+## Websites too, and the logo fits its header (2026-12-09)
+**Ask (Bryson, Springbok's website, Showcase design, logo in a white box on a dark photo header):** "Remember for not only the
+landing pages but websites to that the logo shouldn't have a background and needs to fit in with the site and the look".
+- **Bug 1:** the website ran `httpsUrl()` (which rewrites spaces to %20) BEFORE `cleanLogo`, so the lookup against the
+  original address missed and the boxed original showed. `cleanLogo` now matches raw, URL-normalised and decoded forms.
+- **Bug 2:** landing page and website picked the logo in a different order (website: library first). Both now use
+  `logoSourceOf(cl, logoEntryOf(cl))`: landingPage.logo > brandLogo > library > brand.logoUrl > siteBrand.logo.
+- **Fit (`logoFitJS` + `LOGO_FIT_CSS`, both renderers):** in the visitor's browser a hidden crossOrigin copy is measured
+  (the visible img never asks for CORS, so a host without it can't blank the logo). Only acts on a see-through logo
+  (8%+ clear pixels): 25%+ dark ink on a header whose text is light -> flat white (`lg-w`); 25%+ light ink on a header with
+  dark text -> near black (`lg-k`). Rechecked on header class changes, scroll, transitions, and at 0.3/0.9/2s. A wide logo
+  (2.2:1+) hides the typed name beside it on websites (`lg-wide`), as the landing page already shows logo only.
+- Gotcha hit while building: regex escapes inside a template-literal script need `\\d`, not `\d` (it silently became `d`).
+- Test: tests/verify-logo-fit.mjs (44, browser: all four website designs x light/dark, kept-background logo untouched,
+  landing light/dark). verify-landing-motion excuses `.lg-wide>span` (script-only class).

@@ -1,5 +1,5 @@
 import { isLogoImg, isPhotoImg, logoEntryOf, subjectOf, isResultsPhoto } from "../lib/media-roles.mjs";
-import { cleanLogo } from "../lib/logo-cutout.mjs";
+import { logoSourceOf, logoFitJS, LOGO_FIT_CSS } from "../lib/logo-cutout.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { findPage, clientForPage } from "../lib/landing-pages-shared.mjs";
@@ -304,10 +304,9 @@ export function renderLandingPage(cl, opts = {}) {
   const hero = mediaHero || (lp.heroUrl ? { url: lp.heroUrl, category: "photo", path: "__web" } : null);
   // Their own logo: set on the page, uploaded (brandLogo, also set by the portal's Brand kit), in their library, or the
   // one on their current website (siteBrand). Only an https address is ever used.
-  const libLogo = [logoEntryOf(cl)].filter((m) => m && /^https:\/\//.test(String(m.url || ""))).map((m) => m.url)[0];
-  const siteLogo = cl.siteBrand && /^https:\/\//.test(String(cl.siteBrand.logo || "")) ? cl.siteBrand.logo : "";
-  // Its see-through copy when the OS has cleaned it (never a white box on a coloured header; KB logo-cutout).
-  const logoUrl = cleanLogo(cl, lp.logo || cl.brandLogo || libLogo || (cl.brand && /^https:\/\//.test(String(cl.brand.logoUrl || "")) ? cl.brand.logoUrl : "") || siteLogo || "");
+  // Their own logo, the same one their website shows (logoSourceOf: set on the page, uploaded, in their library, the
+  // brand record, their old website; only https), as its see-through copy when the OS has cleaned it (KB logo-cutout).
+  const logoUrl = logoSourceOf(cl, logoEntryOf(cl));
   const bullets = Array.isArray(lp.bullets) ? lp.bullets : [];
   // Their own number in hand-off mode: the tracking number dies with the rental.
   // 🔴 PHONE, FORM OR BOTH (Bryson, 2026-11-30; booking.mjs contactWaysOf, KB landing-contact-ways). Form only: the
@@ -525,7 +524,7 @@ a{color:inherit}
 .hdr .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px}
 .brandmark{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15.5px;color:${P.topName}}
 .dot{width:10px;height:10px;border-radius:3px;background:${P.brand};box-shadow:0 0 0 4px ${P.tint}}
-.blogo{height:30px;width:auto;max-width:180px;object-fit:contain;display:block}
+.blogo{height:30px;width:auto;max-width:180px;object-fit:contain;display:block}${LOGO_FIT_CSS}
 /* reviews */
 .revs{display:grid;gap:14px;grid-template-columns:1fr}
 .rev{background:${P.cardBg};border:1px solid ${P.border};border-radius:var(--r);padding:22px 20px}
@@ -1811,6 +1810,7 @@ ${formJS}
 ${MIX ? MIX_SPOT_JS : ""}
 })();
 <\/script>
+${logoUrl ? `<script>${logoFitJS(".hdr .blogo")}</script>` : ""}
 ${MIX && !useOverlay ? `<script>${backdropScript(cl, P.brand, P.mode === "dark", P.bg)}</script>` : ""}
 </body></html>`;
 }
