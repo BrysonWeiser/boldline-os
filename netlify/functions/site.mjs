@@ -19,6 +19,7 @@ import { setupOf } from "../lib/own-site-setup.mjs";
 import { cleanDomain, altHost, liveDomain, domainRequest, sitemapXML, robotsTXT } from "../lib/site-domain.mjs";
 import { lookupOnline, onlinePatch } from "../lib/online-facts.mjs";
 import { requestDone } from "../lib/edit-requests.mjs";
+import { polishServices } from "../lib/service-polish.mjs";
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -111,6 +112,13 @@ export default async (req) => {
         const { patch, filled } = onlinePatch(base, facts);
         return json({ ok: true, patch, filled, google: facts.google.ok ? { ...facts.google.place, hours: facts.google.hours, reviews: facts.google.reviews.length } : { why: facts.google.why } });
       } catch (e) { return json({ ok: false, error: "Looking them up didn't work just now. Try again in a minute." }, 502); }
+    }
+    // Typed services reworded for the website (KB service-polish). Read only: returns the wording, the OS saves it.
+    if (body.action === "polish-services") {
+      const items = Array.isArray(body.services) ? body.services.slice(0, 20) : String(body.services || "").slice(0, 4000);
+      const biz = { name: String(body.name || "").slice(0, 120), niche: String(body.niche || "").slice(0, 120) };
+      const out = await polishServices(items, biz);
+      return json({ ok: true, ...out });
     }
     // A change request from their portal marked done (KB edit-requests). Server side, because the request list is
     // server-owned: the portal adds to it while the OS is open, and an OS save must never erase a new one.
