@@ -132,6 +132,11 @@ automated.
 - **EVERY SERVICE AREA, EVERY TIME (Bryson, 2026-12-04: "make sure when listing the service areas that all of them are always
   included").** A line that names some of a client's towns names all of them; a list is never cut off. The AI writers are told
   so, and the pages fix any partial list as they render (`service-areas.mjs`, `verify-service-areas`). KB `service-areas`.
+- **A CLIENT'S LOGO NEVER SITS IN A BOX, ON ANY PAGE (Bryson, 2026-12-07 and 2026-12-09: "not only the landing pages but
+  websites to that the logo shouldn't have a background and needs to fit in with the site and the look").** Landing pages,
+  all website designs, emails and the portal show the cleaned see-through copy (unless he chose "Keep its background"),
+  both page types pick the SAME logo, and a logo that would vanish on its header (dark on dark, light on light) is shown in
+  one flat colour that reads. Enforced in a browser by `verify-logo-cutout` + `verify-logo-fit`. Details in KB `logo-cutout`.
 - **Never say "local businesses" — he serves businesses nationally/remotely (standing).**
   Applies to all public copy. See KB `linkedin-brand-presence`.
 - **ARIZONA TIME IS THE ONLY CLOCK — check it, never assume it (Bryson, 2026-08-31: "do you
