@@ -139,10 +139,43 @@ export const LOGO_CUTOUT_JS = [blCutout, blLogoUrls, blLogoMark, blLogoFix].map(
 export const logoUrlsOf = blLogoUrls;
 
 // The address to show for a logo: its cleaned copy when there is one and Bryson hasn't asked to keep the background.
+// 🔴 Found by Bryson, 2026-12-09 (Springbok's website showed the logo in a white box while the landing page didn't): the
+// website normalised the address (spaces to %20) BEFORE the lookup, so it never found the clean copy. Match both forms.
+const urlForms = (u) => { const a = String(u || ""); const out = [a]; try { out.push(new URL(a).toString()); } catch {} try { out.push(decodeURI(a)); } catch {} return out; };
 export function cleanLogo(cl, url) {
-  const e = url && cl && cl.logoClean && cl.logoClean[url];
+  const map = (cl && cl.logoClean) || {};
+  let e = null;
+  if (url) { const want = new Set(urlForms(url)); for (const k of Object.keys(map)) if (urlForms(k).some((f) => want.has(f))) { e = map[k]; break; } }
   return e && e.url && !e.keep && /^https:\/\//.test(e.url) ? e.url : url;
 }
+
+// THE ONE LOGO (Bryson, 2026-12-09: "not only the landing pages but websites too ... the logo shouldn't have a background
+// and needs to fit in with the site and the look"). The landing page and the website used to pick from the same places in
+// a different order, so they could show two different files. Both use this: set on the page, uploaded, in the library,
+// in the brand record, on their old website. Only https. Returns the address to SHOW (the clean copy when there is one).
+export function logoSourceOf(cl, lib) {
+  const c = cl || {}, h = (u) => (/^https:\/\//.test(String(u || "")) ? String(u) : "");
+  return h(cleanLogo(c, h((c.landingPage || {}).logo) || h(c.brandLogo) || h(lib && lib.url) || h((c.brand || {}).logoUrl) || h((c.siteBrand || {}).logo)));
+}
+
+// A LOGO THAT FITS THE HEADER IT SITS ON. Runs in the visitor's browser on the finished page. A dark logo on a dark header
+// (or a light one on a light header) disappears once its box is gone, so it is shown in one flat colour that reads:
+// white on dark, near black on light. A wide logo already spells the name, so the typed name beside it is hidden.
+// Reads the logo through a SEPARATE image with crossOrigin, so a logo hosted without CORS still shows and is simply left
+// as it is. The header's own text colour says whether it sits on dark or light, rechecked when it changes on scroll.
+// No // comments inside: this ships to the client's own domain (KB preview-safety).
+export const logoFitJS = (sel) => `(function(){var im=document.querySelector(${JSON.stringify(sel)});if(!im)return;var wrap=im.parentNode,tone=null;
+function lum(c){var m=String(c).match(/\\d+(\\.\\d+)?/g);if(!m)return 1;return (0.2126*m[0]+0.7152*m[1]+0.0722*m[2])/255;}
+function fit(){if(tone===null)return;var darkBar=lum(getComputedStyle(wrap).color)>0.6;
+im.classList.toggle('lg-w',tone==='dark'&&darkBar);im.classList.toggle('lg-k',tone==='light'&&!darkBar);}
+function shape(){if(im.naturalWidth&&im.naturalHeight&&im.naturalWidth/im.naturalHeight>=2.2&&wrap)wrap.classList.add('lg-wide');}
+if(im.complete)shape();else im.addEventListener('load',shape);
+var p=new Image();p.crossOrigin='anonymous';p.onload=function(){try{var w=64,h=Math.max(8,Math.round(64*p.naturalHeight/Math.max(1,p.naturalWidth)));var cv=document.createElement('canvas');cv.width=w;cv.height=h;var x=cv.getContext('2d');x.drawImage(p,0,0,w,h);var d=x.getImageData(0,0,w,h).data,n=0,see=0,dk=0,lt=0;
+for(var i=0;i<d.length;i+=4){if(d[i+3]<40){see++;continue;}var l=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])/255;n++;if(l<0.3)dk++;if(l>0.85)lt++;}
+if(!n||see<(n+see)*0.08)return;tone=dk/n>=0.25?'dark':lt/n>=0.25?'light':'mid';fit();
+var bar=im.closest('header,.hd,.hdr')||wrap;if(window.MutationObserver){var mo=new MutationObserver(fit);[bar,document.body,document.documentElement].forEach(function(el){mo.observe(el,{attributes:true,attributeFilter:['class','style','data-theme']});});}wrap.addEventListener('transitionend',fit);document.addEventListener('scroll',fit,{passive:true});[300,900,2000].forEach(function(t){setTimeout(fit,t);});}catch(e){}};
+p.src=im.currentSrc||im.src;})();`;
+export const LOGO_FIT_CSS = `.lg-w{filter:brightness(0) invert(1)}.lg-k{filter:brightness(0) opacity(.86)}.lg-wide>span{display:none}`;
 
 // What the server records. `rowId` is the client's row (their storage folder). Returns { next, dropped } or { error }.
 export function applyLogoClean(cl, rowId, body, urlOf, now = new Date()) {

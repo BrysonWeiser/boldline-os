@@ -1,0 +1,84 @@
+// A logo fits the header it sits on, on websites AND landing pages, measured in a real browser (KB logo-cutout).
+// Bryson, 2026-12-09, Springbok's website showing its logo in a white box: "Remember for not only the landing pages but
+// websites to that the logo shouldn't have a background and needs to fit in with the site and the look".
+import { createRequire } from "node:module";
+import zlib from "node:zlib";
+let chromium = null;
+try { ({ chromium } = createRequire(import.meta.url)("/opt/node22/lib/node_modules/playwright")); } catch {}
+if (!chromium) { console.log("verify-logo-fit: skipped, no browser in this environment"); process.exit(0); }
+const { renderSite } = await import("../netlify/lib/site-render.mjs");
+const { renderLandingPage } = await import("../netlify/functions/landing.mjs");
+const { LANDING_DEMOS } = await import("../scripts/site-showcase-demo.mjs");
+const { cleanLogo, logoSourceOf } = await import("../netlify/lib/logo-cutout.mjs");
+
+let pass = 0, fail = 0;
+const ok = (n, c, why = "") => { if (c) pass++; else { fail++; console.log("  FAIL ", n, why ? `(${why})` : ""); } };
+
+// A real PNG: a black wordmark (4:1) on a see-through background, or a white box (opaque) version.
+const crc = (buf) => { let c = ~0; for (const b of buf) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return ~c >>> 0; };
+const chunk = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]); const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const c = Buffer.alloc(4); c.writeUInt32BE(crc(b)); return Buffer.concat([l, b, c]); };
+const png = (w, h, px) => { const rows = []; for (let y = 0; y < h; y++) { const r = [0]; for (let x = 0; x < w; x++) r.push(...px(x, y)); rows.push(Buffer.from(r)); }
+  const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 6;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("IDAT", zlib.deflateSync(Buffer.concat(rows))), chunk("IEND", Buffer.alloc(0))]); };
+const ink = (x, y) => (y > 8 && y < 32 && x % 20 < 12);
+const CLEAR = png(160, 40, (x, y) => (ink(x, y) ? [10, 10, 10, 255] : [0, 0, 0, 0]));
+const BOXED = png(160, 40, (x, y) => (ink(x, y) ? [10, 10, 10, 255] : [255, 255, 255, 255]));
+const ORIG = "https://x.supabase.co/storage/v1/object/public/m/c1/logo/Springbok Logo.png";
+const CLEAN = "https://x.supabase.co/storage/v1/object/public/m/c1/logo-clean/a.png";
+
+// 1. The clean copy is found even when the address is written differently (the Springbok bug).
+const cl0 = { logoClean: { [ORIG]: { url: CLEAN } } };
+ok("🔴 clean copy found for an address with spaces written as %20", cleanLogo(cl0, ORIG.replace(/ /g, "%20")) === CLEAN);
+ok("clean copy found as typed", cleanLogo(cl0, ORIG) === CLEAN);
+ok("Keep its background is still respected", cleanLogo({ logoClean: { [ORIG]: { url: CLEAN, keep: true } } }, ORIG) === ORIG);
+// 2. One logo: landing page and website pick the same file.
+const two = { brandLogo: "https://a.co/brand.png", mediaLibrary: [{ category: "logo", url: "https://a.co/lib.png", path: "l" }] };
+ok("🔴 the uploaded logo wins over the library's first logo, for both", logoSourceOf(two, two.mediaLibrary[0]) === "https://a.co/brand.png");
+
+// 3. In a browser.
+const d = LANDING_DEMOS.find((x) => x.slug === "car-detailing").demo;
+const withLogo = (extra = {}) => ({ ...d, brandLogo: ORIG, logoClean: { [ORIG]: { url: CLEAN } }, mediaLibrary: [...(d.mediaLibrary || [])], ...extra });
+const b = await chromium.launch();
+const open = async (html, w, serve = CLEAN, body = CLEAR) => {
+  const p = await b.newPage({ viewport: { width: w, height: 900 } });
+  await p.route("https://x.supabase.co/**", (r) => r.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: r.request().url() === serve ? body : body }));
+  await p.route(/^https:\/\/(?!x\.supabase\.co).*/, (r) => r.abort());
+  await p.setContent(html, { waitUntil: "load" }); await p.waitForTimeout(2300); return p;
+};
+for (const th of ["showcase", "cinematic", "editorial", "aurora"]) {
+  for (const mode of ["dark", "light"]) {
+    const html = renderSite(withLogo({ website: { ...d.website, theme: th, mode } }), "home", { base: "https://boldlinemedia.netlify.app/site/x", theme: th });
+    ok(`${th}/${mode}: the website shows the clean copy, not the boxed original`, html.includes(CLEAN) && !html.includes("Springbok Logo"));
+    const p = await open(html, 390);
+    const r = await p.evaluate(() => { const im = document.querySelector(".hd .brand img"); const a = im.closest("a"); const span = a.querySelector("span");
+      const m = String(getComputedStyle(a).color).match(/\d+/g).map(Number); const textLight = (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 > 0.6;
+      return { w: im.classList.contains("lg-w"), k: im.classList.contains("lg-k"), filter: getComputedStyle(im).filter, textLight, nameHidden: !span || getComputedStyle(span).display === "none", sideways: document.documentElement.scrollWidth - innerWidth }; });
+    ok(`🔴 ${th}/${mode}: a black logo on a dark header turns white, on a light one stays as it is`, r.textLight ? (r.w && /invert/.test(r.filter)) : (!r.w && !r.k), JSON.stringify(r));
+    ok(`${th}/${mode}: a wide logo already says the name, so the typed name beside it is hidden`, r.nameHidden, JSON.stringify(r));
+    ok(`${th}/${mode}: no sideways scroll`, r.sideways <= 0);
+    await p.close();
+  }
+}
+// A logo that still has its box (kept on purpose, or never cleaned) is left exactly as it is.
+{ const html = renderSite({ ...d, brandLogo: ORIG, website: { ...d.website, theme: "showcase", mode: "dark" } }, "home", { base: "https://boldlinemedia.netlify.app/site/x", theme: "showcase" });
+  const p = await open(html, 390, ORIG, BOXED);
+  const r = await p.evaluate(() => { const im = document.querySelector(".hd .brand img"); return im.className; });
+  ok("a logo with a solid background (kept on purpose) is never recoloured", !/lg-w|lg-k/.test(r), r); await p.close(); }
+// A logo host without CORS must never break the visible logo: only the hidden measuring copy asks for CORS.
+{ const html = renderSite(withLogo({ website: { ...d.website, theme: "showcase", mode: "dark" } }), "home", { base: "https://boldlinemedia.netlify.app/site/x", theme: "showcase" });
+  const tag = (html.match(/<img[^>]*class="?[^"]*"?[^>]*>|<a[^>]*class="brand"[^>]*>[\s\S]*?<\/a>/) || [""])[0];
+  ok("the visible logo never asks for CORS (a host without it would blank the logo)", !/<a[^>]*class="brand"[^>]*>[^]*?crossorigin/i.test(html.slice(html.indexOf('class="brand"') - 200, html.indexOf('class="brand"') + 600))); }
+// Landing page: same logo, same rule.
+for (const dark of [false, true]) {
+  const html = renderLandingPage(withLogo({ landingPage: { ...(d.landingPage || {}), logo: ORIG, headline: "H", subheadline: "S", design: { ...((d.landingPage || {}).design || {}), background: dark ? "dark" : "clean" } } }));
+  ok(`landing (${dark ? "dark" : "light"}): shows the clean copy (resized address)`, html.includes("logo-clean/a.png") && !html.includes("Springbok Logo"));
+  ok("landing: the fit script carries no // comment (it ships to the client's domain)", !/[^:]\/\/ /.test((html.match(/<script>\(function\(\)\{var im=[\s\S]*?<\/script>/) || [""])[0]));
+  const p = await open(html, 390);
+  const r = await p.evaluate(() => { const im = document.querySelector(".hdr .blogo"); const m = String(getComputedStyle(im.parentNode).color).match(/\d+/g).map(Number);
+    return { w: im.classList.contains("lg-w"), textLight: (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 > 0.6 }; });
+  ok(`landing (${dark ? "dark" : "light"}): a black logo is white on a dark header, untouched on a light one`, r.textLight === r.w, JSON.stringify(r));
+  await p.close();
+}
+await b.close();
+console.log(fail ? `\n✗ verify-logo-fit: ${pass} passed, ${fail} FAILED` : `✓ verify-logo-fit: ${pass} checks passed`);
+process.exit(fail ? 1 : 0);

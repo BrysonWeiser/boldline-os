@@ -163,7 +163,8 @@ const keyframesIn = (css) => parseRules(css).filter((r) => r.kind === "keyframes
     if (r.kind !== "rule") continue;
     if (!/(?:^|;)\s*(?:opacity\s*:\s*0(?![.\d])|visibility\s*:\s*hidden|display\s*:\s*none)/.test(r.body)) continue;
     const sel = r.sel;
-    const excused = /(^|,)\s*\.js\s/.test(sel) || /::/.test(sel) || /\.(err|thanks|mcta|hdr-cta)\b/.test(sel);
+    const excused = /(^|,)\s*\.js\s/.test(sel) || /::/.test(sel) || /\.(err|thanks|mcta|hdr-cta)\b/.test(sel)
+      || sel === ".lg-wide>span";   // only a script ever adds .lg-wide (a wide logo already spells the name; KB logo-cutout), so without script nothing hides
     ok(`nothing rests hidden: ${sel}`, excused, "hides content with no .js gate and no safety net behind it");
   }
 }

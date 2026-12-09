@@ -51,7 +51,7 @@ a{color:inherit;text-decoration:none}
 .hd.solid{background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);border-bottom:1px solid var(--line)}
 .hd.hide{transform:translateY(-100%)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:-.01em;margin-right:auto}
-.brand img{height:34px;width:auto;border-radius:6px}
+.brand img{height:34px;width:auto;max-width:min(60vw,280px);object-fit:contain;transition:filter .3s}.lg-w{filter:brightness(0) invert(1)}.lg-k{filter:brightness(0) opacity(.86)}.lg-wide>span{display:none}
 .nav{display:flex;gap:26px;font-size:14.5px;font-weight:500}
 .nav a{position:relative;color:var(--mute);transition:color .25s}
 .nav a:hover,.nav a[aria-current]{color:var(--ink)}
@@ -122,6 +122,7 @@ html.js .fill .w.lit{opacity:1}
 .ph img{width:100%;height:100%;object-fit:cover}
 .split{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(28px,5vw,80px);align-items:center}
 @media(max-width:880px){.split{grid-template-columns:minmax(0,1fr)}}
+.ppl .eyebrow{color:var(--ac);font-weight:600;letter-spacing:.02em;margin-bottom:10px}.ppl-role{color:var(--ac);font-weight:600;margin:6px 0 12px}.ppl .split h2{font-size:clamp(30px,4vw,50px);line-height:1.05}.ppl .split>.ph{width:100%;max-width:520px;justify-self:center}.ppl-card .ph img,.ppl .split>.ph img{object-position:50% 25%}
 /* A long email or street address must wrap, not widen the column past a small phone's edge. */
 .split>*{min-width:0}
 .info dd,.ft a,.ft p{overflow-wrap:anywhere}
@@ -416,6 +417,7 @@ var b=document.querySelector('.bl-mode');if(b)b.addEventListener('click',functio
 <main><section class="hero page-hero"><div class="wrap copy"><span class="eyebrow rv"><i></i>About us</span>
 <h1 class="disp hl" style="margin-top:22px"><span class="ln"><span>Built on finishing</span></span> <span class="ln"><span>the <span class="mk">list</span></span></span></h1></div></section>
 <section class="sec"><div class="wrap"><p class="fill">Most people don&#39;t need a contractor. They need someone reliable who shows up and gets through the list.</p></div></section>
+
 <section class="sec" style="padding-top:0"><div class="wrap split"><div class="ph rv" style="aspect-ratio:5/4"><img src="/img/sample/handy-1249611.jpg" alt="Drilling into a floor" loading="lazy" decoding="async"></div><div><p class="rv" style="font-size:19px;margin-bottom:18px">That&#39;s the whole idea.</p><p class="rv" style="color:var(--mute)">Proudly serving Mesa, AZ.</p></div></div></section>
 <section class="sec"><div class="wrap grid g3"><div class="card rv d0"><span class="tick"></span><h3>Fixed prices</h3><p>You get the price before we start.</p></div><div class="card rv d1"><span class="tick"></span><h3>On time</h3><p>And if something changes, we call you first.</p></div><div class="card rv d2"><span class="tick"></span><h3>Clean up included</h3><p>We leave the room the way we found it, minus the problem.</p></div></div></section>
 <section class="sec"><div class="wrap"><div class="ctab rv"><span class="glow" style="right:-120px;top:-160px"></span>
