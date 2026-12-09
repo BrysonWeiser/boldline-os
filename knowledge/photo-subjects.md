@@ -57,3 +57,16 @@ When he hand-picks building photos for the gallery, the building photos he left 
 the same title right below. Now, if the gallery already shows every kind of photo the leftovers are, the separate
 "Team and building photos" section is skipped (what he left out stays out). A trade's "results" gallery plus its
 "inside" photos still get two sections, since they're different. Pinned in verify-photo-subjects.
+
+## Every photo shows on phones (2026-12-09, Springbok: "I have 5 photos I want to show but it's only showing the 4")
+
+- Since 2026-12-01 ("two columns and not have one randomly in the middle for mobile") the landing CSS HID the odd last
+  gallery photo below 720px (`.gal.g3>:last-child,.gal.g5>:last-child{display:none}`), so a client with 3 or 5 photos
+  silently lost one on every phone, which is what visitors mostly use.
+- Now on phones the odd last photo spans both columns (`grid-column:1/-1`) as a 16:9 banner under the two-by-two rows:
+  still two columns, nothing alone in the middle, nothing hidden. From 720px it is reset to a normal tile
+  (`grid-column:auto`, `aspect-ratio:var(--galr)`), so tablets/laptops are unchanged (3 + 2 centred for five).
+- Tests: verify-landing-grid (every photo shows AND the odd one spans the row, at every width; mutations for hiding it
+  again and dropping the span), verify-photo-subjects, verify-landing-motion (the old hide exemption removed),
+  verify-gallery-uniform (fails if any photo is hidden; the full-width last tile is the one tile allowed another shape).
+  Marketing sample landing pages rebuilt. Same precedent as the website builder's odd last card going full width 16:9.

@@ -341,33 +341,38 @@ const classesOf = (html, wrap) => {
       const rows = Math.ceil(shown / cols);
       const last = shown - (rows - 1) * cols;
       if (!(cols > 1 && rows > 1 && last === 1)) continue;
-      // 🔴 A lone trailing photo exists at this width. Bryson, 2026-12-01, overriding the centred version: "they should
-      // be in two columns and not have one randomly in the middle for mobile". So on a phone the last one is left off.
-      // Resolved the same way the browser does: last matching rule wins.
-      let hidden = false;
+      // 🔴 A lone trailing photo exists at this width. Bryson, 2026-12-01: "they should be in two columns and not have
+      // one randomly in the middle for mobile"; and 2026-12-09 (Springbok): "I have 5 photos I want to show but it's only
+      // showing the 4". So it must SHOW and run the full width of the row. Resolved the way the browser does: last
+      // matching rule wins.
+      let span = false, hidden = false;
       for (const r of parseRules(css)) {
         if (!mediaApplies(r.media, w)) continue;
         const sel = r.sel.split(",").map((x) => x.trim());
-        if (!sel.some((x) => classes.every((c) => x.includes("." + c) || c === "gal") && /:last-child/.test(x) && x.includes("." + classes[1]))) continue;
-        hidden = /display:\s*none/.test(r.body);
+        if (!sel.some((x) => classes.every((c) => x.includes("." + c) || c === "gal") && /:last-child$/.test(x) && x.includes("." + classes[1]))) continue;
+        if (/display:\s*none/.test(r.body)) hidden = true;
+        if (/display:\s*block/.test(r.body)) hidden = false;
+        if (/grid-column:/.test(r.body)) span = /grid-column:\s*1\s*\/\s*-1/.test(r.body);
       }
-      ok(`gallery ${shown} @${w}: no lone photo, the rows stay two by two`, hidden,
-        `${shown} photos in ${cols} columns leaves one alone in the middle`);
+      ok(`gallery ${shown} @${w}: every photo shows`, !hidden, `${shown} photos chosen, the last one is hidden`);
+      ok(`gallery ${shown} @${w}: the odd last photo fills the row, never alone in the middle`, span,
+        `${shown} photos in ${cols} columns leaves one alone`);
     }
   }
 
-  // 🔴 BREAK IT ONCE. Without the rule the odd photo sits alone under the rest.
-  const css = styleOf(gal(3));
-  const stripped = css.replace(/\.gal\.g3>:last-child,\.gal\.g5>:last-child\{display:none\}/, "");
-  ok("the even-rows rule exists to be removed", stripped !== css);
-  ok("caught: the lone photo comes back",
-    !/\.gal\.g3>:last-child[^}]*display:none/.test(stripped.replace(/@media[^{]*\{[^@]*$/, "")),
-    "three photos would leave the third alone again with nothing to say so");
+  // 🔴 BREAK IT TWICE. Hiding it again, or dropping the full-width rule, must both be caught.
+  const css = styleOf(gal(5));
+  const rule = ".gal.g3>:last-child,.gal.g5>:last-child{grid-column:1/-1}";
+  ok("the full-width rule exists to be removed", css.includes(rule));
+  ok("caught: hiding the fifth photo on phones again", !css.replace(rule, ".gal.g3>:last-child,.gal.g5>:last-child{display:none}").includes(rule)
+    && /\{display:none\}/.test(css.replace(rule, ".gal.g3>:last-child,.gal.g5>:last-child{display:none}")));
+  ok("caught: the lone photo comes back without the rule", !css.replace(rule, "").includes("grid-column:1/-1}"));
+  ok("the full-width photo gets a wide shape on phones", css.includes(".gal.g3>:last-child img,.gal.g5>:last-child img{aspect-ratio:16/9}"));
 
-  // And every photo comes back where three go across.
-  ok("all the photos come back at the width where three fit across",
-    /@media\(min-width:720px\)[^@]*\.gal\.g3>:last-child,\.gal\.g5>:last-child\{display:block;grid-column:auto/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")),
-    "a tablet or laptop would lose a photo it has room for");
+  // And it goes back to a normal tile where three go across.
+  ok("tablets and laptops put it back in the row of three",
+    /@media\(min-width:720px\)[^@]*\.gal\.g3>:last-child,\.gal\.g5>:last-child\{display:block;grid-column:auto[^}]*\}\.gal\.g3>:last-child img,\.gal\.g5>:last-child img\{aspect-ratio:var\(--galr,1\.333\)\}/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")),
+    "a tablet or laptop would keep a stretched photo");
 }
 
 console.log(fail ? `\n✗ landing grid: ${pass} passed, ${fail} FAILED` : `✓ landing grid: ${pass} checks passed`);

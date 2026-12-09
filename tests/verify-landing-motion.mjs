@@ -163,8 +163,7 @@ const keyframesIn = (css) => parseRules(css).filter((r) => r.kind === "keyframes
     if (r.kind !== "rule") continue;
     if (!/(?:^|;)\s*(?:opacity\s*:\s*0(?![.\d])|visibility\s*:\s*hidden|display\s*:\s*none)/.test(r.body)) continue;
     const sel = r.sel;
-    const excused = /(^|,)\s*\.js\s/.test(sel) || /::/.test(sel) || /\.(err|thanks|mcta|hdr-cta)\b/.test(sel)
-      || sel === ".gal.g3>:last-child,.gal.g5>:last-child";   // layout, not motion: a phone shows an even number of photos (2026-12-01)
+    const excused = /(^|,)\s*\.js\s/.test(sel) || /::/.test(sel) || /\.(err|thanks|mcta|hdr-cta)\b/.test(sel);
     ok(`nothing rests hidden: ${sel}`, excused, "hides content with no .js gate and no safety net behind it");
   }
 }

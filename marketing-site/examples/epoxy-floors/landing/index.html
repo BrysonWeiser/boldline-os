@@ -143,11 +143,14 @@ a{color:inherit}
    all stack single-column at this width and cannot.
    Centred at exactly one column wide, so it stays the same size as the two above it
    rather than stretching to fill the row, which would be a different kind of wrong. */
-/* PHONES SHOW AN EVEN NUMBER, TWO BY TWO (Bryson, 2026-12-01, overriding the centred
-   lone photo: "they should be in two columns and not have one randomly in the middle for
-   mobile"). With an odd count the last photo is left off on a phone only; tablets and
-   laptops still show every one. */
-.gal.g3>:last-child,.gal.g5>:last-child{display:none}
+/* PHONES: TWO COLUMNS, AND EVERY PHOTO SHOWS (Bryson, 2026-12-01: "they should be in two
+   columns and not have one randomly in the middle for mobile"; then 2026-12-09, Springbok:
+   "I have 5 photos I want to show but it's only showing the 4"). The odd last photo used to
+   be hidden on phones. Now it runs the full width of both columns in a wide shape, so the
+   rows stay two by two, nothing sits alone in the middle, and nothing he chose goes missing.
+   Tablets and laptops reset it below. */
+.gal.g3>:last-child,.gal.g5>:last-child{grid-column:1/-1}
+.gal.g3>:last-child img,.gal.g5>:last-child img{aspect-ratio:16/9}
 .gitem{overflow:hidden;border-radius:var(--r);background:#151518}
 .gal{align-items:start}.gitem img{width:100%;height:auto;display:block;transition:transform .5s ease}.gal .gitem img{aspect-ratio:var(--galr,1.333);object-fit:cover}
 .gitem:hover img{transform:scale(1.06)}
@@ -328,7 +331,7 @@ a{color:inherit}
    .reveal needs its own line: it is the only thing here whose resting state is invisible,
    so removing its transition alone would freeze it hidden forever. */
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.js .reveal{opacity:1!important;translate:none!important}}
-@media(min-width:720px){.bene.g2,.benum.g2,.bene.g4,.benum.g4{grid-template-columns:repeat(2,1fr)}.bene.g3,.benum.g3,.bene.g5,.benum.g5{grid-template-columns:repeat(3,1fr)}.steps{grid-template-columns:repeat(3,1fr)}.gal{grid-template-columns:repeat(3,1fr)}.revs{grid-template-columns:repeat(3,1fr)}.gal.g1{grid-template-columns:1fr}.gal.g2,.gal.g4{grid-template-columns:repeat(2,1fr)}.gal.g3,.gal.g5{grid-template-columns:repeat(3,1fr)}.gal.g3>:last-child,.gal.g5>:last-child{display:block;grid-column:auto;justify-self:stretch;width:auto}.gal.g5{grid-template-columns:repeat(6,1fr)}.gal.g5>*,.gal.g5>:last-child{grid-column:span 2}.gal.g5>:nth-child(4){grid-column:2/span 2}}
+@media(min-width:720px){.bene.g2,.benum.g2,.bene.g4,.benum.g4{grid-template-columns:repeat(2,1fr)}.bene.g3,.benum.g3,.bene.g5,.benum.g5{grid-template-columns:repeat(3,1fr)}.steps{grid-template-columns:repeat(3,1fr)}.gal{grid-template-columns:repeat(3,1fr)}.revs{grid-template-columns:repeat(3,1fr)}.gal.g1{grid-template-columns:1fr}.gal.g2,.gal.g4{grid-template-columns:repeat(2,1fr)}.gal.g3,.gal.g5{grid-template-columns:repeat(3,1fr)}.gal.g3>:last-child,.gal.g5>:last-child{display:block;grid-column:auto;justify-self:stretch;width:auto}.gal.g3>:last-child img,.gal.g5>:last-child img{aspect-ratio:var(--galr,1.333)}.gal.g5{grid-template-columns:repeat(6,1fr)}.gal.g5>*,.gal.g5>:last-child{grid-column:span 2}.gal.g5>:nth-child(4){grid-column:2/span 2}}
 /* Four cards open out to a single row of four only when the container is genuinely wide
    enough to keep them readable. This block MUST stay after the 720px one: same specificity,
    so source order decides, and put earlier it loses and never applies at all. Numbered
