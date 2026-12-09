@@ -1,0 +1,19 @@
+---
+name: domain-registrars
+topic: Website
+task: get a website client's domain pointed at their new site when their registrar has no invite or delegate access (Hover), and which registrars do
+keywords: [hover, hover.com, delegate access, domain access, dns records, A record, CNAME www, nameservers, screen share, registrar, springbok domain]
+status: verified
+summary: Hover has no delegate access or team members (checked against Hover's support pages 2026-12-09), so the OS's default "invite us to your domain account" message doesn't work for a Hover domain. Recommended - a 10 minute screen-share where the client clicks; fallback - the domain card's "Can't get access? Copy the records for them" message. Never ask for the client's registrar password. Springbok Wellness bought springbokwellness.com at Hover.
+verified: 2026-12-09
+---
+
+**Ask (Bryson, 2026-12-09):** "for springbok wellness to give me the access to their domain they bought their domain from hover.com. Give me a step by step on how to do it".
+
+**Hover:** no way to invite another person into an account (support pages describe only a support-assisted "domain push" between accounts, which moves the domain and is NOT what we want: the domain stays in the client's name). DNS can be edited in Hover only when the domain uses Hover's nameservers; otherwise it lives wherever the nameservers point (Wix, Squarespace, Cloudflare...).
+
+**Steps given (Hover):** Sign In -> click the domain -> DNS tab -> edit or add an A record, host @, value from the OS message -> edit or add a CNAME, host www, value from the OS message -> never touch MX (email) -> wait up to a few hours; the OS domain card shows it live.
+
+**Registrars WITH an invite:** GoDaddy (Delegate Access), Namecheap (Share Access), Squarespace Domains (permissions), Cloudflare (Members). The OS access message fits those.
+
+**Possible improvement (not built):** a registrar picker on the domain card that swaps the message for Hover-style registrars automatically.
