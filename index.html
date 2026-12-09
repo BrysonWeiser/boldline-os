@@ -12639,6 +12639,7 @@ const wnOnlineTried=new Set();
 function WebsiteNeedsCard({client,onUpdate}){
   const [msg,setMsg]=useState(""); const [open,setOpen]=useState(null);
   const [look,setLook]=useState(""); const [ed,setEd]=useState(null); const [nr,setNr]=useState(null);
+  const [sv,setSv]=useState(""); const [svUndo,setSvUndo]=useState(null);
   const shown=!client.internal&&(wdAgreementLive(client)||isWebsiteOnly(client))&&!(client.website&&client.website.published&&wdDeal(client).launchedAt);
   const fill=async()=>{ setLook("busy");
     try{ const w=client.website||{};
@@ -12663,6 +12664,26 @@ function WebsiteNeedsCard({client,onUpdate}){
     area:{val:cs0.serviceArea||WN_S(wi.area),save:(v)=>({...client,campaignSetup:{...cs0,serviceArea:v.trim()}}),rows:2,ph:"Every town or area they serve"},
     hours:{val:wv.hours||WN_S(wi.hours),save:(v)=>({...client,website:{...wv,hours:v.trim()}}),rows:2,ph:"e.g. Mon to Fri 9am to 5pm; Sat 9am to 1pm"},
     contact:{val:[client.businessPhone,wv.publicEmail||client.email].filter(Boolean).join("\n"),save:(v)=>{ const [ph,em]=String(v).split("\n").map(x=>x.trim()); return {...client,businessPhone:ph||"",...(WN_S(client.email)?{}:{email:em||""}),website:{...wv,publicEmail:em||""}}; },rows:2,ph:"Phone on the first line\nEmail on the second"} };
+  // 🔴 SERVICES ARE REWORDED AS THEY'RE SAVED (Bryson, 2026-12-09: "what's typed in is reworded to be clear and look/sound
+  // better"). Same services, same order, every price kept. If the website is already built its service cards change too,
+  // because that is what he expects typing here to do. "Use my wording" puts back exactly what he typed. KB service-polish.
+  const saveServices=async(val)=>{
+    const typed=String(val||"").trim(); setEd(null); setSvUndo(null);
+    if(!typed){ onUpdate({...client,services:""}); setSv(""); return; }
+    setSv("busy");
+    try{ const d=await osSiteCall({action:"polish-services",services:typed,name:client.name||"",niche:client.niche||""});
+      const list=Array.isArray(d.services)?d.services:[];
+      const lines=list.map(x=>x.price?`${x.name}, ${x.price}`:x.name).join("\n")||typed;
+      const w0=client.website||{}, c0=w0.content;
+      const onSite=!!(d.reworded&&c0&&Array.isArray(c0.services)&&list.length);
+      onUpdate({...client,services:lines,...(onSite?{website:{...w0,content:{...c0,services:list.map(x=>({name:x.name,blurb:x.blurb,detail:x.detail}))}}}:{})});
+      setSvUndo({typed,siteBefore:onSite?c0.services:null});
+      setSv(d.reworded?`✓ Reworded so they read well${onSite?", and updated on their website":""}.`:"✓ Saved and tidied. The rewording wasn't available just now, so the website build will word them.");
+    }catch(e){ onUpdate({...client,services:typed}); setSv("Saved as you typed it. "+e.message); }
+  };
+  const undoServices=()=>{ if(!svUndo) return; const w0=client.website||{}, c0=w0.content;
+    onUpdate({...client,services:svUndo.typed,...(svUndo.siteBefore&&c0?{website:{...w0,content:{...c0,services:svUndo.siteBefore}}}:{})});
+    setSvUndo(null); setSv("✓ Back to exactly what you typed."); };
   const portalUrl=client.portalToken?`${window.location.origin}/portal?token=${client.portalToken}`:"";
   const copy=async()=>{ const t=wnMessage(client,{portalUrl}); try{ await navigator.clipboard.writeText(t); setMsg("✓ Copied. Paste it into a text or email to them."); }catch(e){ setMsg(t); } };
   const pct=Math.round(ns.done/Math.max(1,ns.total)*100);
@@ -12693,10 +12714,11 @@ function WebsiteNeedsCard({client,onUpdate}){
             {ans&&isOpen&&<div style={{marginTop:5,padding:"8px 10px",borderRadius:8,background:C.bg3,border:`1px solid ${C.border}`,fontSize:12,color:C.textDim,lineHeight:1.55,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{ans}</div>}
             {onUpdate&&editable[i.id]&&(ed&&ed.id===i.id
               ?<div style={{marginTop:6}}><textarea value={ed.val} onChange={e=>setEd({...ed,val:e.target.value})} rows={editable[i.id].rows} placeholder={editable[i.id].ph} style={{...inp,width:"100%",resize:"vertical",fontSize:12}}/>
-                <div style={{display:"flex",gap:7,marginTop:6}}><button onClick={()=>{ onUpdate(editable[i.id].save(ed.val)); setEd(null); }} style={{padding:"6px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,border:"none",background:C.gold,color:"#0a0800",cursor:"pointer"}}>Save</button><button onClick={()=>setEd(null)} style={{padding:"6px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,border:`1px solid ${C.border}`,background:"transparent",color:C.textDim,cursor:"pointer"}}>Cancel</button></div></div>
+                <div style={{display:"flex",gap:7,marginTop:6}}><button onClick={()=>{ if(i.id==="services"){ saveServices(ed.val); return; } onUpdate(editable[i.id].save(ed.val)); setEd(null); }} style={{padding:"6px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,border:"none",background:C.gold,color:"#0a0800",cursor:"pointer"}}>Save</button><button onClick={()=>setEd(null)} style={{padding:"6px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,border:`1px solid ${C.border}`,background:"transparent",color:C.textDim,cursor:"pointer"}}>Cancel</button></div></div>
               :editable[i.id].val
                 ?<div style={{marginTop:4,fontSize:11.5,color:C.textDim,lineHeight:1.55,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{editable[i.id].val} <button onClick={()=>setEd({id:i.id,val:editable[i.id].val})} style={{padding:0,border:"none",background:"none",color:C.gold,fontSize:11.5,fontWeight:700,cursor:"pointer"}}>Edit</button></div>
                 :<button onClick={()=>setEd({id:i.id,val:""})} style={{marginTop:5,padding:"5px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,border:`1px solid ${C.gold}66`,background:"transparent",color:C.gold,cursor:"pointer"}}>+ Add {i.id==="contact"?"them":"it"} yourself</button>)}
+            {i.id==="services"&&sv&&<div style={{marginTop:5,fontSize:11.5,lineHeight:1.5,color:sv==="busy"?C.textDim:sv[0]==="✓"?C.green:C.amber}}>{sv==="busy"?"Rewording them so they read well…":sv}{svUndo&&sv!=="busy"&&<button onClick={undoServices} style={{marginLeft:6,padding:0,border:"none",background:"none",color:C.gold,fontSize:11.5,fontWeight:700,cursor:"pointer"}}>Use my wording</button>}</div>}
             {onUpdate&&i.id==="reviews"&&revs.length>0&&<div style={{marginTop:5}}>{revs.map((r,k)=>(
               <div key={k} style={{display:"flex",gap:8,alignItems:"flex-start",padding:"5px 0",fontSize:11.5,color:C.textDim,lineHeight:1.5}}>
                 <div style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}><b style={{color:C.text}}>{r.name}</b> {"★".repeat(Math.max(1,Math.min(5,Number(r.stars)||5)))}{r.source?<span style={{color:C.textMuted}}> · {r.source}</span>:null}<br/>{String(r.text||"").slice(0,220)}{String(r.text||"").length>220?"…":""}</div>
@@ -13429,7 +13451,26 @@ function WebsiteTab({client,onUpdate}){
   const svc=(content.services||[]);
   const E=edit||{};
   const startEdit=()=>setEdit({brandName:w.brandName||"",brandColor:w.brandColor||"",headline:(content.hero||{}).headline||"",lineA:(content.hero||{}).lineA||"",lineB:(content.hero||{}).lineB||"",sub:(content.hero||{}).sub||"",button:(content.cta||{}).button||"",story:((content.about||{}).story||[]).join("\n\n"),services:svc.map(x=>({...x})),hours:w.hours||"",publicEmail:w.publicEmail||"",googleListingUrl:w.googleListingUrl||"",reviews:(w.reviews||[]).map(x=>({...x}))});
-  const saveEdit=()=>{
+  // 🔴 TYPED SERVICES ARE REWORDED BEFORE THEY GO ON THE SITE (Bryson, 2026-12-09: "what's typed in is reworded to be clear
+  // and look/sound better"). Save rewords any service he added or changed and puts it back in the editor to look at;
+  // the second Save puts it on the site. Same services, same order, prices kept exactly. KB service-polish.
+  const svcKey=(x)=>`${String((x&&x.name)||"").trim()}|${String((x&&x.blurb)||"").trim()}`;
+  const saveEdit=async()=>{
+    const rows=(E.services||[]).filter(x=>x&&x.name&&x.name.trim());
+    const known=new Set([...svc,...(E.polished||[])].map(svcKey));
+    const todo=rows.map((x,i)=>[x,i]).filter(([x])=>!known.has(svcKey(x)));
+    if(todo.length&&!E.polishing){
+      setEdit({...E,polishing:true,svcNote:""});
+      try{ const d=await osSiteCall({action:"polish-services",services:todo.map(([x])=>({name:x.name,blurb:x.blurb||""})),name:client.name||"",niche:client.niche||""});
+        if(d.reworded&&Array.isArray(d.services)&&d.services.length===todo.length){
+          const a=[...rows]; const done=[];
+          todo.forEach(([x,i],j)=>{ const p=d.services[j]; a[i]={...x,name:p.name,blurb:p.blurb,detail:p.detail}; done.push(a[i]); });
+          setEdit({...E,services:a,polished:[...(E.polished||[]),...done],polishing:false,svcNote:`✓ Reworded ${todo.length===1?"the service":todo.length+" services"} so ${todo.length===1?"it reads":"they read"} well. Check ${todo.length===1?"it":"them"} above, change anything you like, then tap Save again.`});
+          return;
+        }
+      }catch(e){ /* saved as typed below */ }
+      E.polished=[...(E.polished||[]),...todo.map(([x])=>x)];
+    }
     const c={...content,hero:{...(content.hero||{}),headline:E.headline,lineA:E.lineA,lineB:E.lineB,sub:E.sub},cta:{...(content.cta||{}),button:E.button},about:{...(content.about||{}),story:String(E.story||"").split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean)},services:(E.services||[]).filter(x=>x&&x.name&&x.name.trim())};
     const color=/^#[0-9a-f]{6}$/i.test(String(E.brandColor||"").trim())?E.brandColor.trim():"";
     const g=String(E.googleListingUrl||"").trim();
@@ -13539,7 +13580,8 @@ function WebsiteTab({client,onUpdate}){
               <button onClick={()=>setEdit({...E,reviews:E.reviews.filter((_,j)=>j!==i)})} style={btn(false,false)}>✕</button>
             </div>))}
           <button onClick={()=>setEdit({...E,reviews:[...(E.reviews||[]),{name:"",text:"",stars:5}]})} style={{...btn(false,false),marginBottom:12}}>+ Add a review</button>
-          <button onClick={saveEdit} style={{...btn(true,false),width:"100%"}}>Save changes</button>
+          <button onClick={saveEdit} disabled={!!E.polishing} style={{...btn(true,!!E.polishing),width:"100%"}}>{E.polishing?"Rewording the services…":"Save changes"}</button>
+          {E.svcNote&&<div style={{fontSize:11.5,color:C.green,marginTop:8,lineHeight:1.5}}>{E.svcNote}</div>}
         </div>)}
 
       <ExtraPagesCard client={client} onUpdate={onUpdate}/>
