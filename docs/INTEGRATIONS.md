@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 280 task-keyed entries under `knowledge/`. They surface automatically via the
+> 281 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**280 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**281 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -1008,6 +1008,9 @@
 
 ## Website
 
+- **[domain-registrars](../knowledge/domain-registrars.md)** &mdash; &#9989; verified &middot; 2026-12-09  
+  Hover has no delegate access or team members (checked against Hover's support pages 2026-12-09), so the OS's default "invite us to your domain account" message doesn't work for a Hover domain. Recommended - a 10 minute screen-share where the client clicks; fallback - the domain card's "Can't get access? Copy the records for them" message. Never ask for the client's registrar password. Springbok Wellness bought springbokwellness.com at Hover.  
+  <sub>*task:* get a website client's domain pointed at their new site when their registrar has no invite or delegate access (Hover), and which registrars do &nbsp;|&nbsp; *keywords:* hover, hover.com, delegate access, domain access, dns records, A record, CNAME www, nameservers, screen share, registrar, springbok domain</sub>
 - **[online-facts](../knowledge/online-facts.md)** &mdash; &#9989; verified &middot; 2026-12-07  
   Website clients' "What we need from them" card (OS) fills itself once per client from their Google listing (Places API New: hours as one dash-free line, up to 5 recent 4 and 5 star reviews credited "First L.", rating and count, phone, address, listing link, leave-a-review link) and the services on their current website (read by the AI, prices only where shown). Only gaps are filled; nothing typed is overwritten; reviews are added alongside, max 12. Server is read-only (site.mjs action online-facts returns a patch); the OS applies it to its own copy. Hours and services editable in place, any review removable; "Check again" re-looks.  
   <sub>*task:* fill a website client's hours, reviews, rating, phone, address, Google links and services from what's already online (Google listing + their current website), and edit them in the OS &nbsp;|&nbsp; *keywords:* online facts, google listing, places details, hours from google, google reviews, rating, review link, writereview, services from website, auto fill, what we need from them, check again, onlineFacts, onlinePatch, lookupOnline</sub>

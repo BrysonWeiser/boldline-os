@@ -51,15 +51,20 @@ for (const w of [360,390,768,1280,1600]) {
   await pg.goto("file://" + tmp);
   await pg.waitForTimeout(700);
   const r = await pg.evaluate(() => {
-    const items=[...document.querySelectorAll(".gitem")].filter(it=>getComputedStyle(it).display!=="none");   // a phone leaves an odd last photo off on purpose (2026-12-01)
+    // 🔴 Every photo shows (Bryson, 2026-12-09: "I have 5 photos I want to show but it's only showing the 4").
+    const all=[...document.querySelectorAll(".gitem")], items=all.filter(it=>getComputedStyle(it).display!=="none");
     if(!items.length) return {none:true};
-    const gal=document.querySelector(".gal");
+    const gal=document.querySelector(".gal"), gw=Math.round(gal.getBoundingClientRect().width);
+    // On a phone an odd last photo runs the full width as a wide banner under the two-by-two rows; it still has to fill
+    // its tile, but it is the one tile allowed a different shape. Every tile sharing a row stays identical.
+    const wide=(it)=>it===all[all.length-1] && all.length>1 && it.getBoundingClientRect().width > 1.5*all[0].getBoundingClientRect().width && it.getBoundingClientRect().width >= gw*0.9;
     const boxes = items.map(it=>{ const im=it.querySelector("img"); const a=it.getBoundingClientRect(), b=im.getBoundingClientRect();
       return { fillW: Math.round(b.width)===Math.round(a.width), fillH: Math.abs(b.height-a.height)<=1,
                gapW: Math.round(a.width-b.width), gapH: Math.round(a.height-b.height),
                ratio:+(b.width/b.height).toFixed(2) }; });
     return { uni: gal.classList.contains("uni"), galr: gal.style.getPropertyValue("--galr"),
-             sameShape: new Set(boxes.map(b=>b.ratio)).size===1,
+             hiddenCount: all.length-items.length,
+             sameShape: new Set(boxes.filter((b,i)=>!wide(items[i])).map(b=>b.ratio)).size===1,
              sameSize: new Set(boxes.map(b=>Math.round(b.gapW))).size===1, boxes };
   });
   const gaps = r.boxes ? r.boxes.filter(x=>!x.fillW||!x.fillH) : [];
@@ -68,7 +73,9 @@ for (const w of [360,390,768,1280,1600]) {
   const galr = Number(r.galr);
   const fitsThesePhotos = Math.abs(galr - 0.75) < 0.02;
   if (!fitsThesePhotos) console.log(`    ^ shape ${r.galr} is not the median of these photos (0.75), so it was chosen rather than measured`);
-  if (gaps.length || overflow > 0 || !r.uni || !r.sameShape || !fitsThesePhotos) bad++;
+  if (process.env.DBG) console.log(JSON.stringify(r.boxes));
+  if (r.hiddenCount) console.log(w, "FAIL:", r.hiddenCount, "photo(s) hidden");
+  if (gaps.length || overflow > 0 || !r.uni || !r.sameShape || !fitsThesePhotos || r.hiddenCount) bad++;
   await pg.close();
 }
 await b.close();
