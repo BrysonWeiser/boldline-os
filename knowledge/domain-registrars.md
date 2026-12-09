@@ -17,3 +17,7 @@ verified: 2026-12-09
 **Registrars WITH an invite:** GoDaddy (Delegate Access), Namecheap (Share Access), Squarespace Domains (permissions), Cloudflare (Members). The OS access message fits those.
 
 **Possible improvement (not built):** a registrar picker on the domain card that swaps the message for Hover-style registrars automatically.
+
+**Springbok finding (2026-12-09, checked live public DNS):** springbokwellness.com is registered at Hover but its nameservers are **Cloudflare** (chan/doug.ns.cloudflare.com), so Hover's DNS tab is EMPTY - an empty Hover DNS tab means "managed elsewhere". Email is **Google Workspace** (aspmx MX records) - never touch MX. Current A records are Cloudflare-proxied. Fix path: Cloudflare Manage Account -> Members -> Invite bryson@boldlinemedia.com (Administrator), or edit in Cloudflare: one A @ 75.2.60.5 (delete the other A), CNAME www boldlinemedia.netlify.app, proxy OFF (grey cloud, DNS only) so Netlify can issue the certificate. Do NOT switch nameservers back to Hover without first recreating the Google MX records.
+
+**Lesson:** before giving registrar steps, check public DNS first (dns.google/resolve?name=<domain>&type=NS) to see WHERE the records actually live.
