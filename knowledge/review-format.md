@@ -21,3 +21,13 @@ verified: 2026-11-30
 ## Tests
 
 - `tests/verify-review-format.mjs` (12). `verify-portal-leads` lifts the landing parser, so it passes `tidyReview` in.
+
+## One review list for both pages (2026-12-09)
+Bryson, Springbok's website Reviews page empty: "even when reviews are added there isnt any showing please fix that and make
+sure its fixed for real live websites as well". Reviews lived in two places: `cl.reviews` (typed lines; landing page list,
+portal "Your Reviews") and `website.reviews` ({name,text,stars}; website editor, needs card, Google). The landing page read
+only the first, the website only the second. `reviewsOf(cl, max)` (review-format.mjs) merges both (typed lines first, deduped
+by text, tidied); `parseReviewLine` moved here from landing.mjs. Website (`realReviews`, max 12) and landing page (max 6) both
+use it, live sites included (same renderer). A review with no name shows with no empty name line. The website-needs
+"reviews" tick counts `cl.reviews` too (lib + OS mirror). Portal copy: reviews go on "your landing page and your website".
+Test: tests/verify-reviews-everywhere.mjs (16).
