@@ -130,7 +130,7 @@ ok("the website learns the packages, never anyone else's booking", Object.keys(B
   ok("call first with no phone number falls back to the quote form", B.intakeOf(base({ intake: { how: "call" }, businessPhone: "" })).how === "quote");
   ok("book chosen before any package exists falls back to the quote form", B.intakeOf(base({ intake: { how: "book" }, booking: { packages: [] } })).how === "quote");
   ok("the phone number shows whichever way is picked (not twice when the button already calls)", /class="hph"/.test(R(plain)) && /class="hph"/.test(R(link)) && !/class="hph"/.test(R(call)));
-  ok("the quote form stays on the Contact page whatever is picked", ["quote", "book", "link", "call"].every((how) => /id="sf"/.test(renderSite(base({ intake: { how, link: "https://x.example/b" } }), "contact", { base: "https://desertgloss.example", theme: "aurora" }))));
+  ok("the quote form stays on the Contact page for quote, book and link (call only drops it, Bryson 2026-12-09, verify-site-call-only)", ["quote", "book", "link"].every((how) => /id="sf"/.test(renderSite(base({ intake: { how, link: "https://x.example/b" } }), "contact", { base: "https://desertgloss.example", theme: "aurora" }))));
   // The OS card shows the same outcome the site renders
   const a = UI.indexOf("const osIntake = "), b2 = UI.indexOf("function BookingCard(");
   const w0 = UI.indexOf("const osContactWays = "), w1 = UI.indexOf("function ContactWaysRow(");

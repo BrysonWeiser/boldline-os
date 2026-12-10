@@ -15,7 +15,7 @@ import { bookingWidgetHTML, bookingWidgetJS, BOOKING_WIDGET_CSS } from "../lib/b
 import { brandFonts, withFont, fontLinks, brandAccents, beforeAfterPairs, beforeAfterHTML, BEFORE_AFTER_CSS, BEFORE_AFTER_JS } from "../lib/brand-style.mjs";
 
 import { healthBlocks, looksHealth } from "../lib/health-mode.mjs";
-import { tidyReview } from "../lib/review-format.mjs";
+import { tidyReview, reviewsOf } from "../lib/review-format.mjs";
 import { mixOn, pickMix, mixCss, quoteCut, liveLanding } from "../lib/landing-mix.mjs";
 import { clientAreas, completeAreas } from "../lib/service-areas.mjs";
 // 🔴 NO ZOOM ON AN IPHONE (Bryson, 2026-10-08, screenshot of the contact page cut off after sending).
@@ -484,7 +484,7 @@ export function renderLandingPage(cl, opts = {}) {
   // The mixed library (KB landing-mix): one version of each section, chosen from what suits this business. Off unless
   // the page has `mix: true`, so every classic page renders exactly as before.
   const MIX = mixOn(cl) && !HO ? pickMix(cl, { photos: allPhotos.length, heroPhoto: !!hero, overlaySuits, galleryCount: photos.length,
-    reviews: String(cl.reviews || "").split("\n").filter((l) => l.trim()).length, rating: !!ratingOf(cl), form: true, phoneOnly, shop: shopping, booking: bookHere }) : null;
+    reviews: reviewsOf(cl, 6).length, rating: !!ratingOf(cl), form: true, phoneOnly, shop: shopping, booking: bookHere }) : null;
   const layout0 = MIX ? MIX.hero : D.layout;
   const layout = layout0 === "overlay" && !overlaySuits ? "split" : layout0;
   const useOverlay = layout === "overlay" && !!hero;
@@ -1188,34 +1188,9 @@ a{color:inherit}
   // 🔴 It rewrites ONLY our own storage URLs. A link typed in by hand, or an image hosted
   // anywhere else, is passed through exactly as given.
   // Reviews — REAL ones only, from the owner-entered client.reviews (one per line, "quote — Name"). Never AI-fabricated.
-  const reviewList = String(cl.reviews || "").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 6).map((l) => {
-    // Split on the LAST delimiter so a quote may itself contain dashes.
-    //
-    // 🔴 A PLAIN HYPHEN COUNTS TOO, AS OF 2026-09-08, because clients now type these
-    // themselves in their portal and nobody reaches for an em dash on a phone keyboard.
-    // Whitespace on both sides is required, so "top-notch" inside a quote is never a split.
-    // The hyphen carries a guard the other delimiters do not: a trailing chunk only becomes
-    // a NAME if it is short and unpunctuated. Otherwise "they came out same day - amazing"
-    // would credit the review to a customer called Amazing. Em dash, en dash and pipe keep
-    // their old behaviour exactly, because owner-entered lines already rely on it.
-    let m = l.match(/^(.*\S)\s+[—–|]\s+([^—–|]+)$/);
-    if (!m) {
-      const h = l.match(/^(.*\S)\s+-\s+([^-]+)$/);
-      const tail = h ? h[2].trim() : "";
-      // A NAME, not a trailing clause: short, few words, and starting with a capital. A
-      // final full stop is allowed and must be, because "Maria B." is a surname initial and
-      // rejecting it threw away the commonest real case of all. What this keeps out is
-      // "they came out same day - and the price was fair", which would otherwise credit the
-      // review to a customer called "and the price was fair".
-      const looksLikeName = tail.length <= 40 && tail.split(/\s+/).length <= 5
-        && /^[A-Z0-9]/.test(tail) && !/[!?,;:]$/.test(tail);
-      if (h && looksLikeName) m = h;
-    }
-    const q = (m ? m[1] : l).replace(/^["'“]+|["'”]+$/g, "").trim();
-    // Same clean shape every time: words, then the name on its own line (KB review-format).
-    const t = tidyReview(q, m ? m[2].trim() : "");
-    return { q: t.text, who: t.name };
-  }).filter((r) => r.q);
+  // Reviews: REAL ones only, never AI-written. Both lists he keeps (typed lines + the website's), parsed one way, the same
+  // review never twice (reviewsOf, KB review-format).
+  const reviewList = reviewsOf(cl, 6).map((r) => ({ q: r.text, who: r.name }));
   // Proof right under the hero (KB landing-mix): their best review as a big quote, or their real rating with two short
   // reviews. Whatever it shows is left out of the reviews further down, so nothing is said twice.
   let proofSection = "", reviewsShown = reviewList;

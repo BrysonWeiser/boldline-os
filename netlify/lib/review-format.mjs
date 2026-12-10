@@ -48,3 +48,36 @@ export function tidyReview(text, name = "") {
   who = who.replace(/^["'“”]+|["'“”]+$/g, "").replace(/[—–]/g, "-").trim();
   return { text: q, name: who };
 }
+
+// One typed line ("quote - Name", "quote — Name", "quote | Name", or just the quote) as { text, name }. Moved here from
+// landing.mjs (2026-12-09) so the landing page and the website read the same list the same way.
+// A plain hyphen counts as the split only when spaced and followed by something that looks like a name, so
+// "they came out same day - and the price was fair" is never credited to a customer called "and the price was fair".
+export function parseReviewLine(line) {
+  const l = String(line || "").trim();
+  let m = l.match(/^(.*\S)\s+[—–|]\s+([^—–|]+)$/);
+  if (!m) {
+    const h = l.match(/^(.*\S)\s+-\s+([^-]+)$/);
+    const tail = h ? h[2].trim() : "";
+    const nameish = tail.length <= 40 && tail.split(/\s+/).length <= 5 && /^[A-Z0-9]/.test(tail) && !/[!?,;:]$/.test(tail);
+    if (h && nameish) m = h;
+  }
+  const q = (m ? m[1] : l).replace(/^["'“]+|["'”]+$/g, "").trim();
+  return tidyReview(q, m ? m[2].trim() : "");
+}
+
+// 🔴 EVERY REVIEW HE HAS, ON BOTH PAGES (Bryson, 2026-12-09, Springbok's website Reviews page empty: "even when reviews
+// are added there isnt any showing please fix that and make sure its fixed for real live websites as well"). Reviews
+// lived in two places: `cl.reviews` (typed lines: the landing page's list, the portal's "Your Reviews" box) and
+// `website.reviews` ({name, text, stars}: the website editor, "What we need from them", Google). Each page read only
+// one. Both now read both: the typed lines first (he chose those for the landing page), then the rest, the same review
+// never twice. Returns [{ text, name, stars }].
+export function reviewsOf(cl, max = 12) {
+  const c = cl || {}, out = [], seen = new Set();
+  const key = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 60);
+  const add = (r) => { if (!r.text) return; const k = key(r.text); if (!k || seen.has(k)) return; seen.add(k); out.push(r); };
+  String(c.reviews || "").split("\n").map((l) => l.trim()).filter(Boolean).forEach((l) => add({ ...parseReviewLine(l), stars: 5 }));
+  ((c.website && c.website.reviews) || []).forEach((r) => { if (!r) return; const t = tidyReview(r.text, r.name);
+    add({ text: t.text, name: t.name, stars: Math.max(1, Math.min(5, Math.round(Number(r.stars) || 5))) }); });
+  return out.slice(0, max);
+}

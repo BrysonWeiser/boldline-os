@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 const { _internal } = await import("../netlify/functions/portal.mjs");
-const { tidyReview } = await import("../netlify/lib/review-format.mjs");
+const { tidyReview, reviewsOf } = await import("../netlify/lib/review-format.mjs");
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OS = readFileSync(join(ROOT, "index.html"), "utf8");
@@ -297,7 +297,7 @@ const render = (extra) => _internal.makePortalHTML({ ...base, ...extra }, pkg);
   // The parser on the other end has to accept what the box asks him to type.
   const parse = (line) => {
     const body = LAND.slice(LAND.indexOf("const reviewList"), LAND.indexOf("  // Proof right under the hero"));
-    return new Function("cl", "tidyReview", "const esc=String;" + body + ";return reviewList;")({ reviews: line }, tidyReview)[0];
+    return new Function("cl", "tidyReview", "reviewsOf", "const esc=String;" + body + ";return reviewList;")({ reviews: line }, tidyReview, reviewsOf)[0];
   };
   ok("🔴 a plain hyphen splits the name off, which the old parser could not do",
     parse("Great job - Maria B.").who === "Maria B." && parse("Great job - Maria B.").q === "Great job",

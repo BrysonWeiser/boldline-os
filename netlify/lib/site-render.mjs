@@ -47,7 +47,7 @@ import { bookingWidgetHTML, bookingWidgetJS, BOOKING_WIDGET_CSS } from "./bookin
 import { brandFonts, withFont, fontLinks, brandAccents, beforeAfterPairs, beforeAfterHTML, BEFORE_AFTER_CSS, BEFORE_AFTER_JS } from "./brand-style.mjs";
 
 import { healthBlocks } from "./health-mode.mjs";
-import { tidyReview } from "./review-format.mjs";
+import { tidyReview, reviewsOf } from "./review-format.mjs";
 // 🔴 NO ZOOM ON AN IPHONE (Bryson, 2026-10-08, screenshot of the contact page cut off after sending).
 // Safari on iPhone zooms the page in when someone taps a form box whose text is under 16px, and it
 // stays zoomed after they submit, so the page reads as cut off. Every form box on a phone is 16px.
@@ -239,10 +239,8 @@ function contentOf(c, name, niche, area, clean) {
 }
 
 // Real reviews only, typed in by hand.
-const realReviews = (cl) => (((cl && cl.website && cl.website.reviews) || []).slice(0, 12)
-  .map((r) => ({ ...tidyReview(r && r.text, r && r.name) , stars: r && r.stars }))   // words, then the name on its own line (KB review-format)
-  .map((r) => ({ name: clean(r.name, 50), text: clean(r.text, 600), stars: Math.max(1, Math.min(5, Math.round(Number(r && r.stars) || 5))) }))
-  .filter((r) => r.name && r.text));
+// Every review he has, from both lists (typed lines and the website's own), cleaned and never repeated. KB review-format.
+const realReviews = (cl) => reviewsOf(cl, 12).map((r) => ({ name: clean(r.name, 50), text: clean(r.text, 600), stars: r.stars })).filter((r) => r.text);
 
 // A photo straight off a phone is 3 to 12 MB; served as-is it makes the site slow on the very phones its visitors use.
 // Our own stored photos go through storage's resizer at 1600px (the same thing the landing page does, KB
@@ -1431,7 +1429,7 @@ function reviewsTeaser(cl, C, base) {
   if (!revs.length) return "";
   const r = revs[0];
   return `<section class="sec rvt"><div class="wrap" style="max-width:980px;text-align:center"><div class="stars rv">${"&#9733;".repeat(r.stars)}</div>
-<p class="disp rv" style="font-size:clamp(26px,3.6vw,46px);line-height:1.2">"${esc(r.text)}"</p><p class="rv d1" style="margin-top:20px;color:var(--mute)">${esc(r.name)}</p>
+<p class="disp rv" style="font-size:clamp(26px,3.6vw,46px);line-height:1.2">"${esc(r.text)}"</p>${r.name ? `<p class="rv d1" style="margin-top:20px;color:var(--mute)">${esc(r.name)}</p>` : ""}
 <div class="rv d2" style="margin-top:26px">${linkTo(base, "reviews", bt(revs.length > 1 ? `Read all ${revs.length} reviews` : "See the review"), "btn ghost")}</div></div></section>`;
 }
 
@@ -1491,7 +1489,7 @@ function reviewsBody(theme, cl, C, base) {
   const write = httpsUrl(cl && cl.googleReviewUrl);
   const buttons = `${listing ? `<a class="btn" href="${esc(listing)}" target="_blank" rel="noopener">${bt("Read our Google reviews")}</a>` : ""}${write ? `<a class="btn ghost" href="${esc(write)}" target="_blank" rel="noopener">${bt("Leave a review")}</a>` : ""}`;
   return `${pageHero(theme, "What our customers say", revs.length ? "" : "We'd love to hear about your experience.", "Reviews", C.pagePh)}
-<section class="sec"><div class="wrap">${revs.length ? `<div class="revs">${revs.map((r, i) => `<figure class="card rev rv d${i % 3}"><div class="stars">${"&#9733;".repeat(r.stars)}</div><blockquote style="font-size:17px">${esc(r.text)}</blockquote><figcaption style="margin-top:16px;color:var(--mute);font-size:14px">${esc(r.name)}</figcaption></figure>`).join("")}</div>` : ""}
+<section class="sec"><div class="wrap">${revs.length ? `<div class="revs">${revs.map((r, i) => `<figure class="card rev rv d${i % 3}"><div class="stars">${"&#9733;".repeat(r.stars)}</div><blockquote style="font-size:17px">${esc(r.text)}</blockquote>${r.name ? `<figcaption style="margin-top:16px;color:var(--mute);font-size:14px">${esc(r.name)}</figcaption>` : ""}</figure>`).join("")}</div>` : ""}
 ${buttons ? `<div class="rv" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:${revs.length ? 40 : 0}px">${buttons}</div>` : ""}</div></section>
 ${ctaBand(C, base)}`;
 }
@@ -1501,10 +1499,15 @@ function contactBody(theme, cl, C, base) {
   const email = String((cl && cl.website && cl.website.publicEmail) || "").trim();
   const addr = String((cl && cl.businessAddress) || "").trim();
   const hours = clean((cl && cl.website && cl.website.hours) || (cl && cl.websiteIntake && cl.websiteIntake.hours), 300);   // split days run long (KB online-facts)
+  // 🔴 CALL ONLY MEANS NO FORM (Bryson, 2026-12-09, Springbok's contact page: "make sure that if a website is set to call only
+  // that in the contact page there isnt a form someone can fill out"). Call only is either setting he can pick: phone only
+  // (contactWays) or "main buttons call" (intake.how). Either one, with a number to call, and the form is replaced by a
+  // big call button. KB landing-contact-ways.
+  const callOnly = !contactWaysOf(cl).form || (intakeOf(cl).how === "call" && !!phone);
   const map = addr ? `<iframe class="map rv" loading="lazy" title="Map" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(addr)}&amp;output=embed"></iframe>` : "";
   return `${pageHero(theme, C.cta.headline, C.cta.sub, "Contact", C.pagePh)}
 <section class="sec" style="padding-top:20px"><div class="wrap split" style="align-items:start">
-${!contactWaysOf(cl).form ? `<div class="rv"><h3 class="disp" style="font-size:30px">${esc(C.cta.headline || "Talk to us")}</h3><p style="color:var(--mute);margin:10px 0 18px">The fastest way to reach us is a quick call.</p><a class="btn" href="tel:${esc(digits(phone))}">Call ${esc(phone)}</a></div>` : `<div class="rv"><form id="sf" class="form" novalidate>
+${callOnly ? `<div class="rv"><h3 class="disp" style="font-size:30px">${esc(C.cta.headline || "Talk to us")}</h3><p style="color:var(--mute);margin:10px 0 18px">The fastest way to reach us is a quick call.</p><a class="btn" href="tel:${esc(digits(phone))}">Call ${esc(phone)}</a></div>` : `<div class="rv"><form id="sf" class="form" novalidate>
 <label>Your name<input name="nm" autocomplete="name" required></label>
 <label>Phone<input name="ph" type="tel" autocomplete="tel" inputmode="tel"></label>
 <label>Email<input name="em" type="email" autocomplete="email"></label>

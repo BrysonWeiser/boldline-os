@@ -59,3 +59,9 @@ verified: 2026-11-30
 
 - `tests/verify-contact-ways.mjs` (48 checks). `verify-booking` lifts `osContactWays` alongside `osIntake`;
   `verify-complete-prepay`'s SERVER_OWNED_KEYS check no longer requires completePrepay to be last.
+
+## Website contact page: call only = no form (2026-12-09)
+Bryson: "make sure that if a website is set to call only that in the contact page there isnt a form someone can fill out".
+`contactBody` (site-render.mjs) drops the form for a big call button when contactWays is phone OR intake.how is "call"
+(main buttons call), provided there is a number. Quote/book/link keep the form. verify-booking's old "form stays whatever is
+picked" check was narrowed accordingly. Test: tests/verify-site-call-only.mjs (16, all four designs).

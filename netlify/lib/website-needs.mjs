@@ -82,7 +82,7 @@ export const WEBSITE_NEEDS = [
     ask: "Can you send me your Google reviews link, or paste in 3 to 5 of your best reviews?",
     tip: "Your Google reviews link, or paste 3 to 5 of your favourite reviews with the customer's first name.",
     placeholder: "Paste your Google reviews link, or your best reviews here",
-    done: (cl) => !!(s(intakeOf(cl).reviews) || (web(cl).reviews || []).length || s(cl && cl.googleReviewUrl)) },
+    done: (cl) => !!(s(intakeOf(cl).reviews) || (web(cl).reviews || []).length || s(cl && cl.reviews) || s(cl && cl.googleReviewUrl)) },
   { id: "domain", title: "Your web address", field: "domain",
     ask: "Do you already own a web address, like yourbusiness.com? If not, I'll send you how to get one. It takes five minutes.",
     tip: "If you already own one, type it here. Don't have one? Type \"none\" and we'll send you a 5 minute guide to get one in your own name.",
