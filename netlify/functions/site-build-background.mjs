@@ -9,6 +9,7 @@
 // POST { clientId } with the owner's session.  Env: ANTHROPIC_API_KEY, SUPABASE_SERVICE_ROLE_KEY,
 // PEXELS_API_KEY (optional: without it the site uses color and light instead of photos).
 
+import { likesFact, LIKES_RULE } from "../lib/site-likes.mjs";
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
@@ -68,6 +69,8 @@ export function buildPrompt(cl) {
     // A demo built before the meeting (KB demo-sites): only public facts the research found, never private notes.
     ["Public facts found in research", String(cl.researchFacts || "").slice(0, 600)],
     ["What counts as a good customer", String(cl.qualifiedLeadDef || "").slice(0, 600)],
+    // Websites the owner likes (KB owner-files): direction for the feel, never words to copy.
+    ["Websites the owner likes", likesFact(cl) ? `\n${likesFact(cl)}` : ""],
   ].filter(([, v]) => String(v || "").trim()).map(([k, v]) => `${k}: ${String(v).trim()}`).join("\n");
   const health = /chiro|dental|med ?spa|medical|clinic|therap|physio|wellness|dermatolog|optom|audiolog|counsel|psych/i.test(`${cl.niche} ${cl.name}`);
   return `Write the copy for a small business website. It has five pages: Home, Services, About, Reviews and Contact.
@@ -82,7 +85,7 @@ ${AREA_RULE}
 Never use these words or patterns: unlock, elevate, leverage, seamless, robust, game changer, cutting edge, "in today's world", "it's not just X, it's Y", "look no further".
 Don't open every line with a question.
 Never say "local businesses".
-
+${likesFact(cl) ? LIKES_RULE + "\n" : ""}
 THE MOST IMPORTANT RULE: DON'T INVENT ANYTHING
 Only state facts you were given. Do not make up years in business, numbers of customers, star ratings, awards, certifications, guarantees, prices, insurance details or reviews. If you don't know something, write around it. The "why choose us" points must come from what you were told, or be things true of any honest business in this trade that care about their customers.
 ${health ? "This is a health business. Don't promise cures or results, don't diagnose, and don't ask the reader to share medical details.\n" : ""}

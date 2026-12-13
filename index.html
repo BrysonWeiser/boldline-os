@@ -2215,7 +2215,7 @@ function originFields(lead){
 const LO_HOSTS = [[/(^|\.)google\./i,"Google search"],[/(^|\.)bing\./i,"Bing search"],[/(^|\.)duckduckgo\./i,"DuckDuckGo search"],
   [/(^|\.)(facebook|fb)\./i,"Facebook"],[/(^|\.)instagram\./i,"Instagram"],[/(^|\.)linkedin\./i,"LinkedIn"],
   [/(^|\.)(x|twitter)\./i,"X"],[/(^|\.)youtube\./i,"YouTube"],[/(^|\.)tiktok\./i,"TikTok"],[/(^|\.)reddit\./i,"Reddit"]];
-const LO_SOURCES = [[/facebook|instagram|^ig$|^fb$|^meta$/i,"Facebook or Instagram"],[/google/i,"Google"],
+const LO_SOURCES = [[/^qr/i,"QR code"],[/facebook|instagram|^ig$|^fb$|^meta$/i,"Facebook or Instagram"],[/google/i,"Google"],
   [/bing|microsoft/i,"Bing"],[/tiktok/i,"TikTok"],[/linkedin/i,"LinkedIn"],[/youtube/i,"YouTube"]];
 const LO_PAID = /^(cpc|ppc|paid|paidsocial|paid_social|paid-social|cpm|display|ads?)$/i;
 const LO_title = (s)=>{ const v=LO_STR(s).replace(/[-_+]+/g," ").replace(/\s+/g," ").trim();
@@ -11721,6 +11721,282 @@ function ShowcaseCard({client,onUpdate}){
   );
 }
 
+// ─── FILES AND WEBSITES YOU LIKE (owned businesses) ───────────────────────────
+// Bryson, 2026-12-13: "build a way for me to be able to upload files videos etc for my other businesses section in the os
+// I also want a way to be able to upload example sites that I like". Both live in a PRIVATE bucket through owner-files
+// (signed in, his own businesses only): a file opens through a link that lasts an hour, never a public address. Files are
+// kept apart from the media library on purpose, because the library feeds ads and pages. Websites he likes are read by
+// the AI and steer the website writer (likesFact in netlify/lib/site-likes.mjs). KB owner-files.
+const ofCall = async (action, payload) => {
+  const { data:{ session } } = await supabaseClient.auth.getSession();
+  if (!session) throw new Error("Sign in again.");
+  const r = await fetch("/.netlify/functions/owner-files", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+session.access_token }, body: JSON.stringify({ action, ...payload }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.ok) throw new Error(d.error || "That didn't work. Try again.");
+  return d;
+};
+const OF_MAX_BYTES = 50 * 1024 * 1024;
+const ofUpload = async (client, file, folder) => {
+  if (file.size > OF_MAX_BYTES) throw new Error(`${file.name} is over 50 MB. Shorten or compress it, or keep it in Google Drive.`);
+  const s = await ofCall("sign", { clientId: client.id, filename: file.name || "file", folder });
+  const put = await fetch(s.signedUrl, { method:"PUT", headers:{ "Content-Type": file.type || "application/octet-stream" }, body: file });
+  if (!put.ok) throw new Error(`${file.name} didn't upload. Try again.`);
+  return s.path;
+};
+// Opens a tab first, then points it at the private link, so a phone doesn't block it as a pop-up.
+const ofOpen = async (client, path, download) => {
+  const w = download ? null : window.open("about:blank", "_blank");
+  try { const d = await ofCall("open", { clientId: client.id, paths: [path], download: !!download }); const u = d.urls[path]; if (!u) throw new Error("That file is gone.");
+    if (w) w.location.href = u; else { const a = document.createElement("a"); a.href = u; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); }
+  } catch (e) { if (w) w.close(); throw e; } };
+const ofSize = (b) => b >= 1048576 ? `${(b/1048576).toFixed(b >= 10485760 ? 0 : 1)} MB` : b >= 1024 ? `${Math.round(b/1024)} KB` : `${b||0} B`;
+const ofDate = (iso) => { try { return new Date(iso).toLocaleDateString("en-US", { month:"short", day:"numeric", year:"numeric", timeZone:"America/Phoenix" }); } catch(e) { return ""; } };
+const OF_KINDS = { video:["Video","#a78bfa"], photo:["Photo","#22d3a0"], pdf:["PDF","#f87171"], doc:["Doc","#60a5fa"], sheet:["Sheet","#34d399"], zip:["Zip","#fbbf24"], audio:["Audio","#f472b6"], file:["File","#94a3b8"] };
+const OF_FILTERS = [["all","All"],["video","Videos"],["photo","Photos"],["docs","Documents"],["other","Other"]];
+const ofIn = (f, k) => k==="all" || (k==="docs" ? ["pdf","doc","sheet"].includes(f.kind) : k==="other" ? ["zip","audio","file"].includes(f.kind) : f.kind===k);
+const ofKindOf = (type, name) => { const t = String(type||""), n = String(name||"").toLowerCase();   // mirror of fileKind in netlify/lib/site-likes.mjs
+  if (/^video\//.test(t) || /\.(mp4|mov|m4v|webm|avi)$/.test(n)) return "video";
+  if (/^image\//.test(t) || /\.(jpe?g|png|gif|webp|heic|heif|svg)$/.test(n)) return "photo";
+  if (/pdf/.test(t) || /\.pdf$/.test(n)) return "pdf";
+  if (/sheet|excel|csv/.test(t) || /\.(xlsx?|csv|numbers)$/.test(n)) return "sheet";
+  if (/word|document|text/.test(t) || /\.(docx?|txt|pages|rtf|md)$/.test(n)) return "doc";
+  if (/zip|compressed/.test(t) || /\.(zip|rar|7z)$/.test(n)) return "zip";
+  if (/^audio\//.test(t) || /\.(mp3|m4a|wav)$/.test(n)) return "audio";
+  return "file"; };
+const ofBtn = (primary) => ({padding:"7px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,cursor:"pointer",border:`1px solid ${primary?C.borderAccent:C.border}`,backgroundColor:primary?"rgba(200,168,75,.1)":"rgba(255,255,255,.04)",color:primary?C.gold:C.textDim,flexShrink:0,display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,fontFamily:"inherit"});
+// Small previews of private photos: one call signs them all, at a small size, so the page never decodes full photos.
+const useOfThumbs = (client, paths) => {
+  const [urls,setUrls] = useState({}); const key = paths.join("|");
+  useEffect(() => { let live = true; const need = paths.filter(p => !urls[p]).slice(0, 40);
+    if (need.length) ofCall("open", { clientId: client.id, paths: need, thumb: true }).then(d => { if (live) setUrls(u => ({...u, ...d.urls})); }).catch(() => {});
+    return () => { live = false; }; }, [key]);   // eslint-disable-line
+  return urls;
+};
+
+function FilesCard({client,onUpdate}){
+  const files = Array.isArray(client.files) ? client.files : [];
+  const cur = useRef(client); cur.current = client;
+  const [busy,setBusy] = useState(""); const [msg,setMsg] = useState(null); const [filter,setFilter] = useState("all"); const [drag,setDrag] = useState(false);
+  const total = files.reduce((n,f)=>n+(Number(f.size)||0),0);
+  const shown = files.filter(f=>ofIn(f,filter));
+  const thumbs = useOfThumbs(client, files.filter(f=>f.kind==="photo"&&!/\.(heic|heif)$/i.test(f.path)).map(f=>f.path));
+  const upload = async (list) => { list = [...(list||[])]; if (!list.length || busy) return; const added = []; const errs = [];
+    for (let i=0;i<list.length;i++) { const f = list[i]; setBusy(`Uploading ${i+1} of ${list.length}`);
+      try { const path = await ofUpload(cur.current, f, "files"); const d = await ofCall("confirm", { clientId: client.id, path, name: f.name, size: f.size, type: f.type }); added.push(d.file); }
+      catch (e) { errs.push(e.message); } }
+    setBusy("");
+    if (added.length) onUpdate({...cur.current, files:[...added.reverse(), ...(cur.current.files||[])].slice(0, 200)});
+    setMsg(errs.length ? { t: errs.join(" "), ok:false } : { t: `${added.length} file${added.length===1?"":"s"} saved.`, ok:true }); };
+  const remove = async (f) => { if (!window.confirm(`Delete "${f.name}"? It can't be brought back.`)) return;
+    try { await ofCall("delete", { clientId: client.id, paths:[f.path] }); onUpdate({...cur.current, files:(cur.current.files||[]).filter(x=>x.path!==f.path)}); }
+    catch (e) { setMsg({ t:e.message, ok:false }); } };
+  const open = (f, dl) => ofOpen(client, f.path, dl).catch(e=>setMsg({ t:e.message, ok:false }));
+  const counts = Object.fromEntries(OF_FILTERS.map(([k])=>[k, files.filter(f=>ofIn(f,k)).length]));
+  return (
+    <Card style={{borderColor:`${C.gold}2a`}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:6}}>
+        <Label>Files</Label>
+        <span style={{fontSize:10.5,fontWeight:700,color:C.textMuted}}>{files.length ? `${files.length} file${files.length===1?"":"s"}, ${ofSize(total)}` : "Empty"}</span>
+      </div>
+      <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,marginBottom:10}}>Anything for {client.name}: videos, photos, PDFs, contracts, spreadsheets. They're private. Only you can open them, and they never show up on its website or ads. For photos and video you want ON the website, use the Brand kit above.</div>
+      <label onDragOver={e=>{e.preventDefault();setDrag(true);}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);upload(e.dataTransfer.files);}}
+        style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:4,padding:"16px 12px",borderRadius:12,cursor:busy?"default":"pointer",textAlign:"center",
+          border:`1.5px dashed ${drag?C.gold:C.borderAccent}`,backgroundColor:drag?C.goldDim:"rgba(200,168,75,.05)",transition:"background-color .2s,border-color .2s"}}>
+        <span style={{fontSize:13,fontWeight:800,color:C.gold}}>{busy || "Upload files"}</span>
+        <span style={{fontSize:10.5,color:C.textMuted}}>{busy ? "Keep this screen open until it finishes." : "Tap to pick, or drop them here. Up to 50 MB each."}</span>
+        <input type="file" multiple disabled={!!busy} onChange={e=>{ const l=[...(e.target.files||[])]; e.target.value=""; upload(l); }} style={{display:"none"}}/>
+      </label>
+      {msg&&<div style={{fontSize:11.5,lineHeight:1.55,marginTop:8,color:msg.ok?C.green:C.red}}>{msg.t}</div>}
+      {files.length>0&&<>
+        {files.length>4&&<div style={{display:"flex",gap:6,flexWrap:"wrap",margin:"12px 0 2px"}}>
+          {OF_FILTERS.filter(([k])=>k==="all"||counts[k]).map(([k,l])=><button key={k} onClick={()=>setFilter(k)} style={{...ofBtn(filter===k),padding:"5px 10px",fontSize:11,borderRadius:20}}>{l} {counts[k]}</button>)}
+        </div>}
+        <div style={{display:"grid",gap:6,marginTop:10}}>
+          {shown.map(f=>{ const [kl,kc] = OF_KINDS[f.kind]||OF_KINDS.file; return (
+            <div key={f.path} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 10px",borderRadius:10,border:`1px solid ${C.border}`,backgroundColor:"rgba(255,255,255,.02)",minWidth:0,flexWrap:"wrap"}}>
+              <button onClick={()=>open(f)} title="Open" style={{width:42,height:42,flexShrink:0,borderRadius:8,border:`1px solid ${kc}55`,backgroundColor:`${kc}18`,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",cursor:"pointer",padding:0}}>
+                {thumbs[f.path] ? <img src={thumbs[f.path]} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/> : <span style={{fontSize:9.5,fontWeight:800,color:kc,letterSpacing:".04em",textTransform:"uppercase"}}>{f.kind==="video"?"▶":kl}</span>}
+              </button>
+              <div style={{flex:"1 1 160px",minWidth:0}}>
+                <div style={{fontSize:12.5,fontWeight:700,color:C.text,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.name}</div>
+                <div style={{fontSize:10.5,color:C.textMuted,marginTop:2}}>{kl} · {ofSize(f.size)} · {ofDate(f.addedAt)}</div>
+              </div>
+              <div style={{display:"flex",gap:6,flexShrink:0}}>
+                <button onClick={()=>open(f)} style={ofBtn(true)}>Open</button>
+                <button onClick={()=>open(f,true)} style={ofBtn(false)}>Download</button>
+                <button onClick={()=>remove(f)} aria-label={`Delete ${f.name}`} style={{...ofBtn(false),color:C.textMuted}}>✕</button>
+              </div>
+            </div>); })}
+        </div>
+      </>}
+    </Card>
+  );
+}
+
+const OF_DESIGN_NAMES = { cinematic:"Cinematic", editorial:"Editorial", showcase:"Showcase" };
+const ofHost = (u) => { try { return new URL(u).hostname.replace(/^www\./,""); } catch(e) { return ""; } };
+const ofHttps = (u) => { let s = String(u||"").trim(); if (s && !/^[a-z]+:\/\//i.test(s)) s = "https://"+s; try { const x = new URL(s); return x.protocol==="https:" && x.hostname.includes(".") ? x.href : ""; } catch(e) { return ""; } };
+function SitesILikeCard({client,onUpdate}){
+  const likes = Array.isArray(client.siteLikes) ? client.siteLikes : [];
+  const cur = useRef(client); cur.current = client;
+  const [adding,setAdding] = useState(false); const [url,setUrl] = useState(""); const [note,setNote] = useState(""); const [shots,setShots] = useState([]);
+  const [busy,setBusy] = useState(""); const [msg,setMsg] = useState(null); const [reading,setReading] = useState({});
+  const thumbs = useOfThumbs(client, likes.flatMap(l=>l.shots||[]));
+  const using = likes.filter(l=>l.use!==false).length;
+  const save = (next) => onUpdate({...cur.current, siteLikes: next});
+  const study = async (like) => { setReading(r=>({...r,[like.id]:true}));
+    try { const d = await ofCall("study", { clientId: client.id, like }); save((cur.current.siteLikes||[]).map(x=>x.id===like.id?{...x,design:d.like.design,closest:d.like.closest}:x)); setMsg(null); }
+    catch (e) { setMsg({ t:e.message, ok:false }); }
+    finally { setReading(r=>{ const n={...r}; delete n[like.id]; return n; }); } };
+  const add = async () => { const u = ofHttps(url); if (url.trim() && !u) { setMsg({ t:"That link needs to be a website address, like example.com.", ok:false }); return; }
+    if (!u && !shots.length) { setMsg({ t:"Add a link, a screenshot, or both.", ok:false }); return; }
+    if (likes.length >= 12) { setMsg({ t:"That's 12. Remove one to add another.", ok:false }); return; }
+    const paths = [];
+    for (let i=0;i<shots.length;i++) { setBusy(`Uploading screenshot ${i+1} of ${shots.length}`);
+      try { paths.push(await ofUpload(cur.current, await osShrinkPhoto(shots[i]), "likes")); } catch (e) { setBusy(""); setMsg({ t:e.message, ok:false }); return; } }
+    setBusy("");
+    const like = { id: uid()+uid(), url: u, note: note.trim().slice(0,600), shots: paths, design:"", closest:"", use:true, addedAt: new Date().toISOString() };
+    save([like, ...likes]); setUrl(""); setNote(""); setShots([]); setAdding(false); setMsg(null);
+    study(like); };
+  const remove = async (l) => { if (!window.confirm(`Remove ${ofHost(l.url)||"this example"}?`)) return;
+    if ((l.shots||[]).length) await ofCall("delete", { clientId: client.id, paths: l.shots }).catch(()=>{});
+    save((cur.current.siteLikes||[]).filter(x=>x.id!==l.id)); };
+  const toggle = (l) => save((cur.current.siteLikes||[]).map(x=>x.id===l.id?{...x,use:x.use===false}:x));
+  const lbl = {fontSize:9,fontWeight:700,textTransform:"uppercase",letterSpacing:".06em",color:C.textMuted,margin:"10px 0 4px"};
+  return (
+    <Card style={{borderColor:`${C.gold}2a`}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:6}}>
+        <Label>Websites you like</Label>
+        <span style={{fontSize:10.5,fontWeight:700,color:using?C.green:C.textMuted}}>{likes.length ? `${using} guiding the website` : "None yet"}</span>
+      </div>
+      <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,marginBottom:10}}>Add sites whose look you love, with a link, screenshots, or both, and say what you like about them. The AI studies each one, and {client.name}'s website is written and edited in that direction, with its own words, photos and colours. It never copies another site.</div>
+      {!adding
+        ? <button onClick={()=>{setAdding(true);setMsg(null);}} style={{...ofBtn(true),width:"100%",padding:"11px"}}>+ Add a website you like</button>
+        : <div style={{padding:12,borderRadius:12,border:`1px solid ${C.borderAccent}`,backgroundColor:"rgba(200,168,75,.04)"}}>
+            <div style={{...lbl,marginTop:0}}>Its address</div>
+            <input value={url} onChange={e=>setUrl(e.target.value)} placeholder="example.com" inputMode="url" autoCapitalize="none" style={inp}/>
+            <div style={lbl}>What do you like about it?</div>
+            <textarea value={note} onChange={e=>setNote(e.target.value)} rows={3} placeholder="The big photo at the top, how clean it is, the way the prices are laid out..." style={{...inp,resize:"vertical",lineHeight:1.5}}/>
+            <div style={lbl}>Screenshots (optional, up to 4)</div>
+            <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+              {shots.map((f,i)=><span key={i} style={{fontSize:11,color:C.textDim,padding:"5px 9px",borderRadius:20,border:`1px solid ${C.border}`,maxWidth:180,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.name} <button onClick={()=>setShots(s=>s.filter((_,j)=>j!==i))} aria-label="Remove screenshot" style={{background:"none",border:"none",color:C.textMuted,cursor:"pointer",padding:0,marginLeft:4}}>✕</button></span>)}
+              {shots.length<4&&<label style={{...ofBtn(false),cursor:"pointer"}}>Add screenshots<input type="file" accept="image/*" multiple onChange={e=>{ const l=[...(e.target.files||[])]; e.target.value=""; setShots(s=>[...s,...l].slice(0,4)); }} style={{display:"none"}}/></label>}
+            </div>
+            <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.5,marginTop:6}}>Screenshots give the best read. Some sites block automatic visits, and then a screenshot is the only way the AI can see it.</div>
+            <div style={{display:"flex",gap:8,marginTop:12}}>
+              <button onClick={add} disabled={!!busy} style={{...ofBtn(true),flex:1,padding:"10px"}}>{busy||"Save and study it"}</button>
+              <button onClick={()=>{setAdding(false);setShots([]);setMsg(null);}} disabled={!!busy} style={ofBtn(false)}>Cancel</button>
+            </div>
+          </div>}
+      {msg&&<div style={{fontSize:11.5,lineHeight:1.55,marginTop:8,color:msg.ok?C.green:C.red}}>{msg.t}</div>}
+      {likes.length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,280px),1fr))",gap:10,marginTop:12}}>
+        {likes.map(l=>{ const on = l.use!==false, host = ofHost(l.url); return (
+          <div key={l.id} style={{padding:12,borderRadius:12,border:`1px solid ${on?C.border:"rgba(255,255,255,.05)"}`,backgroundColor:"rgba(255,255,255,.02)",opacity:on?1:.6,minWidth:0,display:"flex",flexDirection:"column",gap:8}}>
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,minWidth:0}}>
+              {host ? <a href={l.url} target="_blank" rel="noopener noreferrer" style={{fontSize:13,fontWeight:800,color:C.gold,textDecoration:"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{host} ↗</a>
+                    : <span style={{fontSize:13,fontWeight:800,color:C.text}}>Screenshots</span>}
+              {l.closest&&<span style={{fontSize:9.5,fontWeight:800,padding:"2px 8px",borderRadius:20,border:`1px solid ${C.borderAccent}`,color:C.gold,whiteSpace:"nowrap",flexShrink:0}}>Closest: {OF_DESIGN_NAMES[l.closest]}</span>}
+            </div>
+            {(l.shots||[]).length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:6}}>
+              {l.shots.map(p=><button key={p} onClick={()=>ofOpen(client,p).catch(e=>setMsg({t:e.message,ok:false}))} title="Open the screenshot" style={{minWidth:0,aspectRatio:"4/3",borderRadius:8,overflow:"hidden",border:`1px solid ${C.border}`,padding:0,cursor:"pointer",background:"rgba(255,255,255,.04)"}}>
+                {thumbs[p]&&<img src={thumbs[p]} alt="Screenshot" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>}</button>)}
+            </div>}
+            {l.note&&<div style={{fontSize:11.5,color:C.textDim,lineHeight:1.55}}><b style={{color:C.text}}>You like: </b>{l.note}</div>}
+            <div style={{fontSize:11.5,lineHeight:1.55,color:l.design?C.textDim:C.textMuted}}>
+              {reading[l.id] ? <span style={{color:C.gold}}>Studying it...</span> : l.design ? <><b style={{color:C.text}}>What the AI sees: </b>{l.design}</> : "Not read yet."}
+            </div>
+            <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:"auto"}}>
+              <button onClick={()=>toggle(l)} style={{...ofBtn(on),borderRadius:20}}>{on?"✓ Guiding the website":"Not guiding it"}</button>
+              {!reading[l.id]&&<button onClick={()=>study(l)} style={ofBtn(false)}>{l.design?"Read it again":"Read it"}</button>}
+              <button onClick={()=>remove(l)} aria-label="Remove" style={{...ofBtn(false),color:C.textMuted}}>✕</button>
+            </div>
+          </div>); })}
+      </div>}
+    </Card>
+  );
+}
+
+// ─── QR CODES (Bryson, 2026-12-13: "I also need a way to make QR codes for those sites and clients sites if they want it")
+// A QR button next to every live website and landing page, for his own businesses and for clients. Drawn in the browser
+// from qrcode-generator (MIT, pinned, loaded from unpkg only when a QR is opened), downloaded as a PNG for screens and
+// texts or an SVG for print, which stays sharp at any size. The code carries utm_source=qr_code so a lead that came from
+// a flyer or a truck reads "QR code" in the leads list (lead-origin). Error correction is level M with a full quiet
+// zone and dark squares only, the settings every phone camera reads. KB owner-files (QR section).
+let qrLibP = null;
+const qrLib = () => qrLibP || (qrLibP = new Promise((res, rej) => { if (window.qrcode) return res(window.qrcode);
+  const s = document.createElement("script"); s.src = "https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"; s.async = true;
+  s.onload = () => window.qrcode ? res(window.qrcode) : rej(new Error("The QR maker didn't load."));
+  s.onerror = () => { qrLibP = null; rej(new Error("The QR maker didn't load. Check the connection and try again.")); };
+  document.head.appendChild(s); }));
+const qrTagged = (url) => { try { const u = new URL(url); if (!u.searchParams.has("utm_source")) { u.searchParams.set("utm_source","qr_code"); u.searchParams.set("utm_medium","print"); } return u.href; } catch(e) { return url; } };
+// The squares as one SVG path. `quiet` is the blank border (4 squares, the standard).
+const qrSvg = (qr, dark, quiet = 4) => { const n = qr.getModuleCount(), size = n + quiet*2; let d = "";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c+quiet} ${r+quiet}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#ffffff"/><path d="${d}" fill="${dark}"/></svg>`; };
+// A brand colour is only used when it is dark enough against white for a camera to read (contrast 4.5 or more).
+const qrLum = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(hex||"")); if (!m) return 1; const v = [0,2,4].map(i=>parseInt(m[1].slice(i,i+2),16)/255).map(x=>x<=0.03928?x/12.92:Math.pow((x+0.055)/1.055,2.4)); return 0.2126*v[0]+0.7152*v[1]+0.0722*v[2]; };
+const qrReadable = (hex) => 1.05 / (qrLum(hex) + 0.05) >= 4.5;
+const qrSave = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000); };
+const qrFileName = (s) => String(s||"qr").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60) || "qr";
+
+function QrButton({url, label, client, style}){
+  const [open,setOpen] = useState(false);
+  return <>
+    <button onClick={()=>setOpen(true)} disabled={!url} style={style}>QR code</button>
+    {open&&<QrSheet url={url} label={label} client={client} onClose={()=>setOpen(false)}/>}
+  </>;
+}
+function QrSheet({url, label, client, onClose}){
+  const brand = bkParseColor(((client||{}).brandKit||{}).primary || ((client||{}).website||{}).brandColor || (client||{}).brandColor || "") || "";
+  const canBrand = !!brand && qrReadable(brand);
+  const [colour,setColour] = useState(canBrand ? "brand" : "black");
+  const [track,setTrack] = useState(true);
+  const [svg,setSvg] = useState(""); const [err,setErr] = useState(""); const [copied,setCopied] = useState(false);
+  const dark = colour==="brand" && canBrand ? brand : "#111111";
+  const target = track ? qrTagged(url) : url;
+  useEffect(()=>{ let live = true; setErr("");
+    qrLib().then(q=>{ const qr = q(0,"M"); qr.addData(target); qr.make(); if (live) setSvg(qrSvg(qr, dark)); }).catch(e=>live&&setErr(e.message));
+    return ()=>{ live = false; }; },[target,dark]);
+  useEffect(()=>{ const k=(e)=>{ if(e.key==="Escape") onClose(); }; window.addEventListener("keydown",k); return ()=>window.removeEventListener("keydown",k); },[]);
+  const base = qrFileName(`${(client||{}).name||""} ${label||""} qr`);
+  const png = () => { const img = new Image(); img.onload = () => { const cv = document.createElement("canvas"); cv.width = cv.height = 1200; const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(img,0,0,1200,1200); cv.toBlob(b=>b&&qrSave(b,`${base}.png`),"image/png"); };
+    img.src = "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg); };
+  const svgDl = () => qrSave(new Blob([svg],{type:"image/svg+xml"}),`${base}.svg`);
+  const copy = () => { try { navigator.clipboard.writeText(target); setCopied(true); setTimeout(()=>setCopied(false),1500); } catch(e){} };
+  const pill = (on) => ({...ofBtn(on),borderRadius:20,padding:"6px 12px"});
+  return (
+    <div onClick={onClose} role="dialog" aria-modal="true" aria-label="QR code" style={{position:"fixed",inset:0,zIndex:400,backgroundColor:"rgba(0,0,0,.6)",display:"flex",alignItems:"center",justifyContent:"center",padding:16,overflowY:"auto"}}>
+      <div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:380,backgroundColor:C.bg2||"#14161c",border:`1px solid ${C.border}`,borderRadius:16,padding:18,boxSizing:"border-box"}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:4}}>
+          <div style={{fontSize:15,fontWeight:800,color:C.text}}>QR code{label?` · ${label}`:""}</div>
+          <button onClick={onClose} aria-label="Close" style={{background:"none",border:"none",color:C.textMuted,fontSize:16,cursor:"pointer",padding:4}}>✕</button>
+        </div>
+        <div style={{fontSize:11,color:C.textMuted,wordBreak:"break-all",marginBottom:12}}>{url}</div>
+        <div style={{width:"100%",aspectRatio:"1/1",maxWidth:300,margin:"0 auto",borderRadius:12,overflow:"hidden",backgroundColor:"#fff",display:"flex",alignItems:"center",justifyContent:"center"}}>
+          {err ? <div style={{fontSize:12,color:"#b91c1c",padding:16,textAlign:"center"}}>{err}</div>
+            : svg ? <img alt={`QR code for ${url}`} src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)} style={{width:"100%",height:"100%",imageRendering:"pixelated",display:"block"}}/>
+            : <div style={{fontSize:12,color:"#666"}}>Making it...</div>}
+        </div>
+        {brand&&<div style={{display:"flex",gap:6,justifyContent:"center",marginTop:12}}>
+          <button onClick={()=>setColour("black")} style={pill(colour!=="brand"||!canBrand)}>Black</button>
+          <button onClick={()=>canBrand&&setColour("brand")} disabled={!canBrand} title={canBrand?"":"That colour is too light for a phone camera to read."} style={{...pill(colour==="brand"&&canBrand),opacity:canBrand?1:.5}}><span style={{width:10,height:10,borderRadius:3,backgroundColor:brand,display:"inline-block"}}/>Brand colour</button>
+        </div>}
+        {brand&&!canBrand&&<div style={{fontSize:10.5,color:C.textMuted,textAlign:"center",marginTop:6}}>The brand colour is too light to scan reliably, so it stays black.</div>}
+        <label style={{display:"flex",alignItems:"flex-start",gap:8,marginTop:12,fontSize:11.5,color:C.textDim,lineHeight:1.5,cursor:"pointer"}}>
+          <input type="checkbox" checked={track} onChange={e=>setTrack(e.target.checked)} style={{marginTop:2}}/>
+          <span>Mark visits from it, so a lead from a flyer or sign shows "QR code" in the leads list.</span>
+        </label>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginTop:14}}>
+          <button onClick={png} disabled={!svg} style={{...ofBtn(true),padding:"10px"}}>Download PNG</button>
+          <button onClick={svgDl} disabled={!svg} style={{...ofBtn(false),padding:"10px"}}>Download for print</button>
+        </div>
+        <button onClick={copy} style={{...ofBtn(false),width:"100%",marginTop:8,padding:"9px"}}>{copied?"✓ Copied":"Copy the link it opens"}</button>
+        <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.55,marginTop:10}}>PNG is for texts, posts and screens. "For print" is an SVG file that stays sharp at any size, which is what a printer wants for flyers, cards, signs and truck wraps. Print it at least 2 cm (about 1 inch) wide, and test it with your phone first.</div>
+      </div>
+    </div>
+  );
+}
+
 // ─── ONLINE BOOKING (owned businesses) ────────────────────────────────────────
 // Bryson, 2026-10-07: customers pick a package, a day and an open time, then where and who, and it is
 // booked; the business's number is there for anyone who would rather call. This card sets it up and lists
@@ -13516,6 +13792,7 @@ function WebsiteTab({client,onUpdate}){
         <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
           <button onClick={goLive} disabled={busy||(!w.published&&!!publishLock)} style={btn(!w.published,busy||(!w.published&&!!publishLock))}>{w.published?"Take it offline":publishLock?"Put it live (locked)":"Put it live"}</button>
           {w.published&&live&&<a href={live} target="_blank" rel="noopener noreferrer" style={{...btn(false,false),textDecoration:"none",display:"inline-block"}}>Open the live site</a>}
+          {w.published&&live&&<QrButton url={live} label="Website" client={client} style={btn(false,false)}/>}
           <button onClick={edit?()=>setEdit(null):startEdit} style={btn(false,false)}>{edit?"Cancel editing":"Edit the words"}</button>
           <button onClick={build} disabled={busy} style={btn(false,busy)}>{busy?"Writing…":"Rewrite the words"}</button>
         </div>
@@ -15315,6 +15592,8 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
             {isOwned(client)&&<BrandKitCard client={client} onUpdate={onUpdate} onOpenAssets={()=>setTab("portal")}/>}
             {(isOwned(client)||custEmailsClientOS(client))&&<CustomerEmailsCard client={client} onUpdate={onUpdate}/>}
             {isOwned(client)&&<ShowcaseCard client={client} onUpdate={onUpdate}/>}
+            {isOwned(client)&&<FilesCard client={client} onUpdate={onUpdate}/>}
+            {isOwned(client)&&<SitesILikeCard client={client} onUpdate={onUpdate}/>}
             {!client.internal&&<HealthPrivacyCard client={client} onUpdate={onUpdate}/>}
             <GoogleListingCard client={client}/>
             <GbpCareBilling client={client}/>
@@ -15742,6 +16021,9 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
               )}
               {client.landingPage&&client.landingPage.published&&(
                 <button onClick={()=>navigator.clipboard.writeText(landingUrlFor(client))} style={{marginTop:7,width:"100%",padding:"7px 10px",fontSize:10,fontWeight:700,borderRadius:7,border:`1px solid ${C.border}`,backgroundColor:"rgba(255,255,255,.04)",color:C.textDim,cursor:"pointer"}}>Copy Live Link</button>
+                )}
+              {client.landingPage&&client.landingPage.published&&landingUrlFor(client)&&(
+                <QrButton url={landingUrlFor(client)} label="Landing page" client={client} style={{marginTop:7,width:"100%",padding:"7px 10px",fontSize:10,fontWeight:700,borderRadius:7,border:`1px solid ${C.border}`,backgroundColor:"rgba(255,255,255,.04)",color:C.textDim,cursor:"pointer"}}/>
               )}
             </Card>
             )}
