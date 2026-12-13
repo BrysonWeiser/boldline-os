@@ -91,6 +91,8 @@ const hostOf = (url) => {
 };
 
 const SOURCES = [
+  // A printed QR code made in the OS (KB owner-files, QR section) carries utm_source=qr_code.
+  [/^qr/i, "QR code"],
   [/facebook|instagram|^ig$|^fb$|^meta$/i, "Facebook or Instagram"],
   [/google/i, "Google"],
   [/bing|microsoft/i, "Bing"],
