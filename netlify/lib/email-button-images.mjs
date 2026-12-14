@@ -91,6 +91,11 @@ export const EMAIL_BUTTON_IMAGES = {
     "w": 187,
     "h": 44
   },
+  "See Your Results": {
+    "file": "see-your-results.png",
+    "w": 196,
+    "h": 44
+  },
   "See Your Sales": {
     "file": "see-your-sales.png",
     "w": 183,
@@ -104,6 +109,11 @@ export const EMAIL_BUTTON_IMAGES = {
   "See the Details": {
     "file": "see-the-details.png",
     "w": 183,
+    "h": 44
+  },
+  "See the Page": {
+    "file": "see-the-page.png",
+    "w": 170,
     "h": 44
   },
   "Update Payment": {

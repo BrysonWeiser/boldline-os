@@ -86,6 +86,8 @@ async function run({ mode, gen = null, picked = null, f = fields(), client = { n
     makeApproval: (a) => a,
     notifyClientApproval: () => {},
     fmt: () => "2026-09-09",
+    // A client on terms before v10 (the copy-not-approval rule is pinned by verify-live-copies).
+    liveCopies: () => false, withinSignedBudget: () => false, signedBudget: () => 0, liveDailyNow: () => 0,
   };
   const fn = new Function(...Object.keys(scope), `${launchSrc}\nreturn launch;`)(...Object.values(scope));
   await fn(mode);

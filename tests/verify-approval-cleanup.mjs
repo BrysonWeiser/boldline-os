@@ -113,7 +113,9 @@ const client = () => ({
   // both cards stamp the platform alongside the id. The old pattern required the id to sit
   // immediately after the kind and broke the moment that field was added, which would have
   // read as "the cards stopped stamping the id" when they had not.
-  eq("both launch cards stamp it", (os.match(/makeApproval\(\{kind:"campaign",platform:"(?:google|meta)",campaignId:/g) || []).length, 2);
+  // Since terms v10 (KB live-copies) each card has TWO ways to ask: the old approval for a client on earlier terms,
+  // and "Approve a bigger ad budget" for a v10 client whose new ads would go past the budget they signed. Both stamp it.
+  eq("both launch cards stamp it, on both kinds of ask", (os.match(/makeApproval\(\{kind:"campaign",platform:"(?:google|meta)",campaignId:/g) || []).length, 4);
 }
 
 // ── 🔴 The self-heal must never fire on a failed API call ──────────────────

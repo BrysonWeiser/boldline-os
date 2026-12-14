@@ -390,6 +390,50 @@ const T = {
     };
   },
 
+  // 🔴 A COPY, NOT A QUESTION (terms v10, Bryson 2026-12-13, KB live-copies). Ads and landing pages go live
+  // without the client's approval; this tells them what went live and gives them one easy way to ask for a
+  // change. It never asks them to approve anything and never says "review", because there is nothing to sign
+  // off. The edit link opens their portal on the right "Request an edit" choice (#edit-landing / #edit-ads).
+  live_copy: (c) => {
+    const ads = String(c.what || "") === "ads";
+    const meta = /meta|facebook|instagram/i.test(String(c.platform || ""));
+    const where = ads ? (meta ? "Facebook and Instagram" : "Google") : "";
+    const hi = `Hi ${escapeHTML(firstName(c.contactName))},`;
+    const portal = c.portalUrl || "";
+    const editUrl = portal ? portal + (ads ? "#edit-ads" : "#edit-landing") : "";
+    const clip = (t, n) => { const v = String(t || "").replace(/\s+/g, " ").trim(); return v.length > n ? v.slice(0, n - 1).trimEnd() + "..." : v; };
+    const quote = (lines) => `<div style="background:${DARK.chip};border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:14px 16px;margin:4px 0 16px">${lines}</div>`;
+    const line = (t, strong) => `<div style="font-family:${SANS};font-size:${strong ? 14.5 : 13.5}px;line-height:1.55;color:${strong ? DARK.head : DARK.body};${strong ? "font-weight:700;" : ""}margin:0 0 4px">${escapeHTML(t)}</div>`;
+    let adsHtml = "";
+    const a = c.ads || null;
+    if (ads && a) {
+      if (Array.isArray(a.groups) && a.groups.length) {
+        adsHtml = a.groups.slice(0, 3).map((g) => quote(
+          (g.name ? `<div style="font-family:${SANS};font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:${DARK.muted};margin:0 0 6px">${escapeHTML(clip(g.name, 60))}</div>` : "")
+          + line((g.headlines || []).slice(0, 3).map((h) => clip(h, 40)).filter(Boolean).join(" | "), true)
+          + (g.description ? line(clip(g.description, 120)) : ""))).join("");
+      } else if (a.headline || a.primaryText) {
+        adsHtml = quote((a.primaryText ? line(clip(a.primaryText, 300)) : "") + (a.headline ? line(clip(a.headline, 60), true) : "") + (a.description ? line(clip(a.description, 90)) : ""));
+      }
+    }
+    const daily = Number(c.dailyBudget) || 0;
+    const url = /^https:\/\//.test(String(c.url || "")) ? c.url : "";
+    return {
+      subject: ads ? `Your new ${where} ads are live` : "Your new landing page is live",
+      preheader: ads ? `Here's a copy of what's now running for ${c.businessName || "your business"}.` : "Here's a link to the page your ads now send people to.",
+      bodyHtml:
+        h1(ads ? "Your new ads are live" : "Your new landing page is live") +
+        (ads
+          ? p(`${hi} your new ${escapeHTML(where)} ads for ${b(escapeHTML(c.businessName || "your business"))} just went live. Here's a copy of what people will see, so you know exactly what's out there.`)
+          : p(`${hi} the new landing page for ${b(escapeHTML(c.businessName || "your business"))} is live. This is the page people land on when they tap one of your ads.`)) +
+        adsHtml +
+        (ads && daily ? small(`It's set to spend about ${escapeHTML(money(daily))} a day, inside the monthly budget in your agreement.`) : "") +
+        (ads ? (portal ? button("See Your Results", portal) : "") : (url ? button("See the Page", url) : (portal ? button("Open Your Portal", portal) : ""))) +
+        p(`There's nothing you need to do. If something's off, like a price that changed or a service you've stopped offering, ${editUrl ? `<a href="${escapeHTML(editUrl)}" style="color:${GOLD};font-weight:700">tell us here</a>` : "just reply to this email"} and we'll fix it within two business days.`) +
+        signoff(),
+    };
+  },
+
   thank_you: (c) => ({
     subject: `Thank you from BoldLine Media`,
     preheader: "It's been a pleasure. Here's your final wrap-up and a standing invitation.",

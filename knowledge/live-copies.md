@@ -1,0 +1,19 @@
+---
+name: live-copies
+topic: Clients & approvals
+task: send clients a copy of new ads and landing pages instead of asking them to approve, while any spend past their signed budget still needs their yes (agreement terms v10)
+keywords: [approval, approvals, send for approval, copy, live copy, live_copy, send them a copy, terms v10, contract v10, business facts, budget sign-off, ad budget, over budget, bigger budget, approve a bigger ad budget, edit-ads, edit-landing, request an edit]
+status: verified
+summary: Bryson 2026-12-13 - "instead of sending ads and landing pages for approval we just send them copies ... they don't know what they are looking at", then "update it so all contracts new and renewals from now on have the new wording" and NO message to current clients. Agreement terms v10 (from 13 Dec 2026 7pm Phoenix): clause 1.3 says ads and landing pages need no approval, the client gets a copy when each goes live and can ask for a change (done within 2 business days), ads state only the "Business Facts" the client gave in writing (intake form or portal), and spend is never started or raised past the Client Ad Budget in the agreement (or a bigger monthly amount they approve later, incl. in the portal). Clients signed before v10 (Sebastian, Springbok, anyone with an earlier stamp or send date) keep the old approval flow until they renew. Websites are unchanged (two change rounds before launch).
+verified: 2026-12-13
+---
+
+- **Who is on it:** `termsVersionOf(cl) >= 10` and not the house account. OS `liveCopies(cl)`, portal `liveCopiesOf(cl)`. No contract sent yet = current terms = v10.
+- **Budget check (OS):** `signedBudget` = first number in `adBudget` (a range counts as its LOWER end), raised by any APPROVED approval carrying `monthly`. `liveDailyNow` = last sync's `adPerf.totals.liveDailyBudget` + `recentLaunches` since that sync (raises always; launches until the sync lists them live). `withinSignedBudget(cl, addDaily, dropDaily)` = (now - drop + add) x 30.4 <= budget + 1. No budget typed = nothing signed off = it asks.
+- **Ads:** campaign build (Google + Meta cards) on v10 inside budget makes NO client approval, just a log line; past budget it makes a campaign approval titled "Approve a bigger ad budget" with `monthly`. `launchGate` lets a v10 enable through inside budget. On launch, `decideAction` adds `recentLaunches` and emails `live_copy` (ad text from `exec.copy`).
+- **Raises:** a v10 `set_daily_budget` raise past budget is held (state `over-budget`). The queue shows "Ask <client> in their portal" -> `askBudgetRaise` makes a `budget` approval with `daily` + `monthly` and emails approval_request. Once they approve, the raise is a normal Approve. Approving a `budget` item in the portal only records it (no API call).
+- **Landing page:** v10 hides "Send for approval". Going live emails `live_copy` once per version of the page (`landingPage.copyKey` hash of headline/subheadline/bullets/cta, `copySentAt`); a "Send <client> a copy" button resends by hand.
+- **Email:** `live_copy` in `client-emails-shared.mjs`, NOT in EMAIL_TYPES (like approval_request it is sent by the OS, not the Emails tab). Never says approve/review. Links "tell us here" to `portal#edit-ads` / `#edit-landing`; `EDIT_CARD_JS` `blEdHash()` opens the tab with the card and picks that kind (unknown kind -> Something else). Buttons "See Your Results" / "See the Page" have pictures in `marketing-site/email/v1/`.
+- **Portal:** Review tab line on v10: "Anything that changes what you spend waits here for your OK. Your new ads and landing pages we just send you a copy of..." Old terms keep "Nothing goes live without your OK."
+- **Not built (optional, offered):** a portal "Your business facts" card with "These are right" / "Change something".
+- **Tests:** `tests/verify-live-copies.mjs` (87 checks). `verify-launch-gate` and `verify-group-picker` now run as old-terms clients on purpose.
