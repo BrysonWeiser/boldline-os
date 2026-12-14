@@ -4,7 +4,7 @@ topic: Clients & approvals
 task: send clients a copy of new ads and landing pages instead of asking them to approve, while any spend past their signed budget still needs their yes (agreement terms v10)
 keywords: [approval, approvals, send for approval, copy, live copy, live_copy, send them a copy, terms v10, contract v10, business facts, budget sign-off, ad budget, over budget, bigger budget, approve a bigger ad budget, edit-ads, edit-landing, request an edit]
 status: verified
-summary: Bryson 2026-12-13 - "instead of sending ads and landing pages for approval we just send them copies ... they don't know what they are looking at", then "update it so all contracts new and renewals from now on have the new wording" and NO message to current clients. Agreement terms v10 (from 13 Dec 2026 7pm Phoenix): clause 1.3 says ads and landing pages need no approval, the client gets a copy when each goes live and can ask for a change (done within 2 business days), ads state only the "Business Facts" the client gave in writing (intake form or portal), and spend is never started or raised past the Client Ad Budget in the agreement (or a bigger monthly amount they approve later, incl. in the portal). 🔴 UPDATE 2026-12-14 (Bryson: "just make that live for everyone"): the copy flow now applies to EVERY client, including those signed on earlier terms (Stencil & Thread, Springbok); he sends each a short message about the change. Their signed agreement document is NOT edited (it still shows the old 1.3), so the client's written OK to that message is the paper trail. A client who wants to keep approving gets `keepApprovals: true` on their record (no UI yet; set it by hand). Websites are unchanged (two change rounds before launch).
+summary: Bryson 2026-12-13 - "instead of sending ads and landing pages for approval we just send them copies ... they don't know what they are looking at", then "update it so all contracts new and renewals from now on have the new wording" and NO message to current clients. Agreement terms v10 (from 13 Dec 2026 7pm Phoenix): clause 1.3 says ads and landing pages need no approval, the client gets a copy when each goes live and can ask for a change (done within 2 business days), ads state only the "Business Facts" the client gave in writing (intake form or portal), and spend is never started or raised past the Client Ad Budget in the agreement (or a bigger monthly amount they approve later, incl. in the portal). 🔴 UPDATE 2026-12-14 (Bryson: "just make that live for everyone"): the copy flow now applies to EVERY client, including those signed on earlier terms (today that is only Springbok; Stencil & Thread ended 2026-11-16, KB stencil-and-thread-deal); he sends each a short message about the change. Their signed agreement document is NOT edited (it still shows the old 1.3), so the client's written OK to that message is the paper trail. A client who wants to keep approving gets `keepApprovals: true` on their record (no UI yet; set it by hand). Websites are unchanged (two change rounds before launch).
 verified: 2026-12-14
 ---
 
@@ -17,3 +17,17 @@ verified: 2026-12-14
 - **Portal:** Review tab line on v10: "Anything that changes what you spend waits here for your OK. Your new ads and landing pages we just send you a copy of..." Old terms keep "Nothing goes live without your OK."
 - **Not built (optional, offered):** a portal "Your business facts" card with "These are right" / "Change something".
 - **Tests:** `tests/verify-live-copies.mjs` (87 checks). `verify-launch-gate` and `verify-group-picker` now run as old-terms clients on purpose.
+
+## Sweep 2026-12-14: everything that described the old approval step
+Bryson: "make sure that we didn't only change the contract wording but we also updated the website (if needed) and then
+how our systems work in the os and client portals". Found and changed:
+- **Welcome email** step 3 now "we email you a copy of each when it goes live"; **Contract Signed** email no longer says
+  "You'll approve everything before anything goes live" (says copies + never past the budget without your OK).
+- **Portal** Your Information subtitle: "Your ads only say what's written here, so keep it current" (the Business Facts).
+  Review tab wording was already switched.
+- **Marketing site** How it works, Launch step: "we email you a copy of every ad and your page" (edit `marketing-src/how.html`,
+  then `node scripts/build-marketing-site.mjs`; never the generated file). The site never promised ad approvals; website
+  FAQs keep "approve before it goes live" because websites still have review rounds.
+- **OS** generic Client Approvals card example now "A bigger ad budget".
+- Checked and left alone: portal onboarding assistant (only covers account access), auto-builder (drafts, never asks the
+  client), owner-side "Approve" buttons (Bryson's own launch press), "Approve the plan" on the site (= signing).

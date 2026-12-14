@@ -159,6 +159,19 @@ for (const c of cases) {
   ok("a non-https page link is dropped", !/javascript:/.test(renderClientEmail("live_copy", { what: "landing", url: "javascript:alert(1)" }).html));
 }
 
+// 🔴 Nothing else we send may still promise an approval step that no longer happens (Bryson 2026-12-14: "make sure that
+// we didn't only change the contract wording but ... how our systems work in the os and client portals").
+for (const t of ["welcome", "contract_signed"]) {
+  const text = renderClientEmail(t, { contactName: "Sam", businessName: "Acme", portalUrl: "https://x.test/p" }).html.replace(/<[^>]+>/g, " ");
+  ok(`${t} no longer promises they approve ads or pages first`, !/for your approval|approve everything|before anything goes live/i.test(text), text.match(/.{40}approv.{40}/i)?.[0]);
+  ok(`${t} tells them they get a copy`, /copy/i.test(text));
+}
+{
+  const how = readFileSync(new URL("../marketing-src/how.html", import.meta.url), "utf8");
+  ok("the How it works page says they get a copy at launch", /we email you a copy of every ad and your page/.test(how));
+  ok("the portal ties Your Information to what the ads say", /Your ads only say what\'s written here/.test(portalSrc));
+}
+
 // ── The portal ───────────────────────────────────────────────────────────────
 ok("the portal uses the same rule: everyone but the house account and a keepApprovals client", /const liveCopiesOf = \(cl\) => !!cl && !cl\.internal && !cl\.keepApprovals;/.test(portalSrc));
 ok("the OS uses it too", /const liveCopies = \(cl\) => !!cl && !cl\.internal && !cl\.keepApprovals;/.test(os));
