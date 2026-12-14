@@ -25,6 +25,7 @@ import { dispatchAlert, withFailureAlert } from "../lib/alerts-shared.mjs";
 import { leadMirrorState, STALE_HOURS } from "../lib/heartbeats.mjs";
 import { autoSendClientEmail } from "../lib/client-email-auto.mjs";
 import { isHouse } from "../lib/owned.mjs";
+import { askRetired } from "../lib/live-copies.mjs";
 
 const ACTIVE_STAGES = ["active", "optimizing", "scaling"];
 // How long a signed client may go without their ads ever starting before it is raised.
@@ -59,7 +60,7 @@ export const chaseDue = (a, ageDays) => {
 // 🔴 Only an UNANSWERED approval is chased. "changes" is an answer, and chasing a client who
 // asked for changes to approve the thing they asked to change is how you lose one.
 export const chaseable = (cl, a) => !!cl && !cl.internal && !cl.demo && !!cl.email && !!cl.portalToken
-  && !!a && a.status === "pending" && !!a.createdAt;
+  && !!a && a.status === "pending" && !!a.createdAt && !askRetired(cl, a);
 const daysSince = (s) => (s ? Math.floor((Date.now() - new Date(s).getTime()) / 864e5) : null);
 
 // Returns the set of currently-tripped conditions for a client (stored data only).
@@ -204,7 +205,8 @@ export default withFailureAlert("alerts-watch", async () => {
     // Runs for EVERY client (not just active ones). De-duped via nudgedAt.
     const approvals = Array.isArray(cl.approvals) ? cl.approvals : [];
     const nowMs = Date.now();
-    const staleUnnudged = approvals.filter((a) => a && a.status === "pending" && !a.nudgedAt && a.createdAt && (nowMs - new Date(a.createdAt).getTime()) > STALE_APPROVAL_DAYS * 864e5);
+    // A retired ask (KB live-copies) has nothing for the client to do, so nobody is nudged about it.
+    const staleUnnudged = approvals.filter((a) => a && !askRetired(cl, a) && a.status === "pending" && !a.nudgedAt && a.createdAt && (nowMs - new Date(a.createdAt).getTime()) > STALE_APPROVAL_DAYS * 864e5);
     if (staleUnnudged.length) {
       for (const a of staleUnnudged) {
         const days = Math.floor((nowMs - new Date(a.createdAt).getTime()) / 864e5);

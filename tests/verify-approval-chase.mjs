@@ -64,7 +64,11 @@ eq("nor does chaseDue on a missing approval", chaseDue(null, 99), { step: 1, of:
 // 2. WHO GETS CHASED, AND WHO NEVER DOES
 // ══════════════════════════════════════════════════════════════════════════════
 
-ok("a real client with a pending approval is chased", chaseable(CL(), AP()));
+ok("a real client with a pending approval is chased", chaseable(CL({ keepApprovals: true }), AP()));
+// Copies, not approvals (KB live-copies): a look-at-your-ads ask is retired for everyone else, so it is never chased.
+// Money is still chased: a budget ask, or a campaign ask carrying the monthly amount.
+ok("🔴 a retired look-at-it ask is never chased", !chaseable(CL(), AP({ kind: "campaign" })) && !chaseable(CL(), AP({ kind: "landing_page" })));
+ok("🔴 a money ask still is", chaseable(CL(), AP({ kind: "budget" })) && chaseable(CL(), AP({ kind: "campaign", monthly: 2000 })));
 
 // 🔴 "changes" IS AN ANSWER. Chasing a client to approve the thing they just asked you to
 // change is how you lose one.

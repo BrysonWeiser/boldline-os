@@ -88,7 +88,11 @@ ok("🔴 v10, inside the budget: goes live without asking", G.launchGate(V10(), 
   ok("🔴 v10, past the budget: it waits", !!g, "30 + 25 a day is about $1,672 a month against $1,500");
   ok("and the words name the budget in their agreement", g && /past the monthly budget|\$1,500/.test(G.launchGateWords(V10(), g)), g && G.launchGateWords(V10(), g));
 }
-ok("v10, past the budget but they approved this campaign: goes", G.launchGate(V10({ adPerf: live(30), approvals: [{ kind: "campaign", campaignId: "77", status: "approved" }] }), enable(25)) === null);
+ok("v10, past the budget but they approved the bigger budget for this campaign: goes", G.launchGate(V10({ adPerf: live(30), approvals: [{ kind: "campaign", campaignId: "77", status: "approved", monthly: 1700 }] }), enable(25)) === null);
+{
+  const g = G.launchGate(V10({ adPerf: live(30), approvals: [{ id: "old", kind: "campaign", campaignId: "77", status: "pending" }] }), enable(25));
+  ok("🔴 an old look-at-it ask does not hold a launch past budget hostage (the client can no longer see it)", g && g.state === "over-budget" && g.approval === null);
+}
 ok("🔴 v10 with no budget on record: it waits", !!G.launchGate(V10({ adBudget: "" }), enable(10)));
 ok("a launch since the last sync counts against the budget",
   !!G.launchGate(V10({ adPerf: live(20), recentLaunches: [{ campaignId: "88", daily: 20, at: "2026-12-12T00:00:00Z" }] }), enable(10)),
@@ -99,7 +103,7 @@ ok("a raise inside the budget goes through", G.launchGate(V10({ adPerf: live(30)
 {
   const g = G.launchGate(V10({ adPerf: live(30) }), raise(30, 60));
   ok("🔴 a raise past the budget waits", !!g && g.state === "over-budget");
-  ok("and tells him how to clear it", g && /agree in writing/.test(G.launchGateWords(V10(), g)));
+  ok("and says more spend needs their yes", g && /needs their yes/.test(G.launchGateWords(V10(), g)));
 }
 ok("their yes in the portal clears that raise",
   G.launchGate(V10({ adPerf: live(30), approvals: [{ kind: "budget", campaignId: "77", daily: 60, status: "approved" }] }), raise(30, 60)) === null);
@@ -173,7 +177,29 @@ for (const t of ["welcome", "contract_signed"]) {
 }
 
 // ── The portal ───────────────────────────────────────────────────────────────
-ok("the portal uses the same rule: everyone but the house account and a keepApprovals client", /const liveCopiesOf = \(cl\) => !!cl && !cl\.internal && !cl\.keepApprovals;/.test(portalSrc));
+ok("the portal uses the shared rule", /import \{ liveCopiesOf, openAsks \} from "\.\.\/lib\/live-copies\.mjs"/.test(portalSrc) && /const approvals = openAsks\(cl\);/.test(portalSrc));
+{
+  const L = await import("../netlify/lib/live-copies.mjs");
+  const OSL = new Function(`${helpers}\nreturn { liveCopies, isMoneyAsk, askRetired };`)();
+  const asks = [{ kind: "campaign" }, { kind: "landing_page" }, { kind: "campaign", monthly: 900 }, { kind: "budget" }, { kind: "other" }, null];
+  const people = [{}, { keepApprovals: true }, { internal: true }];
+  let same = true;
+  for (const p of people) for (const a of asks) if (L.askRetired(p, a) !== OSL.askRetired(p, a) || L.liveCopiesOf(p) !== OSL.liveCopies(p)) same = false;
+  ok("🔴 the OS and the server agree on which asks are retired", same);
+  ok("a look-at-your-ads ask is retired", L.askRetired({}, { kind: "campaign" }) && L.askRetired({}, { kind: "landing_page" }));
+  ok("money is never retired", !L.askRetired({}, { kind: "budget" }) && !L.askRetired({}, { kind: "campaign", monthly: 900 }));
+  ok("a hand-made ask is never retired", !L.askRetired({}, { kind: "other" }));
+  ok("nothing is retired for a client who keeps approvals", !L.askRetired({ keepApprovals: true }, { kind: "campaign" }));
+  ok("openAsks drops only retired ones", L.openAsks({ approvals: [{ id: 1, kind: "campaign" }, { id: 2, kind: "budget" }, { id: 3, kind: "other" }] }).map((a) => a.id).join() === "2,3");
+}
+{
+  const aw = readFileSync(new URL("../netlify/functions/alerts-watch.mjs", import.meta.url), "utf8");
+  ok("🔴 the watcher never nudges Bryson about a retired ask", /a && !askRetired\(cl, a\) && a\.status === "pending" && !a\.nudgedAt/.test(aw));
+  ok("🔴 and never emails the client about one", /&& !askRetired\(cl, a\);/.test(aw));
+  ok("the OS alerts skip retired asks", /a2&&a2\.status==="pending"&&!askRetired\(cl,a2\)/.test(os) && /filter\(ap=>!askRetired\(cl,ap\)\)/.test(os));
+  ok("the OS approvals card hides them", /const approvals=\(client\.approvals\|\|\[\]\)\.filter\(a=>!askRetired\(client,a\)\);/.test(os));
+  ok("every money ask records the monthly amount", /\}\), monthly: mo \}/.test(os) && /daily: next, monthly: mo \}/.test(os));
+}
 ok("the OS uses it too", /const liveCopies = \(cl\) => !!cl && !cl\.internal && !cl\.keepApprovals;/.test(os));
 ok("v10 Review tab says only spend waits there", /Anything that changes what you spend waits here for your OK/.test(portalSrc));
 ok("🔴 old clients keep \"Nothing goes live without your OK\"", /Nothing goes live without your OK\./.test(portalSrc));
