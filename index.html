@@ -2007,7 +2007,10 @@ const hasPendingApproval = (client, kind) => (client.approvals||[]).some(a=>a&&a
 // or a budget raise that takes the total past the monthly Client Ad Budget in their signed agreement waits for them,
 // exactly as before (the hard rule: the client pays for every penny, so the client decides). 🔴 And a client signed
 // BEFORE v10 keeps the approval rights their agreement gives them until they renew, so nothing changes for them.
-const liveCopies = (cl) => !!cl && !cl.internal && termsVersionOf(cl) >= 10;
+// 🔴 FOR EVERY CLIENT since 2026-12-14 (Bryson: "just make that live for everyone"), not only v10 agreements. A
+// client signed on earlier terms was told about the change by message; one who would rather keep approving gets
+// `keepApprovals: true` on their record and the old flow comes back for them. The signed document is never edited.
+const liveCopies = (cl) => !!cl && !cl.internal && !cl.keepApprovals;
 // The monthly Client Ad Budget they signed, as a number. A range ("$1,500 to $2,000") counts as its LOWER end: when in
 // doubt, ask. Nothing typed means nothing is signed off.
 // A bigger monthly amount they later approved in their portal (`monthly` on an approved budget ask) raises it.
@@ -16104,7 +16107,7 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
               {client.landingPage&&client.landingPage.headline&&liveCopies(client)&&(
                 <div style={{marginTop:7}}>
                   {client.landingPage.published&&<button onClick={async()=>{ if(!window.confirm(`Email ${client.name} a copy of this page?`)) return; const after=await sendLandingCopy(client); if(after!==client) onUpdate(after); }} title="Emails the client a link to the live page. Changes nothing." style={{width:"100%",padding:"9px 10px",fontSize:11,fontWeight:700,borderRadius:8,border:`1px solid ${C.border}`,backgroundColor:"rgba(255,255,255,.04)",color:C.textDim,cursor:"pointer"}}>Send {client.name} a copy</button>}
-                  <div style={{marginTop:6,fontSize:10.5,color:C.textMuted,lineHeight:1.55,textAlign:"center"}}>{lpCopyMsg || (client.landingPage.copySentAt ? `Copy emailed ${new Date(client.landingPage.copySentAt).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"America/Phoenix"})}. No approval needed on their agreement.` : "No approval needed on their agreement. They're emailed a copy when it goes live.")}</div>
+                  <div style={{marginTop:6,fontSize:10.5,color:C.textMuted,lineHeight:1.55,textAlign:"center"}}>{lpCopyMsg || (client.landingPage.copySentAt ? `Copy emailed ${new Date(client.landingPage.copySentAt).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"America/Phoenix"})}. No approval needed.` : "No approval needed. They're emailed a copy when it goes live.")}</div>
                 </div>
               )}
               {client.landingPage&&client.landingPage.headline&&!client.internal&&!liveCopies(client)&&(

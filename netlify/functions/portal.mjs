@@ -9,11 +9,11 @@ import { photoUrlOk } from "../lib/gbp.mjs";
 import { cleanBrandKit, applyBrandKit, readBrandFile, sniffBrand, underDailyCap } from "../lib/brand-read.mjs";
 import { brandKitCardHTML, BRAND_KIT_CSS, BRAND_KIT_JS } from "../lib/portal-brand.mjs";
 import { createClient } from "@supabase/supabase-js";
-import { makeContractHTML, resultWords, termsVersionOf, contractFeatureIds, rollingTerm, noMinimumTerms, planOf, planFeeOf, planFeeAfterTermOf, planFeeNowOf, minimumOf, planPrepayOf } from "../lib/contract-shared.cjs";
+import { makeContractHTML, resultWords, contractFeatureIds, rollingTerm, noMinimumTerms, planOf, planFeeOf, planFeeAfterTermOf, planFeeNowOf, minimumOf, planPrepayOf } from "../lib/contract-shared.cjs";
 // Terms v10 and later (KB live-copies): new ads and landing pages go live without the client's approval and the
 // client is emailed a copy instead. Only spend beyond the agreed budget still waits in the Review tab. A client
 // signed on earlier terms keeps the approval rights their agreement promises until they renew.
-const liveCopiesOf = (cl) => !!cl && !cl.internal && termsVersionOf(cl) >= 10;
+const liveCopiesOf = (cl) => !!cl && !cl.internal && !cl.keepApprovals; // every client since 2026-12-14 (KB live-copies)
 import { withLambda } from "../lib/lambda-adapter.mjs";
 import { stripe, ensureCustomer } from "../lib/stripe-shared.mjs";
 import { websitePortalHTML, WEBSITE_PORTAL_JS, hasWebsite, editHas } from "../lib/portal-website.mjs";
