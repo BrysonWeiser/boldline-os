@@ -31,3 +31,17 @@ how our systems work in the os and client portals". Found and changed:
 - **OS** generic Client Approvals card example now "A bigger ad budget".
 - Checked and left alone: portal onboarding assistant (only covers account access), auto-builder (drafts, never asks the
   client), owner-side "Approve" buttons (Bryson's own launch press), "Approve the plan" on the site (= signing).
+
+## Retired asks: no reminders, no portal card, no held launch (2026-12-14)
+Bryson: "make sure ... I still get all of the approvals for the ads and the landing pages like normal but the clients
+don't and also that the emails that nudge me and the clients ... doesn't go out because there is nothing for them to approve".
+- **His own approvals are unchanged:** every campaign build still queues "Launch ... campaign" in his Pending Approvals
+  (`pendingActions`) and nothing spends until he presses Approve; landing pages still go live only when he publishes.
+- **`netlify/lib/live-copies.mjs`** (server) + OS mirror: `liveCopiesOf`, `isMoneyAsk` (kind `budget`, or any ask with
+  `monthly`), `askRetired` (campaign / landing_page ask WITHOUT money on a copy-mode client), `openAsks`.
+- A retired ask stays on the record as history but: the portal hides it (Review tab + badge use `openAsks`), the
+  alert watcher neither nudges Bryson (`staleUnnudged`) nor emails the client (`chaseable`), the OS alerts and the
+  Client Approvals card skip it, and `launchGate` ignores it (past budget only a money ask counts, else "Ask in their
+  portal", which for a launch now makes a `campaign` ask with `monthly` so their yes starts it).
+- Bug fixed on the way: the raise ask had no `monthly`, so an approved raise did not lift the budget limit. Now it does.
+- Screenshots of the new emails, portal and site: scratchpad only (not committed).

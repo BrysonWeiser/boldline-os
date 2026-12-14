@@ -13,7 +13,7 @@ import { makeContractHTML, resultWords, contractFeatureIds, rollingTerm, noMinim
 // Terms v10 and later (KB live-copies): new ads and landing pages go live without the client's approval and the
 // client is emailed a copy instead. Only spend beyond the agreed budget still waits in the Review tab. A client
 // signed on earlier terms keeps the approval rights their agreement promises until they renew.
-const liveCopiesOf = (cl) => !!cl && !cl.internal && !cl.keepApprovals; // every client since 2026-12-14 (KB live-copies)
+import { liveCopiesOf, openAsks } from "../lib/live-copies.mjs"; // every client since 2026-12-14 (KB live-copies)
 import { withLambda } from "../lib/lambda-adapter.mjs";
 import { stripe, ensureCustomer } from "../lib/stripe-shared.mjs";
 import { websitePortalHTML, WEBSITE_PORTAL_JS, hasWebsite, editHas } from "../lib/portal-website.mjs";
@@ -763,7 +763,8 @@ const makePortalHTML = (cl, pkg, notice, site = null) => {
   // ── Approvals ("Needs Your Review") — items the owner pushes for the client to
   //    approve (landing page, or anything). Client Approves / Requests Changes;
   //    decisions POST back and surface to the owner. A red badge shows the count.
-  const approvals = Array.isArray(cl.approvals) ? cl.approvals : [];
+  // Retired asks (a look-at-your-ads/page request from before copies replaced approvals) are history, not a to-do.
+  const approvals = openAsks(cl);
   const pendingApprovals = approvals.filter((a) => a && a.status === "pending");
   const apCount = pendingApprovals.length;
   const apBadge = apCount ? ` <span style="display:inline-block;min-width:15px;height:15px;line-height:15px;padding:0 4px;border-radius:8px;background:#EF4444;color:#fff;font-size:10.5px;font-weight:800;text-align:center;vertical-align:top">${apCount}</span>` : "";

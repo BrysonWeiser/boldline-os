@@ -1883,10 +1883,11 @@ const getAlerts = (cl) => {
       a.push({type:"email_thankyou",msg:"📧 Contract ended — send the Thank-You / Offboarding email.",severity:"blue",email:"thank_you"});
     // Client-approval decisions (portal): changes-requested is actionable (yellow);
     // still-awaiting is informational (blue). Approved ones just clear.
-    (cl.approvals||[]).forEach(ap=>{
+    // Retired asks (KB live-copies) raise nothing: the client has nothing to do.
+    (cl.approvals||[]).filter(ap=>!askRetired(cl,ap)).forEach(ap=>{
       if (ap && ap.status==="changes") a.push({type:"approval_changes_"+ap.id,msg:`Client requested changes on "${ap.title}"${ap.note?": "+ap.note:""}.`,severity:"yellow"});
     });
-    const pendingAps=(cl.approvals||[]).filter(a2=>a2&&a2.status==="pending");
+    const pendingAps=(cl.approvals||[]).filter(a2=>a2&&a2.status==="pending"&&!askRetired(cl,a2));
     pendingAps.forEach(ap=>{ const d=ap.createdAt?Math.floor((Date.now()-new Date(ap.createdAt).getTime())/864e5):0; if(d>=3) a.push({type:"approval_stale_"+ap.id,msg:`Client hasn't approved "${ap.title}" in ${d} days — follow up.`,severity:"yellow"}); });
     const freshAwaiting=pendingAps.filter(ap=>{ const d=ap.createdAt?Math.floor((Date.now()-new Date(ap.createdAt).getTime())/864e5):0; return d<3; }).length;
     if (freshAwaiting) a.push({type:"approval_awaiting",msg:`${freshAwaiting} item${freshAwaiting===1?"":"s"} awaiting the client's approval.`,severity:"blue"});
@@ -2011,6 +2012,9 @@ const hasPendingApproval = (client, kind) => (client.approvals||[]).some(a=>a&&a
 // client signed on earlier terms was told about the change by message; one who would rather keep approving gets
 // `keepApprovals: true` on their record and the old flow comes back for them. The signed document is never edited.
 const liveCopies = (cl) => !!cl && !cl.internal && !cl.keepApprovals;
+// Mirror of netlify/lib/live-copies.mjs. Only money still needs their yes; an old look-at-it ask is retired (history only).
+const isMoneyAsk = (a) => !!a && (a.kind === "budget" || Number(a.monthly) > 0);
+const askRetired = (cl, a) => liveCopies(cl) && !!a && (a.kind === "landing_page" || a.kind === "campaign") && !isMoneyAsk(a);
 // The monthly Client Ad Budget they signed, as a number. A range ("$1,500 to $2,000") counts as its LOWER end: when in
 // doubt, ask. Nothing typed means nothing is signed off.
 // A bigger monthly amount they later approved in their portal (`monthly` on an approved budget ask) raises it.
@@ -2095,8 +2099,14 @@ const launchGate = (cl, action) => {
     return { approval: ap, state: "over-budget" };
   }
   if (ex.kind !== "enable_campaign") return null;          // pausing is his call alone
-  // v10: inside the budget they signed, the ad goes live without asking; they get a copy instead.
-  if (liveCopies(cl) && withinSignedBudget(cl, ex.dailyBudget)) return null;
+  // Copies, not approvals (KB live-copies): inside the budget they signed it goes live when HE approves it; past the
+  // budget only a money ask counts, because an old look-at-your-ads ask is retired and the client can no longer see it.
+  if (liveCopies(cl)) {
+    if (withinSignedBudget(cl, ex.dailyBudget)) return null;
+    const ap = (Array.isArray(cl.approvals) ? cl.approvals : []).find((a) => a && a.kind === "campaign" && isMoneyAsk(a) && String(a.campaignId || "") === String(ex.campaignId || "")) || null;
+    if (ap && ap.status === "approved") return null;
+    return { approval: ap, state: "over-budget" };
+  }
   const ap = clientApprovalFor(cl, ex.campaignId);
   if (ap && ap.status === "approved") return null;         // they said yes; this is just a retry
   return { approval: ap,
@@ -2104,7 +2114,9 @@ const launchGate = (cl, action) => {
 };
 const launchGateWords = (cl, g) => {
   const who = (cl && cl.name) || "The client";
-  if (g.state === "over-budget") return `This would take ${who}'s ads past the $${signedBudget(cl).toLocaleString()} a month budget in their agreement, and raising spend needs their yes. Once they agree in writing, raise the monthly ad budget on their record and this goes through.`;
+  if (g.state === "over-budget") return signedBudget(cl)
+    ? `This would take ${who}'s ads past the $${signedBudget(cl).toLocaleString()} a month budget in their agreement, and more spend needs their yes.`
+    : `${who} has no monthly ad budget on their record, so starting spend needs their yes first.`;
   return g.state === "never-asked" ? (liveCopies(cl) ? `${who}'s ads would go past the monthly budget in their agreement${signedBudget(cl) ? "" : " (none is set)"}, and they have not approved more.` : `${who} has never been asked about this campaign.`)
     : g.state === "wants-changes" ? `${who} asked for CHANGES to this campaign instead of approving it.`
     : `${who} has not answered yet.`;
@@ -12634,7 +12646,7 @@ function ClientApprovalsCard({client,onUpdate}) {
   const [kind,setKind]=useState("custom");
   const [busy,setBusy]=useState(false);
   const [msg,setMsg]=useState("");
-  const approvals=client.approvals||[];
+  const approvals=(client.approvals||[]).filter(a=>!askRetired(client,a));
 
   const call=async(action,extra)=>{
     const { data:{ session } }=await supabaseClient.auth.getSession();
@@ -23949,14 +23961,20 @@ function NotificationsPanel({clients,onUpdate,onClose,onNavigate}) {
   // v10 (KB live-copies): spend past the monthly budget in their agreement needs their yes in writing. This puts the
   // question in their portal (and emails them), and the raise above unlocks the moment they approve it.
   const askBudgetRaise = (cl, action) => {
-    const ex = action.exec || {}, next = Number(ex.newDailyBudgetDollars) || 0, now = Number(ex.currentDailyBudget || ex.current || 0);
+    const ex = action.exec || {}, launch = ex.kind === "enable_campaign";
+    const next = Number(launch ? ex.dailyBudget : ex.newDailyBudgetDollars) || 0, now = launch ? 0 : Number(ex.currentDailyBudget || ex.current || 0);
     if (!next || !window.confirm(`Ask ${cl.name} to approve $${next} a day on this campaign in their portal? They get an email too.`)) return;
-    const where = ex.platform === "meta" ? "Facebook and Instagram" : "Google";
+    const where = ex.platform === "meta" ? "Facebook and Instagram" : "Google", payee = ex.platform === "meta" ? "Meta" : "Google";
     const mo = Math.round((liveDailyNow(cl) - now + next) * 30.4), sb = signedBudget(cl);
-    const item = { ...makeApproval({ kind:"budget", platform:ex.platform, campaignId:ex.campaignId, title:"Approve a bigger ad budget",
-      body:`We'd like to spend more on your ${where} ads: $${next} a day instead of $${now}. That takes your ad budget to about $${mo.toLocaleString()} a month${sb ? `, more than the $${sb.toLocaleString()} a month in your agreement` : ""}, paid by you directly to ${ex.platform === "meta" ? "Meta" : "Google"}. Nothing changes unless you approve.` }), daily: next };
+    const over = sb ? `, more than the $${sb.toLocaleString()} a month in your agreement` : "";
+    // A launch ask is a `campaign` approval carrying `monthly`, so their yes in the portal starts it straight away.
+    const item = launch
+      ? { ...makeApproval({ kind:"campaign", platform:ex.platform, campaignId:ex.campaignId, title: sb ? "Approve a bigger ad budget" : "Approve your ad budget",
+          body:`Your new ${where} ads are ready. Running them takes your ad budget to about $${mo.toLocaleString()} a month${over}, paid by you directly to ${payee}. Approve and they go live, or ask for changes.` }), monthly: mo }
+      : { ...makeApproval({ kind:"budget", platform:ex.platform, campaignId:ex.campaignId, title:"Approve a bigger ad budget",
+          body:`We'd like to spend more on your ${where} ads: $${next} a day instead of $${now}. That takes your ad budget to about $${mo.toLocaleString()} a month${over}, paid by you directly to ${payee}. Nothing changes unless you approve.` }), daily: next, monthly: mo };
     onUpdate({ ...cl, approvals: [item, ...(cl.approvals || [])],
-      commLog: [{ date: fmt(new Date()), note: `Asked ${cl.name} to approve a bigger ad budget ($${now} to $${next} a day)`, cat: "update", ts: Date.now() }, ...(cl.commLog || [])] });
+      commLog: [{ date: fmt(new Date()), note: launch ? `Asked ${cl.name} to approve the ad budget for "${ex.campaignName || "a new campaign"}" ($${next} a day)` : `Asked ${cl.name} to approve a bigger ad budget ($${now} to $${next} a day)`, cat: "update", ts: Date.now() }, ...(cl.commLog || [])] });
     notifyClientApproval(cl, item);
   };
   const decideAction=async(cl,action,decision)=>{
