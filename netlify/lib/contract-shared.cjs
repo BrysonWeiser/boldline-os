@@ -142,11 +142,12 @@ const TERMS_V2_FROM = Date.UTC(2026, 8, 3);         // 3 Sep 2026
 const TERMS_V6_FROM = Date.UTC(2026, 8, 27, 10, 0); // 27 Sep 2026, 3am Phoenix
 const TERMS_V7_FROM = Date.UTC(2026, 9, 5, 20, 0);  // 5 Oct 2026, 1pm Phoenix: review requests
 const TERMS_V9_FROM = Date.UTC(2026, 10, 8, 0, 0);  // 7 Nov 2026, 5pm Phoenix: the new pricing (KB complete-plan)
+const TERMS_V10_FROM = Date.UTC(2026, 11, 14, 2, 0); // 13 Dec 2026, 7pm Phoenix: a copy, not an approval (KB live-copies)
 // 🔴 THE NEWEST VERSION, AND IT MUST BE BUMPED WITH EVERY NEW CLAUSE. It was once written as a
 // literal 2, and adding v3 the next day left every new client silently on v2: the clause was
 // in the file, gated correctly, and reached nobody. A default naming a specific version goes
 // stale the moment a version is added, which is exactly when nobody is looking at it.
-const TERMS_CURRENT = 9;
+const TERMS_CURRENT = 10;
 function termsVersionOf(cl) {
   cl = cl || {};
   const v = cl.contractTermsVersion;
@@ -164,6 +165,7 @@ function termsVersionOf(cl) {
   if (first < TERMS_V7_FROM) return 6;
   if (first < TERMS_V8_FROM) return 7;
   if (first < TERMS_V9_FROM) return 8;
+  if (first < TERMS_V10_FROM) return 9;
   return TERMS_CURRENT;
 }
 
@@ -545,6 +547,12 @@ const makeContractHTML=(cl,pkg,LOGO)=>{
   const hasAbandon = termsVersion >= 2;
   // v3 — early cancellation costs the remaining term rather than one month.
   const hasFullTermExit = termsVersion >= 3;
+  // v10 (Bryson, 2026-12-13: "instead of sending ads and landing pages for approval we just send them copies because
+  // sending for approval makes no sense it just makes more work for the client when they are paying us to do that work").
+  // Ads and landing pages go live without the client's approval and the client gets a copy; they may only say what the
+  // client gave us in writing (the Business Facts); spend beyond the signed Client Ad Budget still needs their yes.
+  // Clients signed before v10 keep their approval rights until they renew. KB live-copies.
+  const hasLiveCopies = termsVersion >= 10;
   // v5 — the Start Date is the day the ads go live, and the Effective Date splits off from it.
   // 🔴 Declared HERE rather than beside the rest of the v5 block below, because the Client
   // Delay clause is assembled before that point and reads it. A gate that is out of scope where
@@ -860,7 +868,9 @@ const makeContractHTML=(cl,pkg,LOGO)=>{
    +'<p>1.1 Agency will provide the paid-advertising management services included in the Service Package identified above (the &ldquo;Services&rdquo;), consisting of the following deliverables:</p>'
    +'<ul>'+feats+'</ul>'
    +'<p>1.2 The Services are limited to the Service Package selected. Work outside that scope (including additional platforms, campaigns, pages, or service tiers) requires a written package upgrade or separate agreement, at Agency&rsquo;s then-current rates. Agency may use subcontractors and automated tooling to perform the Services, and remains responsible for the Services performed.</p>'
-   +'<p>1.3 Agency will determine campaign structure, targeting, bidding, and creative in its professional judgment, subject to Client&rsquo;s approval rights over ad copy and landing-page content that names Client or makes claims about Client&rsquo;s products or services. No advertising spend will be initiated or increased without Client&rsquo;s sign-off on the associated budget.</p>'
+   +(hasLiveCopies
+     ? '<p>1.3 <strong>Creative, and the copies Client receives.</strong> Agency will determine campaign structure, targeting, bidding, and creative, including ad copy and landing pages, in its professional judgment. Ads and landing pages do not need Client&rsquo;s approval before they go live. Agency will send Client a copy of each new ad and landing page when it goes live, and on Client&rsquo;s request will change it, or take it down, within two (2) business days. Ads and landing pages will state only the prices, offers, service areas, credentials, results, and other facts about Client&rsquo;s business that Client has given Agency in writing, including through Agency&rsquo;s intake form or Client&rsquo;s portal (the &ldquo;Business Facts&rdquo;). Client will tell Agency promptly when a Business Fact changes, and is responsible for the Business Facts being true. No advertising spend will be initiated or increased beyond the Client Ad Budget stated in this Agreement, or a higher monthly amount Client later approves in writing, including in Client&rsquo;s portal. Where no Client Ad Budget is stated, no spend begins until Client approves one.</p>'
+     : '<p>1.3 Agency will determine campaign structure, targeting, bidding, and creative in its professional judgment, subject to Client&rsquo;s approval rights over ad copy and landing-page content that names Client or makes claims about Client&rsquo;s products or services. No advertising spend will be initiated or increased without Client&rsquo;s sign-off on the associated budget.</p>')
    +(contractFeatureIds(cl).indexOf("review_requests")>=0
      ? '<p>1.4 <strong>Review requests.</strong> When Client provides the names and email addresses of its customers, Agency will email each one under Client&rsquo;s business name asking for a Google review, with no more than one reminder. Every customer receives the same request, with no screening for satisfied customers and no incentive offered. Client confirms it has the right to email the customers it provides. Agency includes an unsubscribe link in every email and honors every opt-out. <strong>Client may switch review requests off at any time</strong> by telling Agency in writing, including by email or text, and doing so changes no fee.</p>'
      : '')
@@ -920,7 +930,7 @@ const makeContractHTML=(cl,pkg,LOGO)=>{
    +'<p>(c) Client authorizes Agency to manage campaigns within the budget ranges approved by Client. Agency will not knowingly exceed an approved budget; Client acknowledges platforms may modestly overdeliver against daily budgets under their own published rules, and such platform-side variance is not an Agency breach.</p>'
 
    +'<h2>'+nResp+'. Client Responsibilities</h2>'
-   +'<p>Client will: (a) provide timely, accurate, and complete business information, brand assets, offers, and approvals (within five (5) business days of request); (b) maintain any website, phone line, inbox, and staffing needed to receive and respond to leads; (c) ensure that all information, claims, pricing, offers, licenses, and qualifications supplied to Agency and presented in advertising are true, lawful, and substantiated; and (d) comply with all laws applicable to Client&rsquo;s own products, services, industry, and location, including advertising, consumer-protection, licensing, and health-claim rules. Delays or failures caused by Client (including withheld approvals or platform access) do not suspend fees. Client, not Agency, is solely responsible for its dealings with its own customers, including fulfillment, quality, refunds, and complaints.</p>'
+   +'<p>Client will: (a) provide timely, accurate, and complete business information, brand assets, offers, and '+(hasLiveCopies?'budget sign-offs':'approvals')+' (within five (5) business days of request); (b) maintain any website, phone line, inbox, and staffing needed to receive and respond to leads; (c) ensure that all information, claims, pricing, offers, licenses, and qualifications supplied to Agency and presented in advertising are true, lawful, and substantiated; and (d) comply with all laws applicable to Client&rsquo;s own products, services, industry, and location, including advertising, consumer-protection, licensing, and health-claim rules. Delays or failures caused by Client (including '+(hasLiveCopies?'late information, withheld budget sign-offs,':'withheld approvals')+' or platform access) do not suspend fees. Client, not Agency, is solely responsible for its dealings with its own customers, including fulfillment, quality, refunds, and complaints.</p>'
 
    +abandonHTML
    +'<h2>'+nNoG+'. No Guarantee of Results; Platform Dependencies</h2>'

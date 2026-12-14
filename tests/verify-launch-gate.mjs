@@ -28,11 +28,14 @@ const eq = (l, a, b) => ok(l, JSON.stringify(a) === JSON.stringify(b), `expected
 const os = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 // ── The real gate, extracted and RUN ─────────────────────────────────────────
+// This suite is the gate for clients on terms BEFORE v10, who keep their approval rights until they renew.
+// The v10 half (a copy, not an approval, inside the budget they signed) is pinned by verify-live-copies.
+const OLD_TERMS = "const liveCopies = () => false, withinSignedBudget = () => false, signedBudget = () => 0;";
 const src = os.slice(os.indexOf("const clientApprovalFor = (cl, campaignId) =>"),
                      os.indexOf("\n// Deleting a campaign has to take its paperwork with it."));
 ok("the gate was extracted", /const launchGate = \(cl, action\)/.test(src) && /launchGateWords/.test(src));
 const { launchGate, launchGateWords, clientApprovalFor } =
-  new Function(`${src}\nreturn { launchGate, launchGateWords, clientApprovalFor };`)();
+  new Function(`${OLD_TERMS}\n${src}\nreturn { launchGate, launchGateWords, clientApprovalFor };`)();
 
 const enable = (id = "77") => ({ id: "a1", title: "Launch Google campaign", exec: { platform: "google", campaignId: id, kind: "enable_campaign" } });
 const approval = (status, id = "77") => ({ id: "ap-1", kind: "campaign", campaignId: id, status });

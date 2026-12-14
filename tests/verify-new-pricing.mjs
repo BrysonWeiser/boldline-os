@@ -58,8 +58,9 @@ eq("and the first terms", `${CS.ADS_FIRST_TERM_MONTHS}/${CS.COMPLETE_PLAN.termMo
 eq("and the notice", CS.NOTICE_DAYS, PS.TERMS.noticeDays);
 eq("the OS copy agrees with the agreement copy", JSON.stringify(OS.COMPLETE_PLAN), JSON.stringify(CS.COMPLETE_PLAN));
 eq("the exit amount is the build spread over the year", CS.COMPLETE_PLAN.exitPerMonth * CS.COMPLETE_PLAN.termMonths, PS.WEBSITE_OFFER.build);
-eq("the current terms are v9", CS.TERMS_CURRENT, 9);
-ok("the OS renewal stamp is v9 too", /const CONTRACT_TERMS_VERSION = 9;/.test(S));
+// v9 brought this pricing; every later version keeps it (v10, 2026-12-13, changed only approvals: KB live-copies).
+ok("the current terms carry the new pricing (v9 or later)", CS.TERMS_CURRENT >= 9, `got ${CS.TERMS_CURRENT}`);
+ok("the OS renewal stamp matches the agreement's current version", new RegExp(`const CONTRACT_TERMS_VERSION = ${CS.TERMS_CURRENT};`).test(S));
 
 // ── 1. The two copies of the agreement are the same document ───────────────────────────────────────────
 for (const [label, cl, pkg] of [

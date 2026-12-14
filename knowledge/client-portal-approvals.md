@@ -406,3 +406,5 @@ row, no overflow, and both the leads and the report present. Full suite 69 suite
 **Not added to the owner-side preview**, which already renders a deliberate subset (Status and
 Account only) and is pinned as such by `verify-portal-upgrades`. To see what a client sees, open
 the real portal link.
+
+**Since terms v10 (2026-12-13):** clients on v10 are no longer asked to approve ads or landing pages inside their signed budget; they get a copy. Only spend past the budget still waits. Clients on earlier terms are unchanged. See KB `live-copies`.

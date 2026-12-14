@@ -1999,6 +1999,51 @@ const blBlendPrompt = (variants, ids, instruction) => {
 };
 
 const hasPendingApproval = (client, kind) => (client.approvals||[]).some(a=>a&&a.kind===kind&&a.status==="pending");
+// ─── A COPY, NOT AN APPROVAL (terms v10, KB live-copies) ──────────────────────
+// Bryson, 2026-12-13: "instead of sending ads and landing pages for approval we just send them copies because sending
+// for approval makes no sense it just makes more work for the client when they are paying us to do that work they also
+// don't know what they are looking at". For a client on v10 terms or later, an ad or a landing page goes live without
+// their approval and they are emailed a copy with a way to ask for a change. 🔴 MONEY STILL NEEDS THEIR YES: a launch
+// or a budget raise that takes the total past the monthly Client Ad Budget in their signed agreement waits for them,
+// exactly as before (the hard rule: the client pays for every penny, so the client decides). 🔴 And a client signed
+// BEFORE v10 keeps the approval rights their agreement gives them until they renew, so nothing changes for them.
+const liveCopies = (cl) => !!cl && !cl.internal && termsVersionOf(cl) >= 10;
+// The monthly Client Ad Budget they signed, as a number. A range ("$1,500 to $2,000") counts as its LOWER end: when in
+// doubt, ask. Nothing typed means nothing is signed off.
+// A bigger monthly amount they later approved in their portal (`monthly` on an approved budget ask) raises it.
+const signedBudget = (cl) => { const m = String((cl && cl.adBudget) || "").match(/\d[\d,]*(?:\.\d+)?/); const n = m ? Number(m[0].replace(/,/g, "")) : 0;
+  const okd = (Array.isArray(cl && cl.approvals) ? cl.approvals : []).filter((a) => a && a.status === "approved" && Number(a.monthly) > 0).map((a) => Number(a.monthly));
+  return Math.max(Number.isFinite(n) ? n : 0, ...okd); };
+// What is running now, per day: the last ad sync's live total, plus anything started since that sync ran.
+const liveDailyNow = (cl) => {
+  const ap = (cl && cl.adPerf) || {}, synced = Date.parse(ap.syncedAt || 0) || 0;
+  const known = new Set([...(((ap.google || {}).list) || []), ...(((ap.meta || {}).list) || [])].filter((c) => c && c.live).map((c) => String(c.id)));
+  // A raise on a campaign already live counts its extra; a launch counts only until the sync sees it running.
+  const since = ((cl && cl.recentLaunches) || []).filter((x) => x && Date.parse(x.at || 0) > synced && (x.raise || !known.has(String(x.campaignId))));
+  return Number(((ap.totals || {}).liveDailyBudget) || 0) + since.reduce((n, x) => n + (Number(x.daily) || 0), 0);
+};
+// Would adding `addDaily` a day (and dropping `dropDaily`, for a budget change) stay inside what they signed?
+const withinSignedBudget = (cl, addDaily, dropDaily = 0) => {
+  const mo = signedBudget(cl), add = Number(addDaily) || 0;
+  if (!mo || !(add > 0)) return false;
+  return (liveDailyNow(cl) - (Number(dropDaily) || 0) + add) * 30.4 <= mo + 1;
+};
+// The client's copy: one email, built by the client-email function, logged. Never for the house account or his own
+// businesses, never without an address, and never from a preview (this runs only from the owner's own buttons).
+const sendLiveCopy = async (cl, ctx) => {
+  if (!cl || cl.internal || !cl.email) return { sent: false };
+  try {
+    const { data:{ session } } = await supabaseClient.auth.getSession();
+    const token = session && session.access_token; if (!token) return { sent: false };
+    const post = (b) => fetch("/.netlify/functions/client-email", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+token }, body: JSON.stringify(b) });
+    const portalUrl = cl.portalToken ? `${window.location.origin}/portal?token=${cl.portalToken}` : "";
+    const rr = await post({ action:"render", type:"live_copy", ctx:{ businessName:cl.name, contactName:cl.contactName, portalUrl, ...ctx } });
+    const d = await rr.json().catch(() => ({}));
+    if (!d || !d.ok) return { sent: false };
+    const s = await post({ action:"send", to:cl.email, subject:d.subject, html:d.html });
+    return { sent: !!s.ok };
+  } catch (e) { return { sent: false }; }
+};
 // 🔴 `platform` is stored on a campaign approval so that approving it can actually start
 // the right account's campaign. The portal used to fall back to reading the owner's queued
 // action for the same campaign id, which works but is a second place to keep in sync, and
@@ -2033,8 +2078,22 @@ const clientApprovalFor = (cl, campaignId) =>
 // it means the client was never asked at all.
 const launchGate = (cl, action) => {
   const ex = action && action.exec;
-  if (!ex || ex.kind !== "enable_campaign") return null;   // pausing or a budget change is his call alone
-  if (!cl || cl.internal) return null;                     // the house account has no client to ask
+  if (!ex || !cl || cl.internal) return null;              // the house account has no client to ask
+  // 🔴 v10 (KB live-copies): a budget RAISE past the monthly budget they signed waits for them too, because the
+  // agreement says spend is never increased beyond it without their yes. Clients on older terms: unchanged.
+  if (ex.kind === "set_daily_budget") {
+    if (!liveCopies(cl)) return null;
+    const now = Number(ex.currentDailyBudget || ex.current || 0), next = Number(ex.newDailyBudgetDollars || 0);
+    if (!(next > now) || withinSignedBudget(cl, next, now)) return null;
+    // Their yes in the portal, for this campaign at this amount or more, is the written approval the agreement asks for.
+    const ap = (Array.isArray(cl.approvals) ? cl.approvals : []).filter((a) => a && a.kind === "budget" && String(a.campaignId || "") === String(ex.campaignId || "") && Number(a.daily) >= next)
+      .sort((x, y) => (x.status === "approved" ? -1 : 0) - (y.status === "approved" ? -1 : 0))[0] || null;
+    if (ap && ap.status === "approved") return null;
+    return { approval: ap, state: "over-budget" };
+  }
+  if (ex.kind !== "enable_campaign") return null;          // pausing is his call alone
+  // v10: inside the budget they signed, the ad goes live without asking; they get a copy instead.
+  if (liveCopies(cl) && withinSignedBudget(cl, ex.dailyBudget)) return null;
   const ap = clientApprovalFor(cl, ex.campaignId);
   if (ap && ap.status === "approved") return null;         // they said yes; this is just a retry
   return { approval: ap,
@@ -2042,7 +2101,8 @@ const launchGate = (cl, action) => {
 };
 const launchGateWords = (cl, g) => {
   const who = (cl && cl.name) || "The client";
-  return g.state === "never-asked" ? `${who} has never been asked about this campaign.`
+  if (g.state === "over-budget") return `This would take ${who}'s ads past the $${signedBudget(cl).toLocaleString()} a month budget in their agreement, and raising spend needs their yes. Once they agree in writing, raise the monthly ad budget on their record and this goes through.`;
+  return g.state === "never-asked" ? (liveCopies(cl) ? `${who}'s ads would go past the monthly budget in their agreement${signedBudget(cl) ? "" : " (none is set)"}, and they have not approved more.` : `${who} has never been asked about this campaign.`)
     : g.state === "wants-changes" ? `${who} asked for CHANGES to this campaign instead of approving it.`
     : `${who} has not answered yet.`;
 };
@@ -3137,7 +3197,10 @@ function PackageTabContent({client,pkg,onUpgradeRequest,onManualUpgrade}) {
 //   v8 — optional add-on services (Google Business Profile care), frozen at send.
 //   v9 — the new pricing (KB complete-plan): no monthly minimum, 3 months then month to month with 30 days'
 //        notice, the Complete plan (12 months), the founding client's free first month of lead fees.
-const CONTRACT_TERMS_VERSION = 9;
+//   v10 — a copy, not an approval (KB live-copies): ads and landing pages go live without the client's approval and
+//         the client is sent a copy; they only state the client's written Business Facts; spend beyond the signed Client
+//         Ad Budget still needs their yes.
+const CONTRACT_TERMS_VERSION = 10;
 
 // ── 🔴 WHAT IS MISSING FROM THIS AGREEMENT, BEFORE IT CAN BE SENT ─────────────
 // Bryson, 2026-09-15: *"if there is a contract that is missing information such as missing
@@ -3258,11 +3321,12 @@ const TERMS_V2_FROM = Date.UTC(2026, 8, 3);         // 3 Sep 2026
 const TERMS_V6_FROM = Date.UTC(2026, 8, 27, 10, 0); // 27 Sep 2026, 3am Phoenix
 const TERMS_V7_FROM = Date.UTC(2026, 9, 5, 20, 0);  // 5 Oct 2026, 1pm Phoenix: review requests
 const TERMS_V9_FROM = Date.UTC(2026, 10, 8, 0, 0);  // 7 Nov 2026, 5pm Phoenix: the new pricing (KB complete-plan)
+const TERMS_V10_FROM = Date.UTC(2026, 11, 14, 2, 0); // 13 Dec 2026, 7pm Phoenix: a copy, not an approval (KB live-copies)
 // 🔴 THE NEWEST VERSION, AND IT MUST BE BUMPED WITH EVERY NEW CLAUSE. It was once written as a
 // literal 2, and adding v3 the next day left every new client silently on v2: the clause was
 // in the file, gated correctly, and reached nobody. A default naming a specific version goes
 // stale the moment a version is added, which is exactly when nobody is looking at it.
-const TERMS_CURRENT = 9;
+const TERMS_CURRENT = 10;
 function termsVersionOf(cl) {
   cl = cl || {};
   const v = cl.contractTermsVersion;
@@ -3280,6 +3344,7 @@ function termsVersionOf(cl) {
   if (first < TERMS_V7_FROM) return 6;
   if (first < TERMS_V8_FROM) return 7;
   if (first < TERMS_V9_FROM) return 8;
+  if (first < TERMS_V10_FROM) return 9;
   return TERMS_CURRENT;
 }
 
@@ -3650,6 +3715,12 @@ const makeContractHTML=(cl,pkg)=>{
   const hasAbandon = termsVersion >= 2;
   // v3 — early cancellation costs the remaining term rather than one month.
   const hasFullTermExit = termsVersion >= 3;
+  // v10 (Bryson, 2026-12-13: "instead of sending ads and landing pages for approval we just send them copies because
+  // sending for approval makes no sense it just makes more work for the client when they are paying us to do that work").
+  // Ads and landing pages go live without the client's approval and the client gets a copy; they may only say what the
+  // client gave us in writing (the Business Facts); spend beyond the signed Client Ad Budget still needs their yes.
+  // Clients signed before v10 keep their approval rights until they renew. KB live-copies.
+  const hasLiveCopies = termsVersion >= 10;
   // v5 — the Start Date is the day the ads go live, and the Effective Date splits off from it.
   // 🔴 Declared HERE rather than beside the rest of the v5 block below, because the Client
   // Delay clause is assembled before that point and reads it. A gate that is out of scope where
@@ -3966,7 +4037,9 @@ const makeContractHTML=(cl,pkg)=>{
    +'<p>1.1 Agency will provide the paid-advertising management services included in the Service Package identified above (the &ldquo;Services&rdquo;), consisting of the following deliverables:</p>'
    +'<ul>'+feats+'</ul>'
    +'<p>1.2 The Services are limited to the Service Package selected. Work outside that scope (including additional platforms, campaigns, pages, or service tiers) requires a written package upgrade or separate agreement, at Agency&rsquo;s then-current rates. Agency may use subcontractors and automated tooling to perform the Services, and remains responsible for the Services performed.</p>'
-   +'<p>1.3 Agency will determine campaign structure, targeting, bidding, and creative in its professional judgment, subject to Client&rsquo;s approval rights over ad copy and landing-page content that names Client or makes claims about Client&rsquo;s products or services. No advertising spend will be initiated or increased without Client&rsquo;s sign-off on the associated budget.</p>'
+   +(hasLiveCopies
+     ? '<p>1.3 <strong>Creative, and the copies Client receives.</strong> Agency will determine campaign structure, targeting, bidding, and creative, including ad copy and landing pages, in its professional judgment. Ads and landing pages do not need Client&rsquo;s approval before they go live. Agency will send Client a copy of each new ad and landing page when it goes live, and on Client&rsquo;s request will change it, or take it down, within two (2) business days. Ads and landing pages will state only the prices, offers, service areas, credentials, results, and other facts about Client&rsquo;s business that Client has given Agency in writing, including through Agency&rsquo;s intake form or Client&rsquo;s portal (the &ldquo;Business Facts&rdquo;). Client will tell Agency promptly when a Business Fact changes, and is responsible for the Business Facts being true. No advertising spend will be initiated or increased beyond the Client Ad Budget stated in this Agreement, or a higher monthly amount Client later approves in writing, including in Client&rsquo;s portal. Where no Client Ad Budget is stated, no spend begins until Client approves one.</p>'
+     : '<p>1.3 Agency will determine campaign structure, targeting, bidding, and creative in its professional judgment, subject to Client&rsquo;s approval rights over ad copy and landing-page content that names Client or makes claims about Client&rsquo;s products or services. No advertising spend will be initiated or increased without Client&rsquo;s sign-off on the associated budget.</p>')
    +(contractFeatureIds(cl).indexOf("review_requests")>=0
      ? '<p>1.4 <strong>Review requests.</strong> When Client provides the names and email addresses of its customers, Agency will email each one under Client&rsquo;s business name asking for a Google review, with no more than one reminder. Every customer receives the same request, with no screening for satisfied customers and no incentive offered. Client confirms it has the right to email the customers it provides. Agency includes an unsubscribe link in every email and honors every opt-out. <strong>Client may switch review requests off at any time</strong> by telling Agency in writing, including by email or text, and doing so changes no fee.</p>'
      : '')
@@ -4026,7 +4099,7 @@ const makeContractHTML=(cl,pkg)=>{
    +'<p>(c) Client authorizes Agency to manage campaigns within the budget ranges approved by Client. Agency will not knowingly exceed an approved budget; Client acknowledges platforms may modestly overdeliver against daily budgets under their own published rules, and such platform-side variance is not an Agency breach.</p>'
 
    +'<h2>'+nResp+'. Client Responsibilities</h2>'
-   +'<p>Client will: (a) provide timely, accurate, and complete business information, brand assets, offers, and approvals (within five (5) business days of request); (b) maintain any website, phone line, inbox, and staffing needed to receive and respond to leads; (c) ensure that all information, claims, pricing, offers, licenses, and qualifications supplied to Agency and presented in advertising are true, lawful, and substantiated; and (d) comply with all laws applicable to Client&rsquo;s own products, services, industry, and location, including advertising, consumer-protection, licensing, and health-claim rules. Delays or failures caused by Client (including withheld approvals or platform access) do not suspend fees. Client, not Agency, is solely responsible for its dealings with its own customers, including fulfillment, quality, refunds, and complaints.</p>'
+   +'<p>Client will: (a) provide timely, accurate, and complete business information, brand assets, offers, and '+(hasLiveCopies?'budget sign-offs':'approvals')+' (within five (5) business days of request); (b) maintain any website, phone line, inbox, and staffing needed to receive and respond to leads; (c) ensure that all information, claims, pricing, offers, licenses, and qualifications supplied to Agency and presented in advertising are true, lawful, and substantiated; and (d) comply with all laws applicable to Client&rsquo;s own products, services, industry, and location, including advertising, consumer-protection, licensing, and health-claim rules. Delays or failures caused by Client (including '+(hasLiveCopies?'late information, withheld budget sign-offs,':'withheld approvals')+' or platform access) do not suspend fees. Client, not Agency, is solely responsible for its dealings with its own customers, including fulfillment, quality, refunds, and complaints.</p>'
 
    +abandonHTML
    +'<h2>'+nNoG+'. No Guarantee of Results; Platform Dependencies</h2>'
@@ -15433,9 +15506,25 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
   // It stopped being right once he needed to fix a typo on a live page: every small edit
   // re-published AND emailed the client a fresh approval request. Superseded on purpose,
   // not forgotten.
-  const handleTogglePublish = () => {
+  // v10 (KB live-copies): putting the page live emails the client a copy, once per version of the page, so taking it
+  // down and putting it back up does not send the same email twice. Clients on older terms: unchanged.
+  const lpCopyKey = (lp) => { const t = JSON.stringify([lp&&lp.headline, lp&&lp.subheadline, lp&&lp.bullets, lp&&lp.cta]); let h = 0; for (let i=0;i<t.length;i++) h = (h*31 + t.charCodeAt(i))|0; return String(h); };
+  const [lpCopyMsg,setLpCopyMsg] = useState("");
+  const sendLandingCopy = async (cl0, { auto } = {}) => {
+    const lp = cl0.landingPage || {}, key = lpCopyKey(lp);
+    if (auto && lp.copyKey === key) return cl0;
+    if (!cl0.email) { setLpCopyMsg(`No email on file for ${cl0.name}, so no copy was sent.`); return cl0; }
+    const r = await sendLiveCopy(cl0, { what:"landing", url:landingUrlFor(cl0), headline:lp.headline||"" });
+    setLpCopyMsg(r.sent ? `✓ ${cl0.name} was emailed a copy.` : "The copy didn't send. Try Send them a copy.");
+    if (!r.sent) return cl0;
+    return {...cl0, landingPage:{...lp, copyKey:key, copySentAt:new Date().toISOString()},
+      commLog:[{date:fmt(new Date()),note:`Emailed ${cl0.name} a copy of their landing page`,cat:"update",ts:Date.now()},...(cl0.commLog||[])]};
+  };
+  const handleTogglePublish = async () => {
     const goingLive = !(client.landingPage&&client.landingPage.published);
-    onUpdate({...client, landingPage:{...client.landingPage,published:goingLive}});
+    const next = {...client, landingPage:{...client.landingPage,published:goingLive}};
+    onUpdate(next);
+    if (goingLive && liveCopies(client)) { const after = await sendLandingCopy(next, { auto:true }); if (after !== next) onUpdate(after); }
   };
 
   // 🔴 AND THIS IS WHY SENDING FOR APPROVAL IS NOT JUST "MAKE AN APPROVAL ITEM".
@@ -16012,7 +16101,13 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
               </div>
               {/* Separate row, and only for a real client: the house account has nobody to
                   approve anything. Publishing above never emails; this only emails. */}
-              {client.landingPage&&client.landingPage.headline&&!client.internal&&(
+              {client.landingPage&&client.landingPage.headline&&liveCopies(client)&&(
+                <div style={{marginTop:7}}>
+                  {client.landingPage.published&&<button onClick={async()=>{ if(!window.confirm(`Email ${client.name} a copy of this page?`)) return; const after=await sendLandingCopy(client); if(after!==client) onUpdate(after); }} title="Emails the client a link to the live page. Changes nothing." style={{width:"100%",padding:"9px 10px",fontSize:11,fontWeight:700,borderRadius:8,border:`1px solid ${C.border}`,backgroundColor:"rgba(255,255,255,.04)",color:C.textDim,cursor:"pointer"}}>Send {client.name} a copy</button>}
+                  <div style={{marginTop:6,fontSize:10.5,color:C.textMuted,lineHeight:1.55,textAlign:"center"}}>{lpCopyMsg || (client.landingPage.copySentAt ? `Copy emailed ${new Date(client.landingPage.copySentAt).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"America/Phoenix"})}. No approval needed on their agreement.` : "No approval needed on their agreement. They're emailed a copy when it goes live.")}</div>
+                </div>
+              )}
+              {client.landingPage&&client.landingPage.headline&&!client.internal&&!liveCopies(client)&&(
                 hasPendingApproval(client,"landing_page") ? (
                   <div style={{marginTop:7,fontSize:10.5,color:C.textMuted,lineHeight:1.55,textAlign:"center"}}>Waiting on {client.name} to approve. Nothing else to send.</div>
                 ) : (
@@ -19125,11 +19220,22 @@ function GoogleLaunchCard({client, onUpdate, platformCount}) {
       if(gcid&&onUpdate){
         const upd={...client, pendingActions:[
           {id:`launch-g-${gcid}`, title:`Launch Google campaign "${f.name}"`, detail:`Created PAUSED on ${client.internal?"your":client.name+"'s"} Google Ads account. Approve to set it live and start spend.`, cat:"launch", ts:Date.now(),
-           exec:{platform:"google", campaignId:gcid, campaignName:f.name, kind:"enable_campaign"}},
+           exec:{platform:"google", campaignId:gcid, campaignName:f.name, kind:"enable_campaign", dailyBudget:Number(f.dailyBudgetDollars)||0,
+             // What the client's copy shows when it goes live (KB live-copies): a few headlines and a description per group.
+             copy:{groups:(useGen?chosen:[{name:f.name,headlines,descriptions}]).slice(0,3).map(g=>({name:String(g.name||""),headlines:(g.headlines||[]).slice(0,3),description:(g.descriptions||[])[0]||""}))}}},
           ...(client.pendingActions||[])]};
         // Auto-send the client their campaign + BUDGET to approve before it goes live.
+        // v10 (KB live-copies): inside the budget they signed, nothing is sent now; they get a copy when it goes live.
         let campItem=null;
-        if(!client.internal){
+        const gDly=Number(f.dailyBudgetDollars)||0;
+        if(!client.internal&&liveCopies(client)&&withinSignedBudget(client,gDly)){
+          upd.commLog=[{date:fmt(new Date()),note:`Built Google campaign "${f.name}" ($${gDly}/day, inside the budget in ${client.name}'s agreement). It goes live when you launch it, and ${client.name} is emailed a copy then.`,cat:"update",ts:Date.now()},...(client.commLog||[])];
+        }else if(!client.internal&&liveCopies(client)){
+          const mo=Math.round(gDly*30.4), sb=signedBudget(client);
+          campItem={...makeApproval({kind:"campaign",platform:"google",campaignId:gcid,title:"Approve a bigger ad budget",body:`Your new Google ads are ready. Running them takes your ad budget to about $${Math.round((liveDailyNow(client)+gDly)*30.4).toLocaleString()} a month${sb?`, more than the $${sb.toLocaleString()} a month in your agreement`:""}. This one adds $${gDly} a day (about $${mo.toLocaleString()} a month), paid by you directly to Google. Approve and they go live, or ask for changes.`}),monthly:Math.round((liveDailyNow(client)+gDly)*30.4)};
+          upd.approvals=[campItem,...(client.approvals||[])];
+          upd.commLog=[{date:fmt(new Date()),note:`Asked ${client.name} to approve a bigger ad budget for Google campaign "${f.name}"`,cat:"update",ts:Date.now()},...(client.commLog||[])];
+        }else if(!client.internal){
           const dly=Number(f.dailyBudgetDollars)||0, mo=Math.round(dly*30.4);
           campItem=makeApproval({kind:"campaign",platform:"google",campaignId:gcid,title:"Your Google ad campaign is ready to launch",body:`Your Google Search campaign "${f.name}" is built and ready to go live. Ad budget: $${dly}/day (about $${mo.toLocaleString()}/month), which you pay Google directly. We never touch it. Approve to launch, or request changes and we'll adjust before anything spends.`,previewUrl:f.landingUrl});
           upd.approvals=[campItem,...(client.approvals||[])];
@@ -19599,11 +19705,21 @@ function MetaLaunchCard({client, onUpdate, platformCount}) {
       if(d.campaignId&&onUpdate){
         const upd={...client, pendingActions:[
           {id:`launch-m-${d.campaignId}`, title:`Launch Meta campaign "${f.name}"`, detail:`Created PAUSED on ${client.internal?"your":client.name+"'s"} Meta account. Approve to set it live and start spend.`, cat:"launch", ts:Date.now(),
-           exec:{platform:"meta", campaignId:String(d.campaignId), campaignName:f.name, kind:"enable_campaign"}},
+           exec:{platform:"meta", campaignId:String(d.campaignId), campaignName:f.name, kind:"enable_campaign", dailyBudget:Number(f.dailyBudgetDollars)||0,
+             copy:{headline:humanizeAdCopy(f.headline), primaryText:humanizeAdCopy(f.primaryText), description:humanizeAdCopy(f.description), imageUrl:/^https:\/\//.test(f.imageUrl||"")?f.imageUrl:""}}},
           ...(client.pendingActions||[])]};
         // Auto-send the client their campaign + BUDGET to approve before it goes live.
+        // v10 (KB live-copies): inside the budget they signed, nothing is sent now; they get a copy when it goes live.
         let campItem=null;
-        if(!client.internal){
+        const mDly=Number(f.dailyBudgetDollars)||0;
+        if(!client.internal&&liveCopies(client)&&withinSignedBudget(client,mDly)){
+          upd.commLog=[{date:fmt(new Date()),note:`Built Meta campaign "${f.name}" ($${mDly}/day, inside the budget in ${client.name}'s agreement). It goes live when you launch it, and ${client.name} is emailed a copy then.`,cat:"update",ts:Date.now()},...(client.commLog||[])];
+        }else if(!client.internal&&liveCopies(client)){
+          const mo=Math.round(mDly*30.4), sb=signedBudget(client);
+          campItem={...makeApproval({kind:"campaign",platform:"meta",campaignId:d.campaignId,title:"Approve a bigger ad budget",body:`Your new Facebook and Instagram ads are ready. Running them takes your ad budget to about $${Math.round((liveDailyNow(client)+mDly)*30.4).toLocaleString()} a month${sb?`, more than the $${sb.toLocaleString()} a month in your agreement`:""}. This one adds $${mDly} a day (about $${mo.toLocaleString()} a month), paid by you directly to Meta. Approve and they go live, or ask for changes.`}),monthly:Math.round((liveDailyNow(client)+mDly)*30.4)};
+          upd.approvals=[campItem,...(client.approvals||[])];
+          upd.commLog=[{date:fmt(new Date()),note:`Asked ${client.name} to approve a bigger ad budget for Meta campaign "${f.name}"`,cat:"update",ts:Date.now()},...(client.commLog||[])];
+        }else if(!client.internal){
           const dly=Number(f.dailyBudgetDollars)||0, mo=Math.round(dly*30.4);
           campItem=makeApproval({kind:"campaign",platform:"meta",campaignId:d.campaignId,title:"Your Meta ad campaign is ready to launch",body:`Your Facebook/Instagram campaign "${f.name}" is built and ready to go live. Ad budget: $${dly}/day (about $${mo.toLocaleString()}/month), which you pay Meta directly. We never touch it. Approve to launch, or request changes and we'll adjust before anything spends.`,previewUrl:f.landingUrl});
           upd.approvals=[campItem,...(client.approvals||[])];
@@ -23827,6 +23943,19 @@ function NotificationsPanel({clients,onUpdate,onClose,onNavigate}) {
   // all rejections) just log the decision.
   const [executingId,setExecutingId]=useState(null);
   const [execErrors,setExecErrors]=useState({});
+  // v10 (KB live-copies): spend past the monthly budget in their agreement needs their yes in writing. This puts the
+  // question in their portal (and emails them), and the raise above unlocks the moment they approve it.
+  const askBudgetRaise = (cl, action) => {
+    const ex = action.exec || {}, next = Number(ex.newDailyBudgetDollars) || 0, now = Number(ex.currentDailyBudget || ex.current || 0);
+    if (!next || !window.confirm(`Ask ${cl.name} to approve $${next} a day on this campaign in their portal? They get an email too.`)) return;
+    const where = ex.platform === "meta" ? "Facebook and Instagram" : "Google";
+    const mo = Math.round((liveDailyNow(cl) - now + next) * 30.4), sb = signedBudget(cl);
+    const item = { ...makeApproval({ kind:"budget", platform:ex.platform, campaignId:ex.campaignId, title:"Approve a bigger ad budget",
+      body:`We'd like to spend more on your ${where} ads: $${next} a day instead of $${now}. That takes your ad budget to about $${mo.toLocaleString()} a month${sb ? `, more than the $${sb.toLocaleString()} a month in your agreement` : ""}, paid by you directly to ${ex.platform === "meta" ? "Meta" : "Google"}. Nothing changes unless you approve.` }), daily: next };
+    onUpdate({ ...cl, approvals: [item, ...(cl.approvals || [])],
+      commLog: [{ date: fmt(new Date()), note: `Asked ${cl.name} to approve a bigger ad budget ($${now} to $${next} a day)`, cat: "update", ts: Date.now() }, ...(cl.commLog || [])] });
+    notifyClientApproval(cl, item);
+  };
   const decideAction=async(cl,action,decision)=>{
     const ex=action.exec;
     const platform=ex&&(ex.platform==="meta"?"meta":"google");
@@ -23835,7 +23964,9 @@ function NotificationsPanel({clients,onUpdate,onClose,onNavigate}) {
       if(executingId)return;
       // 🔴 WAIT FOR THE CLIENT, unless he deliberately overrides. Their money, their call.
       const gate=launchGate(cl,action);
-      if(gate&&!confirm(`${launchGateWords(cl,gate)}\n\nStarting it now spends THEIR money on ads they have not agreed to, and their portal tells them nothing goes live without their OK.\n\nStart it anyway?`)) return;
+      if(gate&&!confirm(liveCopies(cl)
+        ?`${launchGateWords(cl,gate)}\n\nGoing ahead spends more of THEIR money than they have agreed to.\n\nDo it anyway?`
+        :`${launchGateWords(cl,gate)}\n\nStarting it now spends THEIR money on ads they have not agreed to, and their portal tells them nothing goes live without their OK.\n\nStart it anyway?`)) return;
       setExecutingId(action.id);
       setExecErrors(p=>{const n={...p};delete n[action.id];return n;});
       try{
@@ -23870,17 +24001,25 @@ function NotificationsPanel({clients,onUpdate,onClose,onNavigate}) {
         // them to approve a campaign that is already live and already spending — which is
         // the same untruth the gate exists to prevent, just one step later.
         const gAp=gate&&gate.approval;
+        // v10 (KB live-copies): note what started or grew so the budget check counts it before the next sync, and send
+        // the client their copy of the ads that just went live.
+        const nowIso=new Date().toISOString();
+        const grew=ex.kind==="enable_campaign"?{campaignId:String(ex.campaignId),daily:Number(ex.dailyBudget)||0,at:nowIso}
+          :ex.kind==="set_daily_budget"&&Number(ex.newDailyBudgetDollars)>Number(ex.currentDailyBudget||ex.current||0)?{campaignId:String(ex.campaignId),daily:Number(ex.newDailyBudgetDollars)-Number(ex.currentDailyBudget||ex.current||0),raise:true,at:nowIso}:null;
+        const copyIt=ex.kind==="enable_campaign"&&liveCopies(cl);
         onUpdate({...cl,
+          ...(grew?{recentLaunches:[grew,...(cl.recentLaunches||[])].slice(0,20)}:{}),
           pendingActions:(cl.pendingActions||[]).filter(a=>a.id!==action.id),
           ...(gAp?{approvals:(cl.approvals||[]).map(a=>a&&a.id===gAp.id
             ? {...a,status:"approved",decidedAt:new Date().toISOString(),decidedBy:"owner",
                note:"Started by BoldLine before you replied. Tell us if you want it paused."}
             : a)}:{}),
           commLog:[{date:fmt(new Date()),
-            note:gate?`⚠ OVERRODE ${cl.name} and started it anyway: ${action.title} (${summary}) — they had ${gate.state==="never-asked"?"never been asked":gate.state==="wants-changes"?"asked for changes":"not answered"}`
-                     :`Approved + EXECUTED: ${action.title} (${summary})`,
+            note:gate?`⚠ OVERRODE ${cl.name} and started it anyway: ${action.title} (${summary}) — they had ${gate.state==="over-budget"?"not agreed to a bigger budget":gate.state==="never-asked"?"never been asked":gate.state==="wants-changes"?"asked for changes":"not answered"}`
+                     :`Approved + EXECUTED: ${action.title} (${summary})${copyIt&&cl.email?". Copy of the ads emailed to the client.":""}`,
             cat:"update",ts:Date.now()},...(cl.commLog||[])],
         });
+        if(copyIt) sendLiveCopy(cl,{what:"ads",platform,campaignName:ex.campaignName||"",dailyBudget:Number(ex.dailyBudget)||0,ads:ex.copy||null});
       }catch(e){
         setExecutingId(null);
         setExecErrors(p=>({...p,[action.id]:e.message||"Execution failed — nothing was changed."}));
@@ -23995,9 +24134,17 @@ function NotificationsPanel({clients,onUpdate,onClose,onNavigate}) {
                       {action.detail&&<div style={{fontSize:11,color:C.textDim,marginTop:3,lineHeight:1.6}}>{action.detail}</div>}
                       <div style={{fontSize:10,color:C.textMuted,marginTop:4}}>{cl.name} · {CATEGORY_LABELS[approvalCategory(action)]||CATEGORY_LABELS.other}{action.exec?` · ${execPlatformLabel(action)}`:""} · {approvalSource(action)}</div>
                       {execErrors[action.id]&&<div style={{fontSize:10.5,color:C.red,marginTop:5,lineHeight:1.5}}>⚠ {execErrors[action.id]}</div>}
-                      {gate&&(
+                      {gate&&gate.state!=="over-budget"&&(
                         <div style={{fontSize:10.5,color:C.amber,marginTop:6,lineHeight:1.55}}>
                           ⏳ {launchGateWords(cl,gate)} It goes live by itself the moment they approve in their portal, and this disappears. Starting it yourself spends their money on ads they have not agreed to.
+                        </div>
+                      )}
+                      {gate&&gate.state==="over-budget"&&(
+                        <div style={{fontSize:10.5,color:C.amber,marginTop:6,lineHeight:1.55}}>
+                          ⏳ {launchGateWords(cl,gate)} {gate.approval&&gate.approval.status==="pending"?`Asked in their portal. When they approve, this turns into a normal Approve.`:gate.approval&&gate.approval.status==="changes"?`They said no in their portal${gate.approval.note?`: "${gate.approval.note}"`:""}.`:""}
+                          {(!gate.approval||gate.approval.status==="changes")&&action.exec&&(
+                            <button onClick={()=>askBudgetRaise(cl,action)} style={{display:"block",marginTop:7,padding:"6px 10px",fontSize:10.5,fontWeight:700,borderRadius:8,border:`1px solid ${C.amber}66`,backgroundColor:"rgba(245,158,11,.08)",color:C.amber,cursor:"pointer"}}>Ask {cl.name} in their portal</button>
+                          )}
                         </div>
                       )}
                     </div>

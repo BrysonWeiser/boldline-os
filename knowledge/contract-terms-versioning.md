@@ -176,3 +176,9 @@ TERMS_CURRENT 8, TERMS_V8_FROM = Date.UTC(2026, 9, 28, 6, 0) (27 Oct, 11pm Phoen
 optional section "Add-On Service: Google Business Profile Care", only when ticked and frozen at send as
 `contractAddOns`. A sent agreement with no frozen list carries none. Also from v8: Special Terms are numbered General+1
 (they used to repeat General's number); earlier versions keep their old numbering. KB `addon-billing`.
+
+## v10 (2026-12-13, 7pm Phoenix): a copy, not an approval
+Clause 1.3 on v10 drops the client's approval rights over ad copy and landing pages: they get a copy when each goes
+live and can ask for a change, ads state only the "Business Facts" they gave in writing, and spend never starts or
+grows past the Client Ad Budget without their yes. Responsibilities say "budget sign-offs" instead of "approvals".
+Earlier versions render the old 1.3 unchanged. Full behaviour in KB `live-copies`.
