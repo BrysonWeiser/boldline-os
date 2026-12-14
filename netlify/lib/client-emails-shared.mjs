@@ -158,7 +158,7 @@ const T = {
       steps([
         "Open your portal and add a few details about your business.",
         "Grant us access to your ad account (we'll send simple steps).",
-        "We build your campaign + landing page and send it for your approval.",
+        "We build your campaign and landing page, and email you a copy of each when it goes live.",
         `Your ads go live and ${W.arrive}.`,
       ]) +
       signoff(),
@@ -188,7 +188,7 @@ const T = {
     bodyHtml:
       h1("You're all set") +
       p(`Thanks ${escapeHTML(firstName(c.contactName))}, your BoldLine Media agreement is ${b("signed and on file.")} A copy is always available in your portal.`) +
-      p("Next up, we'll get your billing and ad account connected, then start building. You'll approve everything before anything goes live.") +
+      p("Next up, we'll get your billing and ad account connected, then start building. When your ads and landing page go live, we'll email you a copy so you always know what's running. We never spend more than your monthly ad budget without your OK.") +
       button("View in Your Portal", c.portalUrl || SITE) +
       signoff(),
   }),

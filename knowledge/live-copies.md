@@ -17,3 +17,17 @@ verified: 2026-12-14
 - **Portal:** Review tab line on v10: "Anything that changes what you spend waits here for your OK. Your new ads and landing pages we just send you a copy of..." Old terms keep "Nothing goes live without your OK."
 - **Not built (optional, offered):** a portal "Your business facts" card with "These are right" / "Change something".
 - **Tests:** `tests/verify-live-copies.mjs` (87 checks). `verify-launch-gate` and `verify-group-picker` now run as old-terms clients on purpose.
+
+## Sweep 2026-12-14: everything that described the old approval step
+Bryson: "make sure that we didn't only change the contract wording but we also updated the website (if needed) and then
+how our systems work in the os and client portals". Found and changed:
+- **Welcome email** step 3 now "we email you a copy of each when it goes live"; **Contract Signed** email no longer says
+  "You'll approve everything before anything goes live" (says copies + never past the budget without your OK).
+- **Portal** Your Information subtitle: "Your ads only say what's written here, so keep it current" (the Business Facts).
+  Review tab wording was already switched.
+- **Marketing site** How it works, Launch step: "we email you a copy of every ad and your page" (edit `marketing-src/how.html`,
+  then `node scripts/build-marketing-site.mjs`; never the generated file). The site never promised ad approvals; website
+  FAQs keep "approve before it goes live" because websites still have review rounds.
+- **OS** generic Client Approvals card example now "A bigger ad budget".
+- Checked and left alone: portal onboarding assistant (only covers account access), auto-builder (drafts, never asks the
+  client), owner-side "Approve" buttons (Bryson's own launch press), "Approve the plan" on the site (= signing).

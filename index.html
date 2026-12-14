@@ -12672,7 +12672,7 @@ function ClientApprovalsCard({client,onUpdate}) {
     <div style={{...card,marginTop:12}}>
       <div style={{fontSize:13,fontWeight:800,color:C.text,marginBottom:4}}>✅ Client Approvals</div>
       <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:12}}>Send {client.name} anything to approve — landing page, ad copy, a plan. They review it in their portal (Approve / Request Changes) and get an email automatically. Their decision comes back to your Alerts.</div>
-      <input value={title} onChange={e=>setTitle(e.target.value)} placeholder="What needs approval? (e.g. Your new landing page)" style={{...inp,marginBottom:8}}/>
+      <input value={title} onChange={e=>setTitle(e.target.value)} placeholder="What needs approval? (e.g. A bigger ad budget)" style={{...inp,marginBottom:8}}/>
       <textarea value={body} onChange={e=>setBody(e.target.value)} rows={2} placeholder="Short description / instructions (optional)" style={{...inp,marginBottom:8,resize:"vertical"}}/>
       <input value={url} onChange={e=>setUrl(e.target.value)} placeholder="Preview link (optional) — e.g. the landing page URL" style={{...inp,marginBottom:8}}/>
       <button onClick={create} disabled={busy} style={{width:"100%",padding:"10px",fontSize:12,fontWeight:700,borderRadius:9,border:"none",backgroundColor:C.gold,color:"#0a0800",cursor:busy?"default":"pointer",opacity:busy?.6:1}}>{busy?"Sending…":"Send for Approval"}</button>
