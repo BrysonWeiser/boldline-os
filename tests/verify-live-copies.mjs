@@ -108,8 +108,12 @@ ok("but a yes to a smaller raise does not clear a bigger one",
 ok("a cut is always his call", G.launchGate(V10({ adPerf: live(30) }), raise(30, 10)) === null);
 
 // Old terms: exactly as before.
-ok("🔴 a client signed before v10 is still asked, even well inside their budget", !!G.launchGate({ ...SEBASTIAN, adBudget: "$5,000" }, enable(5)));
-ok("and a raise on old terms is not held by the new budget rule", G.launchGate({ ...SEBASTIAN, adBudget: "$100" }, raise(10, 90)) === null);
+// Bryson, 2026-12-14: "just make that live for everyone". A client signed on earlier terms gets copies too (the signed
+// document itself is never edited); one who would rather keep approving is marked keepApprovals and keeps the old flow.
+ok("🔴 a client signed before v10 now gets copies inside their budget too", G.launchGate({ ...SEBASTIAN, adBudget: "$5,000" }, enable(5)) === null);
+ok("🔴 and is still held past their budget", !!G.launchGate({ ...SEBASTIAN, adBudget: "$100" }, raise(10, 90)));
+ok("🔴 a client who asked to keep approving is still asked, even well inside their budget", !!G.launchGate({ ...SEBASTIAN, keepApprovals: true, adBudget: "$5,000" }, enable(5)));
+ok("and their raises are not held by the budget rule", G.launchGate({ ...SEBASTIAN, keepApprovals: true, adBudget: "$100" }, raise(10, 90)) === null);
 ok("the house account is never asked", G.launchGate({ internal: true, adBudget: "" }, enable(500)) === null);
 
 // ── Where the OS builds and launches ─────────────────────────────────────────
@@ -156,7 +160,8 @@ for (const c of cases) {
 }
 
 // ── The portal ───────────────────────────────────────────────────────────────
-ok("the portal reads the client's terms", /const liveCopiesOf = \(cl\) => !!cl && !cl\.internal && termsVersionOf\(cl\) >= 10;/.test(portalSrc));
+ok("the portal uses the same rule: everyone but the house account and a keepApprovals client", /const liveCopiesOf = \(cl\) => !!cl && !cl\.internal && !cl\.keepApprovals;/.test(portalSrc));
+ok("the OS uses it too", /const liveCopies = \(cl\) => !!cl && !cl\.internal && !cl\.keepApprovals;/.test(os));
 ok("v10 Review tab says only spend waits there", /Anything that changes what you spend waits here for your OK/.test(portalSrc));
 ok("🔴 old clients keep \"Nothing goes live without your OK\"", /Nothing goes live without your OK\./.test(portalSrc));
 ok("the edit card opens from #edit-<kind>", /function blEdHash\(\)/.test(editSrc) && /#edit-\(\[a-z\]\+\)/.test(editSrc));
