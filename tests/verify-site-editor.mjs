@@ -30,7 +30,7 @@ const keys = (L) => L.map((x) => x.key + (x.hidden ? "-" : "")).join(",");
 const DEFAULT = R.HOME_SECTIONS.map((x) => x[0]).join(",");
 ok("🔴 nothing saved: the original order, nothing hidden", keys(R.homeLayout(base())) === DEFAULT);
 { const j = R.homeLayout(base({ layout: { home: [{ key: "faq" }, { key: "nope" }, { key: "why", hidden: true }, { key: "faq" }] } })).map((x) => x.key + (x.hidden ? "-" : ""));
-  ok("a saved layout with junk in it keeps only real sections, in his order, and loses none", j.indexOf("faq") < j.indexOf("why-") && !j.includes("nope") && j.length === 10 && j.filter((x) => x === "faq").length === 1); }
+  ok("a saved layout with junk in it keeps only real sections, in his order, and loses none", j.indexOf("faq") < j.indexOf("why-") && !j.includes("nope") && j.length === R.HOME_SECTIONS.length && j.filter((x) => x === "faq").length === 1); }
 ok("🔴 the top of the page is always first and never hidden", R.homeLayout(base({ layout: { home: [{ key: "cta" }, { key: "hero", hidden: true }] } }))[0].key === "hero" && !R.homeLayout(base({ layout: { home: [{ key: "hero", hidden: true }] } }))[0].hidden);
 const a0 = R.homeLayout(base({ blocks: [{ id: "t1", type: "text", heading: "Hi", body: "x" }] }));
 ok("an added section with no place goes just before the closing call to action", a0.map((x) => x.key).slice(-2).join(",") === "b:t1,cta");
@@ -135,7 +135,7 @@ ok("an added section with no place goes just before the closing call to action",
   ok("a standard client sees what Signature adds and how to offer it", /The AI editor comes with the Signature website/.test(UI));
   ok("for a client, it says their changes count toward their rounds", /count toward their rounds of changes/.test(UI));
   ok("🔴 every save keeps the version before it, and Undo puts it back", /history:\[snap,\.\.\.\(w\.history\|\|\[\]\)\]\.slice\(0,15\)/.test(UI) && /content:h\.content,layout:h\.layout,blocks:h\.blocks,photoPick:h\.photoPick/.test(UI));
-  ok("🔴 the preview shows the draft; the AI's changes go into the draft, not the site", /const preview=\{\.\.\.client,website:\{\.\.\.w,content:draft\.content,layout:draft\.layout,blocks:draft\.blocks,photoPick:draft\.photoPick\}\}/.test(UI) && /if\(job\.draft\) setDraft\(job\.draft\)/.test(UI));
+  ok("🔴 the preview shows the draft; the AI's changes go into the draft, not the site", /const preview=\{\.\.\.client,website:\{\.\.\.w,content:draft\.content,layout:draft\.layout,blocks:draft\.blocks,photoPick:draft\.photoPick[,}]/.test(UI) && /if\(job\.draft\) setDraft\(d=>\(\{\.\.\.d,\.\.\.job\.draft\}\)\)/.test(UI));
   ok("links and photo addresses are never rewritten by the dash cleaner", /blocks:seDeDashBlocks\(draft\.blocks\)/.test(UI) && !/blocks:siteDeDash\(/.test(UI));
   ok("the conversation stays on his device only", /localStorage\.setItem\(store,JSON\.stringify\(msgs\.slice\(-30\)\)\)/.test(UI));
 }

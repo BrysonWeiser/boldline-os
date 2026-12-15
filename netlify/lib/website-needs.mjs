@@ -77,7 +77,7 @@ export const WEBSITE_NEEDS = [
   { id: "contact", title: "Phone and email for the website", where: "info",
     ask: "Which phone number and email should customers use?",
     tip: "The number and email customers will see on your website.",
-    done: (cl) => !!(s(cl && cl.businessPhone) && s(cl && cl.email)) },
+    done: (cl) => !!(s(cl && cl.businessPhone) && (s(cl && cl.email) || !!web(cl).noEmail)) },
   { id: "reviews", title: "Your reviews", field: "reviews",
     ask: "Can you send me your Google reviews link, or paste in 3 to 5 of your best reviews?",
     tip: "Your Google reviews link, or paste 3 to 5 of your favourite reviews with the customer's first name.",
