@@ -2,10 +2,10 @@
 name: website-needs
 topic: Sales
 task: collect what a new website client must send (logo, photos, services, story, area, hours, contact, reviews, web address), ask for it on a call, or change the website intake checklist in the portal or the OS
-keywords: [what we need from you, website intake, intake checklist, onboarding checklist, client checklist, website client onboarding, logo, photos, services and prices, about us, service area, hours, reviews, web address, domain, websites you like, websiteIntake, website-needs, needsStatus, WN_NEEDS, copy as a message, call questions]
+keywords: [phone only, noEmail, publicEmail, website email, what we need from you, website intake, intake checklist, onboarding checklist, client checklist, website client onboarding, logo, photos, services and prices, about us, service area, hours, reviews, web address, domain, websites you like, websiteIntake, website-needs, needsStatus, WN_NEEDS, copy as a message, call questions]
 status: verified
-summary: Built 2026-10-13 (Bryson - "build the what i need from you list so i can ask for it on a call and also have it in the website client portal"). ONE list of 10 items (9 required + optional "websites you like") used three ways - the OS card "What we need from them" on a website client's Website tab (call questions + "Copy what's missing as a message"), and the portal card "What we need from you" on the client's Website tab, where each item ticks itself off from the record. Written answers save to `websiteIntake` (server-owned in the OS) and feed the website builder; logo/photos link to Photos & Video, phone/email to Your Information. Bryson gets a blue alert when a client sends details. Shown until the site is live.
-verified: 2026-10-13
+summary: 2026-12-15: the website's phone and email box can be saved as phone only (website.noEmail) and stays that way. Earlier: Built 2026-10-13 (Bryson - "build the what i need from you list so i can ask for it on a call and also have it in the website client portal"). ONE list of 10 items (9 required + optional "websites you like") used three ways - the OS card "What we need from them" on a website client's Website tab (call questions + "Copy what's missing as a message"), and the portal card "What we need from you" on the client's Website tab, where each item ticks itself off from the record. Written answers save to `websiteIntake` (server-owned in the OS) and feed the website builder; logo/photos link to Photos & Video, phone/email to Your Information. Bryson gets a blue alert when a client sends details. Shown until the site is live.
+verified: 2026-12-15
 ---
 
 ## The list (derived from what the website actually uses)
@@ -38,3 +38,17 @@ verified: 2026-10-13
 merge/clear/cap, the message (first name, only missing, no dashes or emojis), the portal card and script, the
 server handler, the builder prompt, and the OS copy run against the server copy. Portal driven at
 390/768/1280/1600: no sideways scroll, the Photos button opens the right card, no console errors.
+
+## Phone only saves (2026-12-15)
+**Ask (Bryson, 2026-12-14):** "make sure when i edit something like the phone and email for the website it saves. I just
+tried getting rid of the email and only have the phone number ... it wouldnt let me save it to only the phone number".
+- **Bug:** the "Phone and email for the website" box showed `website.publicEmail || client.email`, so clearing the email
+  saved "" and the box refilled from the client's own address, which looked like the save failed.
+- **Fix:** an empty email line saves `website.noEmail: true` and the box stays phone only; typing an email back clears it.
+  The client's own email (contracts, reports) is never touched. Phone only counts as answered in the needs list (OS and
+  portal), and the edit-request form, the own-site setup page and the site no longer fall back to the client's email.
+  The website editor's "Email shown on the site" sets the same flag; applying a client's edit request with an email
+  clears it.
+- He removed the email thinking it would remove the message form. It doesn't: the form follows "Phone only" in the
+  How customers book card (KB landing-contact-ways).
+- Test: tests/verify-phone-only-contact.mjs (9).

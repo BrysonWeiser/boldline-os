@@ -59,11 +59,57 @@ for (const th of ["showcase", "cinematic", "editorial", "aurora"]) {
     await p.close();
   }
 }
-// A logo that still has its box (kept on purpose, or never cleaned) is left exactly as it is.
-{ const html = renderSite({ ...d, brandLogo: ORIG, website: { ...d.website, theme: "showcase", mode: "dark" } }, "home", { base: "https://boldlinemedia.netlify.app/site/x", theme: "showcase" });
+// 🔴 THE BOX NEVER REACHES A VISITOR (Bryson, 2026-12-14, Springbok's website, the white box AGAIN after several fixes:
+// "ive had you fix this mulitple times so make sure now you make a note of it and check it"). A logo the OS never got to
+// clean (no saved see-through copy at all) is cleaned by the page itself, on every design, light and dark headers.
+const boxAt = async (p, sel) => p.evaluate((sel) => { const im = document.querySelector(sel); const r = im.getBoundingClientRect();
+  const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height).data; let see = 0; for (let i = 3; i < d.length; i += 4) if (d[i] < 40) see++;
+  return { cut: im.getAttribute("data-lg"), clear: see / (d.length / 4), blend: getComputedStyle(im).mixBlendMode, cls: im.className, shown: r.width > 0 && r.height > 0 }; }, sel);
+const RAW = { ...d, brandLogo: ORIG, logoClean: {} };
+for (const th of ["showcase", "cinematic", "editorial", "aurora"]) for (const mode of ["dark", "light"]) {
+  const html = renderSite({ ...RAW, website: { ...d.website, theme: th, mode } }, "home", { base: "https://boldlinemedia.netlify.app/site/x", theme: th });
+  const p = await open(html, 1280, ORIG, BOXED);
+  const r = await boxAt(p, ".hd .brand img");
+  ok(`🔴 ${th}/${mode}: a logo with a white box that was never cleaned is cut out by the page itself`, r.cut === "cut" && r.clear > 0.3 && r.shown, JSON.stringify(r));
+  await p.close();
+}
+for (const dark of [false, true]) {
+  const html = renderLandingPage({ ...RAW, landingPage: { ...(d.landingPage || {}), logo: ORIG, headline: "H", subheadline: "S", design: { ...((d.landingPage || {}).design || {}), background: dark ? "dark" : "clean" } } });
   const p = await open(html, 390, ORIG, BOXED);
-  const r = await p.evaluate(() => { const im = document.querySelector(".hd .brand img"); return im.className; });
-  ok("a logo with a solid background (kept on purpose) is never recoloured", !/lg-w|lg-k/.test(r), r); await p.close(); }
+  const r = await boxAt(p, ".hdr .blogo");
+  ok(`🔴 landing (${dark ? "dark" : "light"}): a never-cleaned boxed logo is cut out by the page itself`, r.cut === "cut" && r.clear > 0.3, JSON.stringify(r));
+  await p.close();
+}
+// "Keep its background" (chosen in the OS) is respected: the page neither cuts nor blends nor recolours it.
+{ const kept = { ...d, brandLogo: ORIG, logoClean: { [ORIG]: { keep: true } } };
+  const html = renderSite({ ...kept, website: { ...d.website, theme: "showcase", mode: "dark" } }, "home", { base: "https://boldlinemedia.netlify.app/site/x", theme: "showcase" });
+  const p = await open(html, 390, ORIG, BOXED);
+  const r = await p.evaluate(() => { const im = document.querySelector(".hd .brand img"); return { cls: im.className, cut: im.getAttribute("data-lg"), blend: getComputedStyle(im).mixBlendMode }; });
+  ok("a logo kept with its background on purpose is left exactly as it is", !/lg-w|lg-k/.test(r.cls) && !r.cut && r.blend === "normal", JSON.stringify(r)); await p.close(); }
+// A logo whose host will not let the page read it (no CORS): on a light header the white box is blended away.
+{ const html = renderSite({ ...RAW, website: { ...d.website, theme: "editorial", mode: "light" } }, "home", { base: "https://boldlinemedia.netlify.app/site/x", theme: "editorial" });
+  const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+  // The readable copy is refused (what a host without CORS amounts to); the visible logo still loads.
+  await p.route("https://x.supabase.co/**", (r) => ("origin" in r.request().headers() ? r.abort() : r.fulfill({ status: 200, contentType: "image/png", body: BOXED })));
+  await p.route(/^https:\/\/(?!x\.supabase\.co).*/, (r) => r.abort());
+  await p.setContent(html, { waitUntil: "load" }); await p.waitForTimeout(2300);
+  const r = await p.evaluate(() => { const im = document.querySelector(".hd .brand img"); return { blend: getComputedStyle(im).mixBlendMode, shown: im.naturalWidth > 0 }; });
+  ok("🔴 editorial/light: a logo on a host that blocks reading still loses its white box (blended into the header)", r.blend === "multiply" && r.shown, JSON.stringify(r)); await p.close(); }
+{ const { logoKeptOf, logoFitJS, logoCopyURL, serveLogoCopy } = await import("../netlify/lib/logo-cutout.mjs");
+  ok("the logo copy address is a path (no BoldLine address on a client's page)", logoCopyURL({ landingSlug: "springbok" }) === "/.netlify/functions/landing?slug=springbok&logo=1");
+  const fake = (type, body = new Uint8Array([1, 2, 3])) => async () => new Response(body, { status: 200, headers: { "content-type": type } });
+  const okCopy = await serveLogoCopy("https://old.site/logo.png", fake("image/png"));
+  ok("🔴 the logo copy is readable by the page", okCopy.status === 200 && okCopy.headers.get("access-control-allow-origin") === "*" && /sandbox/.test(okCopy.headers.get("content-security-policy")));
+  ok("🔴 the logo copy refuses an SVG (it could carry script under our address)", (await serveLogoCopy("https://old.site/logo.svg", fake("image/svg+xml"))).status === 404);
+  ok("the logo copy refuses a web page", (await serveLogoCopy("https://old.site/", fake("text/html"))).status === 404);
+  ok("the logo copy refuses a plain http address", (await serveLogoCopy("http://old.site/logo.png", fake("image/png"))).status === 404);
+  const landSrc = (await import("node:fs")).readFileSync(new URL("../netlify/functions/landing.mjs", import.meta.url), "utf8");
+  ok("🔴 the copy service only ever serves the matched client's own logo", /searchParams\.get\("logo"\) === "1"\) return serveLogoCopy\(logoSourceOf\(data\.data/.test(landSrc));
+  ok("logoKeptOf: keep is found even when the address is written differently", logoKeptOf({ brandLogo: ORIG.replace(/ /g, "%20"), logoClean: { [ORIG]: { keep: true } } }) === true);
+  ok("logoKeptOf: an ordinary logo is not kept", logoKeptOf({ brandLogo: ORIG, logoClean: { [ORIG]: { url: CLEAN } } }) === false);
+  const js = logoFitJS(".x").replace(/https?:\/\//g, "");
+  ok("the shipped logo script carries no // comment and parses", !/\/\//.test(js) && (() => { try { new Function(js); return true; } catch { return false; } })()); }
 // A logo host without CORS must never break the visible logo: only the hidden measuring copy asks for CORS.
 { const html = renderSite(withLogo({ website: { ...d.website, theme: "showcase", mode: "dark" } }), "home", { base: "https://boldlinemedia.netlify.app/site/x", theme: "showcase" });
   const tag = (html.match(/<img[^>]*class="?[^"]*"?[^>]*>|<a[^>]*class="brand"[^>]*>[\s\S]*?<\/a>/) || [""])[0];

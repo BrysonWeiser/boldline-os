@@ -78,8 +78,11 @@ const home = renderSite(FULL, "home", { base: BASE, theme: "aurora" });
 // 🔴 Bryson, 2026-10-07: the pool sample's photo row "looks like a picture is missing". It had two photos in a
 // three-across row. The row now sizes to the photos it has, and a row that wraps to two never strands the last one.
 {
-  const two = renderSite(FULL, "services", { base: BASE });
-  const three = renderSite({ ...FULL, website: { ...FULL.website, stock: [...FULL.website.stock, { url: "https://images.pexels.com/photos/2/b.jpeg", alt: "b" }] } }, "services", { base: BASE });
+  // The photo row sizes to the photos it has (on Cinematic the banner and closing photos are held back first).
+  const more = (n) => Array.from({ length: n }, (_, i) => ({ url: `https://images.pexels.com/photos/9${i}/m.jpeg`, alt: "m" }));
+  const withN = (n) => ({ ...FULL, mediaLibrary: [], website: { ...FULL.website, stock: more(n) } });
+  const two = renderSite(withN(2), "services", { base: BASE });
+  const three = renderSite(withN(3), "services", { base: BASE });
   ok("🔴 two photos fill a two-across row, not two thirds of a three-across one", /class="wrap grid gal g2"/.test(two) && !/gal g3/.test(two));
   ok("three photos use three across", /class="wrap grid gal g3"/.test(three));
   ok("🔴 on a tablet the odd card out runs full width instead of leaving a hole", /\.g3>:last-child:nth-child\(odd\),\.g4>:last-child:nth-child\(odd\)\{grid-column:1\/-1\}/.test(two));

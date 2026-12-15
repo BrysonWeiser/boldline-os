@@ -20,6 +20,7 @@ import { cleanDomain, altHost, liveDomain, domainRequest, sitemapXML, robotsTXT 
 import { lookupOnline, onlinePatch } from "../lib/online-facts.mjs";
 import { requestDone } from "../lib/edit-requests.mjs";
 import { polishServices } from "../lib/service-polish.mjs";
+import { stockPhotos } from "../lib/stock-photos.mjs";
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -112,6 +113,12 @@ export default async (req) => {
         const { patch, filled } = onlinePatch(base, facts);
         return json({ ok: true, patch, filled, google: facts.google.ok ? { ...facts.google.place, hours: facts.google.hours, reviews: facts.google.reviews.length } : { why: facts.google.why } });
       } catch (e) { return json({ ok: false, error: "Looking them up didn't work just now. Try again in a minute." }, 502); }
+    }
+    // More stock photos for a site built when the builder kept only four (KB website-builder, no photo twice). Read only:
+    // returns the photos, the OS adds the new different ones to the site and saves.
+    if (body.action === "more-stock") {
+      const stock = await stockPhotos(String(body.niche || "").slice(0, 120));
+      return json({ ok: true, stock });
     }
     // Typed services reworded for the website (KB service-polish). Read only: returns the wording, the OS saves it.
     if (body.action === "polish-services") {

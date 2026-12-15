@@ -2,10 +2,10 @@
 name: landing-contact-ways
 topic: Landing Pages
 task: choose whether a client's landing page and website offer phone only, form only, or both; make landing pages use the colours and logo from the client's own published website or portal brand kit
-keywords: [contact ways, contactWays, phone only, form only, call only, no form, call card, callCardHTML, contactWaysOf, shownPhoneOf, osContactWays, ContactWaysRow, intakeOf, landing colours, siteBrand, siteBrandTried, site-brand-watch, brandFromSite, currentSiteOf, brand colour fallback]
+keywords: [call only copy, callOnlyCopy, isCallOnly, CALL_ONLY_RULE, call-only.mjs, contact ways, contactWays, phone only, form only, call only, no form, call card, callCardHTML, contactWaysOf, shownPhoneOf, osContactWays, ContactWaysRow, intakeOf, landing colours, siteBrand, siteBrandTried, site-brand-watch, brandFromSite, currentSiteOf, brand colour fallback]
 status: verified
-summary: 2026-11-30. Bryson - "for landing pages we have the option (same for websites) to only have a phone number to call and not just a phone number and a form there needs to be the option to have both or just one or the other. The landing pages also need to take the colors from any existing websites or branding they have published and put into their client portal". New per-client setting `contactWays` (both | phone | form), one switch in the OS shared by the landing page and the website. Phone only swaps the form for a call card and every button calls (landing page rings the TRACKING number so calls are counted). Form only removes every number. Phone only with no number on record quietly falls back to both. Landing page colour now falls back to the client's own website colours (siteBrand) before the generator's guess; a new daily job reads every client's own site so ads-only clients get their colours too.
-verified: 2026-11-30
+summary: 2026-12-15: a call-only website or landing page never offers a form, a message or the contact page in its WORDS either (call-only.mjs cleans every line as it renders, and the website writer is told). Earlier: 2026-11-30. Bryson - "for landing pages we have the option (same for websites) to only have a phone number to call and not just a phone number and a form there needs to be the option to have both or just one or the other. The landing pages also need to take the colors from any existing websites or branding they have published and put into their client portal". New per-client setting `contactWays` (both | phone | form), one switch in the OS shared by the landing page and the website. Phone only swaps the form for a call card and every button calls (landing page rings the TRACKING number so calls are counted). Form only removes every number. Phone only with no number on record quietly falls back to both. Landing page colour now falls back to the client's own website colours (siteBrand) before the generator's guess; a new daily job reads every client's own site so ads-only clients get their colours too.
+verified: 2026-12-15
 ---
 
 ## What he asked (2026-11-30)
@@ -65,3 +65,17 @@ Bryson: "make sure that if a website is set to call only that in the contact pag
 `contactBody` (site-render.mjs) drops the form for a big call button when contactWays is phone OR intake.how is "call"
 (main buttons call), provided there is a number. Quote/book/link keep the form. verify-booking's old "form stays whatever is
 picked" check was narrowed accordingly. Test: tests/verify-site-call-only.mjs (16, all four designs).
+
+## Call only means every word says call (2026-12-15)
+**Ask (Bryson, 2026-12-14, Springbok's "How it works" step 1, "Give us a call or send a message through the contact page",
+on a site with no form):** "make sure when a website is set to call only that everything else is updated towards that".
+- `netlify/lib/call-only.mjs`: `isCallOnly(cl)` is the same test the contact page uses to drop its form (a number to call
+  AND phone-only contact ways or main buttons that call). `callOnlyCopy(text)` takes out "or send us a message", "fill out
+  the form", "message us through the contact page", "book online through our contact page" and the like, and turns a line
+  that offered ONLY that into "Give us a call". `callOnlyDeep` runs it over every string, skipping URL/photo/design keys.
+- Wired in: `siteContent` (every website line), extra pages (`extraBody`), and the landing page's `lp` when contact ways
+  are phone only (not hand-off or shop pages). The website writer (site-build-background `buildPrompt`) gets
+  `CALL_ONLY_RULE`; the landing writer already had its own rule.
+- Words are fixed as the page renders, so sites written before the switch was flipped are fixed with no data change.
+- Test: tests/verify-call-only-copy.mjs (39: the cleaner on real phrasings, every page of all four website designs,
+  all four landing layouts, a phone-and-form site untouched, the writer told).

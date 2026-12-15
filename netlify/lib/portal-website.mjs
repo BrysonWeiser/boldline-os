@@ -121,7 +121,7 @@ export function siteFilesCardHTML(cl) {
   // set their booking link or phone in the OS; the download waits for a choice.
   const su = setupOf(cl);
   const phone = String(cl.businessPhone || cl.callTrackingNumber || "").trim();
-  const email = String((cl.website && cl.website.publicEmail) || cl.email || "").trim();
+  const email = String(cl.website && cl.website.noEmail ? "" : ((cl.website && cl.website.publicEmail) || cl.email || "")).trim();
   const way = (v, title, sub) => `<label class="wf-way" style="display:flex;gap:10px;align-items:flex-start;padding:11px 12px;margin-top:8px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.02);cursor:pointer"><input type="radio" name="wf-how" value="${v}"${su.how === v ? " checked" : ""} onchange="blHow()" style="margin-top:3px;accent-color:#C8A84B;flex-shrink:0"><span><span style="display:block;font-size:13.5px;font-weight:650;color:#F5F3ED">${title}</span><span style="display:block;font-size:12px;color:#9CA3AF;line-height:1.55;margin-top:2px">${sub}</span></span></label>`;
   const urlInp = (id, ph, val) => `<input class="inp" id="${id}" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="${ph}" value="${esc(val)}">`;
   const step = (n, t) => `<div style="font-size:13px;font-weight:700;color:#F5F3ED;margin:16px 0 2px">${n}. ${t}</div>`;

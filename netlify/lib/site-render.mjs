@@ -39,7 +39,8 @@
 //     fabricated testimonials, counts, ratings or years in business.
 
 import { isPhotoImg, logoEntryOf, subjectOf } from "./media-roles.mjs";
-import { logoSourceOf, logoFitJS, LOGO_FIT_CSS } from "./logo-cutout.mjs";
+import { isCallOnly, callOnlyDeep } from "./call-only.mjs";
+import { logoSourceOf, logoKeptOf, logoCopyURL, logoFitJS, LOGO_FIT_CSS } from "./logo-cutout.mjs";
 import { areaList, joinAreas, completeAreas } from "./service-areas.mjs";
 import { termsOf } from "./website-deal.mjs";
 import { bookingOn, bookingConfig, intakeOf, contactWaysOf, shownPhoneOf } from "./booking.mjs";
@@ -196,7 +197,9 @@ export function motionRecipe(cl, theme) {
 
 // ── Content: what the builder wrote, with safe fallbacks so a page always renders ─────────
 export function siteContent(cl) {
-  const c = ((cl && cl.website && cl.website.content) || {});
+  // 🔴 Call only: no line offers a form, a message or the contact page (KB landing-contact-ways, call-only.mjs).
+  const c0 = ((cl && cl.website && cl.website.content) || {});
+  const c = isCallOnly(cl) ? callOnlyDeep(c0) : c0;
   const name = brandName(cl);
   const niche = clean((cl && cl.niche) || "", 60);
   // Every place, never cut off mid-list (Bryson, 2026-12-04, KB service-areas): the full list is used where it is shown on
@@ -206,7 +209,7 @@ export function siteContent(cl) {
   const PLACES = areaList(rawArea);
   const area = PLACES.length >= 2 ? joinAreas(PLACES) : rawArea;
   const fill = (s, n) => (PLACES.length >= 2 ? completeAreas(clean(s, n), PLACES) : clean(s, n));
-  return contentOf(c, name, niche, area, fill);
+  return { ...contentOf(c, name, niche, area, fill), callOnly: isCallOnly(cl) };
 }
 // `clean` here is the area-completing one above, so every line the builder wrote passes through it.
 function contentOf(c, name, niche, area, clean) {
@@ -240,7 +243,7 @@ function contentOf(c, name, niche, area, clean) {
 
 // Real reviews only, typed in by hand.
 // Every review he has, from both lists (typed lines and the website's own), cleaned and never repeated. KB review-format.
-const realReviews = (cl) => reviewsOf(cl, 12).map((r) => ({ name: clean(r.name, 50), text: clean(r.text, 600), stars: r.stars })).filter((r) => r.text);
+const realReviews = (cl) => reviewsOf(cl, 60, { site: true }).map((r) => ({ name: clean(r.name, 50), text: clean(r.text, 600), stars: r.stars })).filter((r) => r.text);
 
 // A photo straight off a phone is 3 to 12 MB; served as-is it makes the site slow on the very phones its visitors use.
 // Our own stored photos go through storage's resizer at 1600px (the same thing the landing page does, KB
@@ -252,11 +255,25 @@ function photosFor(cl) {
   // Their work first, so the spots that show the work (hero, service tiles) take a real job before a photo of the
   // building or the team (Bryson, 2026-12-02: building photos are not "our work"); those lead the About page instead.
   const rank = { results: 0, "": 1, customers: 2, place: 3, team: 4 };
-  const own = ((cl && cl.mediaLibrary) || []).filter((m) => isPhotoImg(m) && httpsUrl(m.url)).map((m) => ({ subject: subjectOf(m), url: sitePhoto(httpsUrl(m.url)), alt: clean(m.label || "", 80), own: true }))
+  const own = ((cl && cl.mediaLibrary) || []).filter((m) => isPhotoImg(m) && httpsUrl(m.url)).map((m) => ({ subject: subjectOf(m), url: sitePhoto(httpsUrl(m.url)), raw: httpsUrl(m.url), alt: clean(m.label || "", 80), own: true }))
     .map((p, i) => ({ p, i })).sort((a, b) => (rank[a.p.subject] - rank[b.p.subject]) || (a.i - b.i)).map((x) => x.p);
   const stock = (((cl && cl.website && cl.website.stock) || [])).filter((s) => s && httpsUrl(s.url)).map((s) => ({ url: httpsUrl(s.url), alt: clean(s.alt || "", 80), own: false }));
-  return own.concat(stock);
+  const seen = new Set(), key = (u) => String(u).split("?")[0];
+  return own.concat(stock).filter((p) => !seen.has(key(p.url)) && seen.add(key(p.url)));
 }
+// 🔴 NO PHOTO TWICE ON A PAGE (Bryson, 2026-12-14: "if and when we have to use stock images lets try to use all different
+// images that way it doesnt repeat"). Each spot on a page takes the next photo that page has not shown yet; when every
+// photo has been shown, an extra photo (a gallery, a picture beside a paragraph) is simply left out, while a spot the
+// design is built around (the hero, a services tile, a scroll scene: `fill`) reuses one rather than sit empty. The
+// builder now fetches twelve stock photos and the OS tops up older sites, so that fallback is rare. The set lives on C,
+// one page at a time. Pinned by tests/verify-photo-no-repeat.mjs.
+const takePh = (C, photos, i = 0, fill = false) => {
+  const L = (photos || []).length; if (!L) return null;
+  const u = C.used || (C.used = new Set()), at = ((i % L) + L) % L;
+  for (let j = 0; j < L; j++) { const p = photos[(at + j) % L]; if (p && !u.has(p.url)) { u.add(p.url); return p; } }
+  return fill ? photos[at] : null;
+};
+const markPh = (C, p) => { if (p && p.url) (C.used || (C.used = new Set())).add(p.url); return p; };
 // The SAME logo the landing page shows (logoSourceOf), looked up before any address is rewritten (KB logo-cutout).
 const logoOf = (cl) => httpsUrl(logoSourceOf(cl, logoEntryOf(cl)));
 
@@ -1138,7 +1155,7 @@ const rateChip = (R) => !R ? "" : `<span class="rate"><span class="st" aria-hidd
 function heroHome(theme, C, base, photos) {
   const acts = `<div class="acts rv d2">${ctaBtn(C, base)}${linkTo(base, "services", bt(C.cta.explore), "btn ghost")}</div>`;
   if (theme === "showcase") {
-    const ph = photos[0];
+    const ph = takePh(C, photos, 0) || photos[0];
     return `<section class="hero sc"><div class="scbg">${ph ? `<img src="${esc(ph.url)}" alt="${esc(ph.alt)}" fetchpriority="high">` : ""}</div>
 <div class="copy"><div class="top rv"><span class="eyebrow"><i></i>${esc(C.hero.eyebrow)}</span>${rateChip(C.rating)}</div>
 <h1 class="disp hl" style="margin-top:22px">${lines(C.hero.headline, theme)}</h1><p class="sub rv d1">${esc(C.hero.sub)}</p>${acts}</div></section>`;
@@ -1177,13 +1194,13 @@ const svcHead = (C) => `<div class="sec-h"><h2 class="disp rv">What we do</h2><p
 function servicesSection(scene, C, base, photos) {
   if (scene === "rail") {
     return `<section class="sec rail" data-scene="pin"><div class="stage"><div class="wrap">${svcHead(C)}</div><div class="track">${C.services.slice(0, 6).map((s, i) => {
-      const ph = photos.length ? photos[i % photos.length] : null;
+      const ph = takePh(C, photos, i, true);
       return `<a class="rc rv d${i % 3}" href="${esc(href(base, "services"))}#s${i + 1}" data-page="services">${ph ? `<img src="${esc(ph.url)}" alt="${esc(ph.alt)}" loading="lazy" decoding="async">` : ""}<div class="rt"><h3 class="disp">${esc(s.name)}</h3><p>${esc(s.blurb)}</p></div></a>`;
     }).join("")}</div></div></section>`;
   }
   if (scene === "stack") {
     return `<section class="sec"><div class="wrap">${svcHead(C)}<div class="stk">${C.services.slice(0, 6).map((s, i) => {
-      const ph = photos.length ? photos[i % photos.length] : null;
+      const ph = takePh(C, photos, i, true);
       return `<article class="sk" style="--i:${i}"><div><h3 class="disp">${esc(s.name)}</h3><p>${esc(s.detail || s.blurb)}</p><div style="margin-top:24px">${linkTo(base, "services", bt(s.name.length <= 14 ? `More on ${s.name.toLowerCase()}` : "See the details"), "btn ghost")}</div></div>${photoBlock(ph, "4/3")}</article>`;
     }).join("")}</div></div></section>`;
   }
@@ -1194,7 +1211,7 @@ function bento(C, base, photos) {
   const list = C.services.slice(0, 5);
   if (!list.length) return "";
   return `<section class="sec"><div class="wrap">${svcHead(C)}<div class="bento n${list.length}">${list.map((s, i) => {
-    const ph = photos.length ? photos[i % photos.length] : null;
+    const ph = takePh(C, photos, i, true);
     return `<a class="rv d${i % 3}${ph ? "" : " np"}" href="${esc(href(base, "services"))}#s${i + 1}" data-page="services">${ph ? `<img src="${esc(ph.url)}" alt="${esc(ph.alt)}" loading="lazy" decoding="async">` : ""}<span class="go" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12 12 4M5 4h7v7"/></svg></span><div class="bt2"><h3 class="disp">${esc(s.name)}</h3>${i < 2 ? `<p>${esc(s.blurb)}</p>` : ""}</div></a>`;
   }).join("")}</div></div></section>`;
 }
@@ -1231,7 +1248,7 @@ const storyText = (fill, text) => fill ? `<p class="fill">${esc(text)}</p>` : `<
 // hide, reorder, add new sections, choose each photo", plus an AI that does it from what he says). KB site-editor.
 // 🔴 A SITE NOBODY EDITED RENDERS EXACTLY AS BEFORE: no saved layout means the original order with nothing hidden.
 export const HOME_SECTIONS = [["hero", "Top of the page"], ["marquee", "Moving strip of words"], ["services", "Services"], ["story", "Your story"],
-  ["beforeafter", "Before and after"], ["why", "Why choose us"], ["steps", "How it works"], ["faq", "Questions"], ["reviews", "A review"], ["cta", "Closing call to action"]];
+  ["beforeafter", "Before and after"], ["why", "Why choose us"], ["gallery", "Photos"], ["steps", "How it works"], ["faq", "Questions"], ["reviews", "A review"], ["cta", "Closing call to action"]];
 export const BLOCK_TYPES = { text: "Text", gallery: "Photo gallery", pricing: "Prices", video: "Video", areas: "Areas we serve", team: "Team" };
 export const MAX_BLOCKS = 12;
 const BUILT_KEYS = HOME_SECTIONS.map((x) => x[0]);
@@ -1347,7 +1364,8 @@ function homeBody(theme, cl, C, base, photos0, M, ba = []) {
   // Photos he chose for a spot (KB site-editor) go first for that spot; otherwise the usual order.
   const pk = photoPicks(cl, photos0);
   const photos = pk.hero ? [pk.hero, ...photos0.filter((p) => p.url !== pk.hero.url)] : photos0;
-  const storyPh = pk.story || photos0[theme === "editorial" ? 1 : 0] || photos0[0];
+  // The story photo is a different one from the hero whenever there is another to use (no repeats, takePh).
+  const storyPh = markPh(C, pk.story || photos.find((p, i) => i > 0 && !(C.used && C.used.has(p.url))) || photos.find((p, i) => i > 0) || photos0[0]);
   const story = (C.about.story[0] || C.hero.sub);
   const why = C.why.length ? `<section class="sec"><div class="wrap"><div class="sec-h"><h2 class="disp rv">Why people choose ${esc(C.name)}</h2></div>
 <div class="grid ${C.why.length === 4 ? "g4" : C.why.length === 2 ? "g2" : "g3"}">${C.why.map((w, i) => `<div class="card rv d${i % 3}"><span class="tick"></span><h3>${esc(w.title)}</h3><p>${esc(w.text)}</p></div>`).join("")}</div></div></section>` : "";
@@ -1365,7 +1383,7 @@ ${C.faqs.slice(0, 5).map((f) => `<details class="faq rv"><summary>${esc(f.q)}<i 
   const built = {
     hero: () => heroHome(theme, C, base, photos), marquee: () => marquee(C), services: () => theme === "showcase" ? bento(C, base, photos) : servicesSection(M.scene, C, base, theme === "cinematic" && photos.length > 1 ? [...photos.slice(1), photos[0]] : photos),
     story: () => storySec, beforeafter: () => beforeAfterHTML(ba, { headClass: "disp rv" }), why: () => why, steps: () => steps, faq: () => faq,
-    reviews: () => reviewsTeaser(cl, C, base), cta: () => ctaBand(C, base),
+    reviews: () => reviewsTeaser(cl, C, base), cta: () => ctaBand(C, base), gallery: () => workGallery(cl, C, photos0),
   };
   if (theme === "cinematic") return cinemaHome(cl, C, base, photos, pk, story, built, theme, photos0);
   if (theme === "editorial") return editorialHome(cl, C, base, photos, storyPh, story, built, theme, photos0);
@@ -1380,7 +1398,7 @@ ${C.faqs.slice(0, 5).map((f) => `<details class="faq rv"><summary>${esc(f.q)}<i 
 const SCENE_KEYS = ["hero", "services", "story", "why"];
 function cinemaHome(cl, C, base, photos, pk, story, built, theme, photos0) {
   let n = 0;
-  const next = () => (photos.length ? photos[n++ % photos.length] : null);
+  const next = () => (n++ === 0 ? takePh(C, photos, 0) || photos[0] || null : takePh(C, photos, n - 1, true));
   const scenes = [], pre = [], post = [];
   for (const x of homeLayout(cl).filter((y) => !y.hidden)) {
     if (SCENE_KEYS.includes(x.key)) {
@@ -1403,16 +1421,16 @@ function cinemaHome(cl, C, base, photos, pk, story, built, theme, photos0) {
 const ARROW_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
 function editorialHome(cl, C, base, photos, storyPh, story, built, theme, photos0) {
   const R = C.rating, phone = shownPhoneOf(cl);
-  const pick = (i) => (photos.length ? photos[i % photos.length] : null);
+  const pick = (i) => takePh(C, photos, i, true);
   const ed = {
-    hero: () => { const ph = photos[0];
+    hero: () => { const ph = takePh(C, photos, 0) || photos[0];
       return `<section class="edh"><div class="wrap"><div class="edh-meta"><span class="eyebrow rv"><i></i>${esc(C.hero.eyebrow)}</span>${R ? `<span class="edh-rt rv d1"><b aria-hidden="true">${"&#9733;".repeat(Math.max(1, Math.min(5, Math.round(R.stars))))}</b>${R.stars.toFixed(1)} from ${R.count} ${R.source ? esc(R.source) + " " : ""}review${R.count === 1 ? "" : "s"}</span>` : phone ? `<a class="edh-rt rv d1" href="tel:${esc(digits(phone))}">Call ${esc(phone)}</a>` : ""}</div>
 <div class="rule"></div><h1 class="disp hl">${lines(C.hero.headline, theme)}</h1>
 <div class="edh-row"><p class="edh-lead rv d1">${esc(C.hero.sub)}</p><div class="acts rv d2">${ctaBtn(C, base)}${linkTo(base, "services", bt(C.cta.explore), "btn ghost")}</div></div></div>
 ${ph ? `<figure class="edh-fig wrap"><div class="ph"><img src="${esc(ph.url)}" alt="${esc(ph.alt)}" fetchpriority="high"></div><figcaption>${esc(C.name)}${C.area ? `, ${esc(C.area)}` : ""}</figcaption></figure>` : ""}</section>`; },
     services: () => { const list = C.services.slice(0, 8); if (!list.length) return "";
       return `<section class="ed-sec"><div class="wrap"><div class="ed-sh"><h2 class="disp rv">What we do</h2><span class="rv d1">${list.length > 1 ? `${list.length} ways we can help` : "How we can help"}</span></div><div class="rule"></div>
-<div class="ed-idx">${list.map((sv, i) => `<a class="ed-row rv${photos.length ? "" : " np"}" href="${esc(href(base, "services"))}#s${i + 1}" data-page="services" aria-label="${esc(sv.name)}">${photos.length ? `<img class="ed-th" src="${esc(pick(i + 1).url)}" alt="" loading="lazy" decoding="async">` : ""}<h3 class="disp">${esc(sv.name)}</h3><p>${esc(sv.blurb || sv.detail)}</p><span class="ed-go">${ARROW_SVG}</span></a>`).join("")}</div></div></section>`; },
+<div class="ed-idx">${list.map((sv, i) => { const th = pick(i + 1); return `<a class="ed-row rv${th ? "" : " np"}" href="${esc(href(base, "services"))}#s${i + 1}" data-page="services" aria-label="${esc(sv.name)}">${th ? `<img class="ed-th" src="${esc(th.url)}" alt="" loading="lazy" decoding="async">` : ""}<h3 class="disp">${esc(sv.name)}</h3><p>${esc(sv.blurb || sv.detail)}</p><span class="ed-go">${ARROW_SVG}</span></a>`; }).join("")}</div></div></section>`; },
     story: () => { const more = C.about.story.slice(1, 3).filter((x) => x && x !== story);
       return `<section class="ed-sec"><div class="wrap"><div class="ed-sh"><h2 class="disp rv">Our story</h2></div><div class="rule"></div>
 <div class="ed-feat">${storyPh ? `<figure class="ed-fig"><div class="ph"><img src="${esc(storyPh.url)}" alt="${esc(storyPh.alt)}" loading="lazy" decoding="async"></div><figcaption>${esc(C.name)}</figcaption></figure>` : ""}
@@ -1423,6 +1441,26 @@ ${ph ? `<figure class="edh-fig wrap"><div class="ph"><img src="${esc(ph.url)}" a
   return homeLayout(cl).filter((x) => !x.hidden).map((x) => x.key.startsWith("b:") ? renderBlock(theme, blockOf(cl, x.key.slice(2)), C, base, photos0) : ed[x.key] ? ed[x.key]() : (built[x.key] ? built[x.key]() : ""))
     .filter(Boolean).join("\n");
 }
+
+// 🔴 EVERY PHOTO THEY ADD IS ON THE WEBSITE (Bryson, 2026-12-14: "make sure any images or reviews that are added to assets
+// are put into the website and I want a way to edit them"). The home page's photo spots hold a handful; this section
+// shows the rest of their OWN photos (never stock), the ones the page has not already shown, or exactly the ones he
+// picked in the website editor (website.galleryPick), in his order. Rows sit centred for any count (KB landing-any-count).
+export const galleryPhotosOf = (cl, photos, used) => {
+  const own = (photos || []).filter((p) => p.own);
+  const pick = cl && cl.website && Array.isArray(cl.website.galleryPick) ? cl.website.galleryPick : null;
+  if (pick) { const byRaw = (u) => own.find((p) => p.raw === u || p.url === u); return [...new Set(pick)].map(byRaw).filter(Boolean).slice(0, 18); }
+  return own.filter((p) => !(used && used.has(p.url))).slice(0, 18);
+};
+function workGallery(cl, C, photos0) {
+  const list = galleryPhotosOf(cl, photos0, C.used);
+  if (!list.length) return "";
+  list.forEach((p) => markPh(C, p));
+  const n = list.length, title = clean(cl && cl.website && cl.website.galleryTitle, 60) || "Take a look";
+  return `<section class="sec"><div class="wrap"><div class="sec-h"><h2 class="disp rv">${esc(title)}</h2></div>
+<div class="wg wg${n === 1 ? 1 : n === 2 || n === 4 ? 2 : 3}">${list.map((p) => photoBlock(p, "4/3")).join("")}</div></div></section>`;
+}
+const WG_CSS = `.wg{display:flex;flex-wrap:wrap;justify-content:center;gap:18px}.wg>*{flex:0 1 calc((100% - 36px)/3);min-width:0}.wg2>*{flex-basis:calc((100% - 18px)/2)}.wg1>*{flex-basis:min(100%,760px)}@media(max-width:980px){.wg3>*{flex-basis:calc((100% - 18px)/2)}}@media(max-width:560px){.wg>*{flex-basis:100%}}`;
 
 function reviewsTeaser(cl, C, base) {
   const revs = realReviews(cl);
@@ -1435,12 +1473,12 @@ function reviewsTeaser(cl, C, base) {
 
 function servicesBody(theme, C, base, photos) {
   if (theme === "cinematic") return `${pageHero(theme, "Our services", C.hero.sub, C.niche || "Services", C.pagePh)}
-${cinemaScenes(C.services.map((sv, i) => ({ label: sv.name, ph: photos.length ? photos[(i + 1) % photos.length] : null, id: `s${i + 1}`,
+${cinemaScenes(C.services.map((sv, i) => ({ label: sv.name, ph: takePh(C, photos, i + 1, true), id: `s${i + 1}`,
     html: `<h2 class="disp">${esc(sv.name)}</h2><p>${esc(sv.detail || sv.blurb)}</p><div class="go">${ctaBtn(C, base)}</div>` })))}
 ${ctaBand(C, base)}`;
   return `${pageHero(theme, "Our services", C.hero.sub, C.niche || "Services", C.pagePh)}
 <section class="sec"><div class="wrap svl">${C.services.map((s, i) => `<div class="svc rv" id="s${i + 1}"><h3 class="disp">${esc(s.name)}</h3><div><p>${esc(s.detail || s.blurb)}</p></div></div>`).join("")}</div></section>
-${photos.length > 1 ? `<section class="sec" style="padding-top:0"><div class="wrap grid gal ${photos.length >= 3 ? "g3" : "g2"}">${photos.slice(0, 3).map((p) => photoBlock(p, photos.length >= 3 ? "3/4" : "4/3")).join("")}</div></section>` : ""}
+${((g) => g.length > 1 ? `<section class="sec" style="padding-top:0"><div class="wrap grid gal ${g.length >= 3 ? "g3" : "g2"}">${g.map((p) => photoBlock(p, g.length >= 3 ? "3/4" : "4/3")).join("")}</div></section>` : "")([0, 1, 2].map((i) => takePh(C, photos, i)).filter(Boolean))}
 ${ctaBand(C, base)}`;
 }
 
@@ -1478,7 +1516,7 @@ function aboutBody(theme, C, base, photos0, M, cl) {
   return `${pageHero(theme, C.about.headline, "", "About us", C.pagePh)}
 <section class="sec"><div class="wrap">${storyText(!(M.fill && M.scene !== "portal"), first)}</div></section>
 ${peopleSection(P)}
-${rest.length || photos.length ? `<section class="sec" style="padding-top:0"><div class="wrap split">${photoBlock(photos[0], "5/4")}<div>${rest.map((p) => `<p class="rv" style="font-size:19px;margin-bottom:18px">${esc(p)}</p>`).join("")}${C.area ? `<p class="rv" style="color:var(--mute)">Proudly serving ${esc(C.area)}.</p>` : ""}</div></div></section>` : ""}
+${rest.length || photos.length ? `<section class="sec" style="padding-top:0"><div class="wrap split">${photoBlock(pk.about ? markPh(C, pk.about) : takePh(C, photos, 0), "5/4")}<div>${rest.map((p) => `<p class="rv" style="font-size:19px;margin-bottom:18px">${esc(p)}</p>`).join("")}${C.area ? `<p class="rv" style="color:var(--mute)">Proudly serving ${esc(C.area)}.</p>` : ""}</div></div></section>` : ""}
 ${C.why.length ? `<section class="sec"><div class="wrap grid ${C.why.length === 4 ? "g4" : "g3"}">${C.why.map((w, i) => `<div class="card rv d${i % 3}"><span class="tick"></span><h3>${esc(w.title)}</h3><p>${esc(w.text)}</p></div>`).join("")}</div></section>` : ""}
 ${ctaBand(C, base)}`;
 }
@@ -1544,10 +1582,10 @@ ${BOOKING_WIDGET_CSS}
 
 // An extra page: written by the builder from a one-line brief (site-build-background `extraPage`).
 function extraBody(theme, C, base, photos, page) {
-  const c = page.extra.content || {};
+  const c = C.callOnly ? callOnlyDeep(page.extra.content || {}) : (page.extra.content || {});
   const sections = (Array.isArray(c.sections) ? c.sections : []).slice(0, 8).map((x) => ({ h: clean(x && x.heading, 90), t: clean(x && x.text, 900) })).filter((x) => x.h && x.t);
   return `${pageHero(theme, clean(c.headline, 90) || page.label, clean(c.intro, 260), page.label, C.pagePh)}
-${sections.map((x, i) => `<section class="sec"${i ? ' style="padding-top:0"' : ""}><div class="wrap split">${i % 2 && photos[i % photos.length] ? photoBlock(photos[i % photos.length], "4/3") : ""}<div><h2 class="disp rv" style="font-size:clamp(28px,3.6vw,48px)">${esc(x.h)}</h2><p class="rv d1" style="margin-top:16px;font-size:18px;color:var(--mute)">${esc(x.t)}</p></div>${!(i % 2) && photos[i % Math.max(1, photos.length)] ? photoBlock(photos[i % photos.length], "4/3") : ""}</div></section>`).join("")}
+${sections.map((x, i) => `<section class="sec"${i ? ' style="padding-top:0"' : ""}><div class="wrap split">${((ph) => ph ? photoBlock(ph, "4/3") : "")(i % 2 ? takePh(C, photos, i) : null)}<div><h2 class="disp rv" style="font-size:clamp(28px,3.6vw,48px)">${esc(x.h)}</h2><p class="rv d1" style="margin-top:16px;font-size:18px;color:var(--mute)">${esc(x.t)}</p></div>${((ph) => ph ? photoBlock(ph, "4/3") : "")(!(i % 2) ? takePh(C, photos, i) : null)}</div></section>`).join("")}
 ${ctaBand(C, base)}`;
 }
 
@@ -1620,6 +1658,9 @@ export function renderSite(cl, pageId = "home", opts = {}) {
   C.theme = theme;
   C.pagePh = photos[1] || photos[0] || null;
   C.endPh = photos[2] || photos[0] || null;
+  // The page's own banner and the closing band are shown on every page, so nothing else on the page reuses them.
+  // Only the Cinematic design draws them (pageHero, ctaBand); the others must not hold photos back for nothing.
+  C.used = new Set(); if (theme === "cinematic") { markPh(C, C.endPh); if (page !== "home") markPh(C, C.pagePh); }
   // Before-and-after pairs from the Brand kit: drawn on the home page once at least one is uploaded (KB brand-kit).
   const ba = beforeAfterPairs(cl);
   const body = page === "book" && C.bookOn ? bookBody(theme, cl, C)
@@ -1645,12 +1686,12 @@ export function renderSite(cl, pageId = "home", opts = {}) {
 <meta name="theme-color" content="${P.bg}">${opts.noindex ? '<meta name="robots" content="noindex">' : ""}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTS[theme]}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="${FONTS[theme]}"></noscript>
 ${fontLinks(typeOf(theme, cl).fontHrefs)}
-<style>${css(theme, P, cl, alt)}${IOS_NO_ZOOM}</style><style>${HPH_CSS}${C.bookOn ? BOOK_CSS : ""}${ba.length && page === "home" ? `.ba-sec{--ba-r:var(--r);--ba-mute:var(--mute)}${BEFORE_AFTER_CSS}` : ""}</style><script type="application/ld+json">${jsonLd(cl, C, base)}</script>${post ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: clean(post.title, 110), datePublished: post.publishAt, author: { "@type": "Organization", name: C.name }, mainEntityOfPage: canonical }).replace(/</g, "\\u003c")}</script>` : ""}</head>
+<style>${css(theme, P, cl, alt)}${IOS_NO_ZOOM}</style><style>${HPH_CSS}${WG_CSS}${C.bookOn ? BOOK_CSS : ""}${ba.length && page === "home" ? `.ba-sec{--ba-r:var(--r);--ba-mute:var(--mute)}${BEFORE_AFTER_CSS}` : ""}</style><script type="application/ld+json">${jsonLd(cl, C, base)}</script>${post ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: clean(post.title, 110), datePublished: post.publishAt, author: { "@type": "Organization", name: C.name }, mainEntityOfPage: canonical }).replace(/</g, "\\u003c")}</script>` : ""}</head>
 <body data-theme="${theme}" data-page="${page}" data-in="${M.entrance}" data-rv="${M.reveal}" data-tx="${M.transition}">
 ${header(cl, base, page, C, pages)}
 <main>${body}</main>
 ${footer(cl, base, C, pages)}
-<script>${motionScript(cl, M)}</script>${logoOf(cl) ? `<script>${logoFitJS(".hd .brand img")}</script>` : ""}${C.bookOn && page === "book" ? `<script>${bookingWidgetJS(cl)}</script>` : ""}${ba.length && page === "home" ? `<script>${BEFORE_AFTER_JS}</script>` : ""}${hasGl ? `<script>${glScript(P, theme, M.gl)}</script>` : ""}${opts.track ? `<script>${hitScript(opts.track, base)}</script>` : ""}
+<script>${motionScript(cl, M)}</script>${logoOf(cl) ? `<script>${logoFitJS(".hd .brand img", { keep: logoKeptOf(cl, logoEntryOf(cl)), proxy: logoCopyURL(cl) })}</script>` : ""}${C.bookOn && page === "book" ? `<script>${bookingWidgetJS(cl)}</script>` : ""}${ba.length && page === "home" ? `<script>${BEFORE_AFTER_JS}</script>` : ""}${hasGl ? `<script>${glScript(P, theme, M.gl)}</script>` : ""}${opts.track ? `<script>${hitScript(opts.track, base)}</script>` : ""}
 </body></html>`;
   // A preview link has to stay a preview link as you click around, or Services lands on "coming soon".
   const q = String(opts.query || "");

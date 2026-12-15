@@ -2,10 +2,10 @@
 name: site-editor
 topic: Website
 task: edit a website from the OS (any text, show/hide/reorder home page sections, add sections like prices, gallery, video, areas, team, text; choose photos per spot) or by talking to the AI, which edits a draft, suggests ideas and pushes back on bad ones; undo a save
-keywords: [site editor, edit website, sections, layout, reorder, hide section, add section, blocks, pricing section, gallery, video, areas we serve, team, photo pick, AI editor, talk to the AI, site-ai, applySiteOps, homeLayout, SiteEditorCard, SiteAIChat, undo, history, custom website]
+keywords: [photo gallery section, galleryPick, galleryTitle, website reviews editor, reviewsSeen, review from, Reviews tab, site editor, edit website, sections, layout, reorder, hide section, add section, blocks, pricing section, gallery, video, areas we serve, team, photo pick, AI editor, talk to the AI, site-ai, applySiteOps, homeLayout, SiteEditorCard, SiteAIChat, undo, history, custom website]
 status: verified
-summary: 2026-10-09 (later the same day) - CLIENT SIDE + SIGNATURE TIER LIVE: every website now has the editor (words, sections show/hide/reorder, photos); the AI editor and new sections are for his own businesses and clients on the new Signature website ($3,500 build, $150/mo care, 8 pages incl. 3 extra, 3 rounds, 4 care edits a month, designed around their brand); clients' Assets tab has the Brand kit. Original: Bryson, 2026-10-09 - wanted to "modify my own website and a clients own website more" (all of edit any text, show/hide/reorder, add new sections, choose each photo) plus "talk to the ai like how I talk to you and have it edit the website based off of what I say and then also have it give suggestions and also tell me if it's a bad idea and why". Built for HIS OWN businesses first (the card and the AI endpoint are owned-only); clients next. An "Edit the website" card on the Website tab with four tabs (Ask the AI, Sections, Words, Photos) editing a DRAFT shown in a live preview; Save puts it on the site and keeps the previous version for Undo (15 kept). The AI answers with a fixed menu of changes, each checked by applySiteOps, so it can only ever produce a draft he throws away.
-verified: 2026-10-09
+summary: 2026-12-15: every photo added in Assets reaches the website (a new Photos section shows the ones not already on the page), the Reviews page shows every review, and the Website tab edits both (Photos tab gallery picker, new Reviews tab). Earlier: 2026-10-09 (later the same day) - CLIENT SIDE + SIGNATURE TIER LIVE: every website now has the editor (words, sections show/hide/reorder, photos); the AI editor and new sections are for his own businesses and clients on the new Signature website ($3,500 build, $150/mo care, 8 pages incl. 3 extra, 3 rounds, 4 care edits a month, designed around their brand); clients' Assets tab has the Brand kit. Original: Bryson, 2026-10-09 - wanted to "modify my own website and a clients own website more" (all of edit any text, show/hide/reorder, add new sections, choose each photo) plus "talk to the ai like how I talk to you and have it edit the website based off of what I say and then also have it give suggestions and also tell me if it's a bad idea and why". Built for HIS OWN businesses first (the card and the AI endpoint are owned-only); clients next. An "Edit the website" card on the Website tab with four tabs (Ask the AI, Sections, Words, Photos) editing a DRAFT shown in a live preview; Save puts it on the site and keeps the previous version for Undo (15 kept). The AI answers with a fixed menu of changes, each checked by applySiteOps, so it can only ever produce a draft he throws away.
+verified: 2026-12-15
 ---
 
 ## What he asked (2026-10-09)
@@ -125,3 +125,21 @@ verified: 2026-10-09
 - New sections rendered at 390 / 768 / 1280 / 1600: no sideways scroll, no script errors.
 - The editor card driven on laptop and phone: Sections, Hide, + Prices, Fill from booking packages,
   Words, Photos. No sideways scroll.
+
+## Photos and reviews from Assets, editable on the Website tab (2026-12-15)
+**Ask (Bryson, 2026-12-14):** "make sure any images or reviews that are added to assets are put into the website and I want
+a way to edit them like how i do for the landing pages except in the website tab for websites".
+- **Photos:** new built-in home section `gallery` ("Photos", after Why choose us; movable and hideable like the rest).
+  `galleryPhotosOf` shows the client's OWN photos the page has not already shown (never stock), up to 18, or exactly
+  `website.galleryPick` (raw media URLs, his order, only their own photos). Heading `website.galleryTitle` (default "Take
+  a look"). Rows are a centred flex wrap (`.wg`, 1 / 2 / 3 across), checked in a browser at 1 to 7 photos x 3 widths.
+- **Reviews:** the Reviews page now shows every review (up to 60), not 12. `reviewsOf(cl, max, { site: true })` is the
+  website's list. Once he saves the list in the editor, `website.reviews` IS that list (his order and wording) and
+  `website.reviewsSeen` remembers the typed Assets lines that existed then: a line added later still joins the website
+  by itself, one he removed stays off. A reworded Assets line carries `from` so the landing page shows the original once.
+  The reviews are only written when he actually changed them.
+- **The OS (SiteEditorCard):** Photos tab gains "Photo gallery on the home page" (heading, automatic or Pick them myself:
+  order, remove, tap to add, back to automatic). New **Reviews** tab (edit words, name, stars, reorder, remove, add).
+  Both are in the draft, the preview, Save and Undo. An AI edit merges into the draft so it never wipes them.
+- `review-format.mjs` is now a mirror block (`REVIEW-FORMAT-MIRROR-START/END`) copied verbatim into index.html.
+- Test: tests/verify-website-media-editor.mjs (20, incl. the browser row check).

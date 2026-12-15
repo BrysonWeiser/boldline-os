@@ -37,7 +37,7 @@ export function kindsFor(has) {
 
 // What the site shows now, so a change starts from the truth rather than a blank box.
 export const currentHours = (cl) => s((cl && cl.website && cl.website.hours) || (cl && cl.websiteIntake && cl.websiteIntake.hours));
-export const currentContact = (cl) => ({ phone: s(cl && cl.businessPhone), email: s((cl && cl.website && cl.website.publicEmail) || (cl && cl.email)), address: s(cl && cl.businessAddress) });
+export const currentContact = (cl) => ({ phone: s(cl && cl.businessPhone), email: s(cl && cl.website && cl.website.noEmail ? "" : ((cl && cl.website && cl.website.publicEmail) || (cl && cl.email))), address: s(cl && cl.businessAddress) });
 
 // The request as saved. `has` says which kinds they may send; `lib` is their media library (photos must be theirs).
 export function cleanRequest(input, cl, has, now = new Date()) {

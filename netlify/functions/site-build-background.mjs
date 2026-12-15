@@ -15,6 +15,8 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { humanizeDeep } from "../lib/humanize.mjs";
 import { AREA_RULE } from "../lib/service-areas.mjs";
+import { stockPhotos } from "../lib/stock-photos.mjs";
+import { isCallOnly, CALL_ONLY_RULE } from "../lib/call-only.mjs";
 import { brandName } from "../lib/site-render.mjs";
 import { buildLock, termsOf, exempt, extraPageAllowance } from "../lib/website-deal.mjs";
 import { slugify, RESERVED_SLUGS } from "../lib/site-render.mjs";
@@ -85,7 +87,7 @@ ${AREA_RULE}
 Never use these words or patterns: unlock, elevate, leverage, seamless, robust, game changer, cutting edge, "in today's world", "it's not just X, it's Y", "look no further".
 Don't open every line with a question.
 Never say "local businesses".
-${likesFact(cl) ? LIKES_RULE + "\n" : ""}
+${isCallOnly(cl) ? CALL_ONLY_RULE + "\n" : ""}${likesFact(cl) ? LIKES_RULE + "\n" : ""}
 THE MOST IMPORTANT RULE: DON'T INVENT ANYTHING
 Only state facts you were given. Do not make up years in business, numbers of customers, star ratings, awards, certifications, guarantees, prices, insurance details or reviews. If you don't know something, write around it. The "why choose us" points must come from what you were told, or be things true of any honest business in this trade that care about their customers.
 ${health ? "This is a health business. Don't promise cures or results, don't diagnose, and don't ask the reader to share medical details.\n" : ""}
@@ -141,18 +143,8 @@ export async function writeCopy(cl, client = new Anthropic(), { schema = SITE_SC
   return humanizeDeep(parsed, { join: ", " });
 }
 
-// Background photos until the client sends real ones. Pexels' own image host only.
-export async function stockPhotos(niche, key = process.env.PEXELS_API_KEY, fetchImpl = fetch) {
-  if (!key) return [];
-  const q = `${String(niche || "small business").trim()} professional at work`;
-  try {
-    const r = await fetchImpl(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=12&orientation=landscape`, { headers: { Authorization: key } });
-    if (!r.ok) return [];
-    const d = await r.json();
-    return (d.photos || []).filter((p) => p && p.src && /^https:\/\/images\.pexels\.com\//.test(p.src.large2x || ""))
-      .slice(0, 4).map((p) => ({ url: p.src.large2x, alt: String(p.alt || "").slice(0, 80), credit: String(p.photographer || "").slice(0, 60), source: "pexels" }));
-  } catch { return []; }
-}
+// Background photos until the client sends real ones (netlify/lib/stock-photos.mjs).
+export { stockPhotos };
 
 export default async (req) => {
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);

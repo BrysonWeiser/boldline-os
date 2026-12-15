@@ -7,9 +7,10 @@
 // sat inside the quote and the card had no name line. This runs at render time, so every review already saved is
 // tidied too, and the customer's words themselves are never changed beyond punctuation.
 
+// REVIEW-FORMAT-MIRROR-START
 // A name, not the end of a sentence: short, at most five words, and every word starts with a capital or is an initial
 // ("Anthony N.", "Mary-Jo K.", "The Garcia Family"). "Highly recommend" and "and the price was fair" are not names.
-export function looksLikeName(s) {
+function looksLikeName(s) {
   const t = String(s || "").trim();
   if (!t || t.length > 40 || /[!?,;:]$/.test(t) || /\.\s+[a-z]/.test(t)) return false;
   const words = t.split(/\s+/);
@@ -23,7 +24,7 @@ const sameName = (a, b) => {
 };
 
 // Returns { text, name }. `name` is the name stored with the review (websites keep it separately); landing pages pass "".
-export function tidyReview(text, name = "") {
+function tidyReview(text, name = "") {
   let q = String(text == null ? "" : text).replace(/\s+/g, " ").trim().replace(/^[-–—~\s]+/, "");
   let who = String(name == null ? "" : name).replace(/\s+/g, " ").trim().replace(/^[-–—~\s]+/, "");
 
@@ -53,7 +54,7 @@ export function tidyReview(text, name = "") {
 // landing.mjs (2026-12-09) so the landing page and the website read the same list the same way.
 // A plain hyphen counts as the split only when spaced and followed by something that looks like a name, so
 // "they came out same day - and the price was fair" is never credited to a customer called "and the price was fair".
-export function parseReviewLine(line) {
+function parseReviewLine(line) {
   const l = String(line || "").trim();
   let m = l.match(/^(.*\S)\s+[—–|]\s+([^—–|]+)$/);
   if (!m) {
@@ -72,12 +73,31 @@ export function parseReviewLine(line) {
 // `website.reviews` ({name, text, stars}: the website editor, "What we need from them", Google). Each page read only
 // one. Both now read both: the typed lines first (he chose those for the landing page), then the rest, the same review
 // never twice. Returns [{ text, name, stars }].
-export function reviewsOf(cl, max = 12) {
-  const c = cl || {}, out = [], seen = new Set();
-  const key = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 60);
-  const add = (r) => { if (!r.text) return; const k = key(r.text); if (!k || seen.has(k)) return; seen.add(k); out.push(r); };
-  String(c.reviews || "").split("\n").map((l) => l.trim()).filter(Boolean).forEach((l) => add({ ...parseReviewLine(l), stars: 5 }));
-  ((c.website && c.website.reviews) || []).forEach((r) => { if (!r) return; const t = tidyReview(r.text, r.name);
-    add({ text: t.text, name: t.name, stars: Math.max(1, Math.min(5, Math.round(Number(r.stars) || 5))) }); });
-  return out.slice(0, max);
+//
+// 🔴 AND HE CAN EDIT THE WEBSITE'S LIST (Bryson, 2026-12-14: "make sure any images or reviews that are added to assets are
+// put into the website and I want a way to edit them like how i do for the landing pages except in the website tab").
+// Once he saves the list in the website editor, `website.reviews` IS the website's list, in his order, with his edits,
+// and `website.reviewsSeen` remembers which typed lines existed then. A typed line added after that (a new review in
+// Assets) still joins the website by itself; one he removed stays off. A typed line he edited carries `from` (the
+// original line's key) so the landing page shows the original line once, never both. Mirrored verbatim in the OS.
+const reviewKey = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 60);
+function reviewsOf(cl, max = 12, opts) {
+  const c = cl || {}, w = c.website || {}, site = !!(opts && opts.site), out = [], seen = new Set();
+  const add = (r) => { if (!r.text) return; const k = reviewKey(r.text); if (!k || seen.has(k)) return; seen.add(k); out.push(r); };
+  const lines = String(c.reviews || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => ({ ...parseReviewLine(l), stars: 5 }));
+  lines.forEach((r) => { r.from = reviewKey(r.text); });
+  const lineKeys = new Set(lines.map((r) => r.from));
+  const own = (Array.isArray(w.reviews) ? w.reviews : []).filter(Boolean).map((r) => { const t = tidyReview(r.text, r.name);
+    return { text: t.text, name: t.name, stars: Math.max(1, Math.min(5, Math.round(Number(r.stars) || 5))), from: String(r.from || "") }; });
+  if (site && Array.isArray(w.reviewsSeen)) {
+    const had = new Set(w.reviewsSeen.map(String));
+    own.forEach(add);
+    lines.filter((r) => !had.has(r.from)).forEach(add);
+  } else {
+    lines.forEach(add);
+    own.filter((r) => !(r.from && lineKeys.has(r.from))).forEach(add);
+  }
+  return out.slice(0, max).map((r) => ({ text: r.text, name: r.name, stars: r.stars, ...(site && r.from ? { from: r.from } : {}) }));
 }
+// REVIEW-FORMAT-MIRROR-END
+export { looksLikeName, tidyReview, parseReviewLine, reviewKey, reviewsOf };

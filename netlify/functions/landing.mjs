@@ -1,5 +1,6 @@
 import { isLogoImg, isPhotoImg, logoEntryOf, subjectOf, isResultsPhoto } from "../lib/media-roles.mjs";
-import { logoSourceOf, logoFitJS, LOGO_FIT_CSS } from "../lib/logo-cutout.mjs";
+import { callOnlyDeep } from "../lib/call-only.mjs";
+import { logoSourceOf, logoKeptOf, logoCopyURL, serveLogoCopy, logoFitJS, LOGO_FIT_CSS } from "../lib/logo-cutout.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { findPage, clientForPage } from "../lib/landing-pages-shared.mjs";
@@ -242,7 +243,9 @@ export function renderLandingPage(cl, opts = {}) {
   const PLACES = sellsNationally(cl) ? [] : clientAreas(cl);
   const allAreas = (v, k = "") => typeof v === "string" ? (/path|url|seed|slug|logo|token|^id$/i.test(k) ? v : completeAreas(v, PLACES))
     : Array.isArray(v) ? v.map((x) => allAreas(x, k)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, allAreas(x, kk)])) : v;
-  const lp = PLACES.length >= 2 ? allAreas(cl.landingPage || {}) : (cl.landingPage || {});
+  const lpAreas = PLACES.length >= 2 ? allAreas(cl.landingPage || {}) : (cl.landingPage || {});
+  // 🔴 A phone-only page never offers a form or a message in its words either (KB landing-contact-ways, call-only.mjs).
+  const lp = !HO && !String(cl.storeUrl || "").trim() && !contactWaysOf(cl).form ? callOnlyDeep(lpAreas) : lpAreas;
   const cs = cl.campaignSetup || {};
   const bv = cl.brandVoice || {};
   // 🔴 THE BUSINESS NAME IS TIDIED BEFORE IT IS PRINTED. Found on the live Stencil and
@@ -1785,7 +1788,7 @@ ${formJS}
 ${MIX ? MIX_SPOT_JS : ""}
 })();
 <\/script>
-${logoUrl ? `<script>${logoFitJS(".hdr .blogo")}</script>` : ""}
+${logoUrl ? `<script>${logoFitJS(".hdr .blogo", { keep: logoKeptOf(cl, logoEntryOf(cl)), proxy: logoCopyURL(cl) })}</script>` : ""}
 ${MIX && !useOverlay ? `<script>${backdropScript(cl, P.brand, P.mode === "dark", P.bg)}</script>` : ""}
 </body></html>`;
 }
@@ -1851,6 +1854,9 @@ export default async (req) => {
       if (hit) { data = row; extraPage = hit; break; }
     }
   }
+  // A page asking for its own logo through us because the logo's host will not share its pixels (KB logo-cutout).
+  // Only ever that client's logo, never an address the visitor picks.
+  if (data && slug && url.searchParams.get("logo") === "1") return serveLogoCopy(logoSourceOf(data.data || {}, logoEntryOf(data.data || {})));
   // 🔴 No landing page claims this address, so it may be a client's WEBSITE on their own domain (KB
   // website-builder, step 3). Only reached when the landing lookup found nothing, so a landing page costs
   // exactly what it did before, and a landing page always wins an address both might claim.

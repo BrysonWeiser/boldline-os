@@ -157,6 +157,15 @@ export function logoSourceOf(cl, lib) {
   const c = cl || {}, h = (u) => (/^https:\/\//.test(String(u || "")) ? String(u) : "");
   return h(cleanLogo(c, h((c.landingPage || {}).logo) || h(c.brandLogo) || h(lib && lib.url) || h((c.brand || {}).logoUrl) || h((c.siteBrand || {}).logo)));
 }
+// Did Bryson choose "Keep its background" for the logo this client's pages show? Then the page leaves it exactly as it is.
+export function logoKeptOf(cl, lib) {
+  const c = cl || {}, h = (u) => (/^https:\/\//.test(String(u || "")) ? String(u) : "");
+  const raw = h((c.landingPage || {}).logo) || h(c.brandLogo) || h(lib && lib.url) || h((c.brand || {}).logoUrl) || h((c.siteBrand || {}).logo);
+  if (!raw) return false;
+  const map = c.logoClean || {}, want = new Set(urlForms(raw));
+  for (const k of Object.keys(map)) if (urlForms(k).some((f) => want.has(f))) return !!(map[k] && map[k].keep);
+  return false;
+}
 
 // A LOGO THAT FITS THE HEADER IT SITS ON. Runs in the visitor's browser on the finished page. A dark logo on a dark header
 // (or a light one on a light header) disappears once its box is gone, so it is shown in one flat colour that reads:
@@ -164,16 +173,38 @@ export function logoSourceOf(cl, lib) {
 // Reads the logo through a SEPARATE image with crossOrigin, so a logo hosted without CORS still shows and is simply left
 // as it is. The header's own text colour says whether it sits on dark or light, rechecked when it changes on scroll.
 // No // comments inside: this ships to the client's own domain (KB preview-safety).
-export const logoFitJS = (sel) => `(function(){var im=document.querySelector(${JSON.stringify(sel)});if(!im)return;var wrap=im.parentNode,tone=null;
+// 🔴 THE PAGE CLEANS ITS OWN LOGO TOO (Bryson, 2026-12-14, Springbok's website, the logo in a white box AGAIN: "ive had
+// you fix this mulitple times so make sure now you make a note of it and check it"). The saved see-through copy is made
+// by a sweep in the OS and looked up by address, and every time one link in that chain broke (an address rewritten, a
+// logo moved, a sweep that never got to it) the box came back. So the finished page no longer depends on it:
+//   1. The page reads the logo itself and, when it still has a plain light background, runs the SAME cutout (blCutout)
+//      and swaps in the see-through result. Nothing is saved; it only changes what this visitor sees.
+//   2. If the logo's host will not let the page read its pixels, a light header blends the box away instead
+//      (mix-blend-mode: multiply turns white into the header's own colour and leaves the logo's colours alone).
+//   3. Between the two: a host that will not share its pixels (an old website, a hosting service without the
+//      header that allows it) is asked through OUR address instead (logoCopyURL, served by serveLogoCopy), which
+//      fetches that client's own logo and nothing else, then step 1 runs on it.
+// "Keep its background" (keep) switches all of it off. No // comments inside: this ships to the client's own domain.
+export const logoFitJS = (sel, { keep = false, proxy = "" } = {}) => `(function(){var im=document.querySelector(${JSON.stringify(sel)});if(!im)return;var wrap=im.parentNode,tone=null,blend=false,KEEP=${keep ? "true" : "false"},PROXY=${JSON.stringify(/^\/\.netlify\/functions\/landing\?/.test(String(proxy)) ? String(proxy) : "")},tried=false;if(PROXY)PROXY=/^https?:$/.test(location.protocol)?location.origin+PROXY:"";
+${blCutout.toString()}
 function lum(c){var m=String(c).match(/\\d+(\\.\\d+)?/g);if(!m)return 1;return (0.2126*m[0]+0.7152*m[1]+0.0722*m[2])/255;}
-function fit(){if(tone===null)return;var darkBar=lum(getComputedStyle(wrap).color)>0.6;
-im.classList.toggle('lg-w',tone==='dark'&&darkBar);im.classList.toggle('lg-k',tone==='light'&&!darkBar);}
+function fit(){var darkBar=lum(getComputedStyle(wrap).color)>0.6;
+im.style.mixBlendMode=blend&&!darkBar?'multiply':'';
+if(tone===null)return;im.classList.toggle('lg-w',tone==='dark'&&darkBar);im.classList.toggle('lg-k',tone==='light'&&!darkBar);}
+function watch(){var bar=im.closest('header,.hd,.hdr')||wrap;if(window.MutationObserver){var mo=new MutationObserver(fit);[bar,document.body,document.documentElement].forEach(function(el){mo.observe(el,{attributes:true,attributeFilter:['class','style','data-theme']});});}wrap.addEventListener('transitionend',fit);document.addEventListener('scroll',fit,{passive:true});[300,900,2000].forEach(function(t){setTimeout(fit,t);});fit();}
 function shape(){if(im.naturalWidth&&im.naturalHeight&&im.naturalWidth/im.naturalHeight>=2.2&&wrap)wrap.classList.add('lg-wide');}
 if(im.complete)shape();else im.addEventListener('load',shape);
-var p=new Image();p.crossOrigin='anonymous';p.onload=function(){try{var w=64,h=Math.max(8,Math.round(64*p.naturalHeight/Math.max(1,p.naturalWidth)));var cv=document.createElement('canvas');cv.width=w;cv.height=h;var x=cv.getContext('2d');x.drawImage(p,0,0,w,h);var d=x.getImageData(0,0,w,h).data,n=0,see=0,dk=0,lt=0;
-for(var i=0;i<d.length;i+=4){if(d[i+3]<40){see++;continue;}var l=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])/255;n++;if(l<0.3)dk++;if(l>0.85)lt++;}
-if(!n||see<(n+see)*0.08)return;tone=dk/n>=0.25?'dark':lt/n>=0.25?'light':'mid';fit();
-var bar=im.closest('header,.hd,.hdr')||wrap;if(window.MutationObserver){var mo=new MutationObserver(fit);[bar,document.body,document.documentElement].forEach(function(el){mo.observe(el,{attributes:true,attributeFilter:['class','style','data-theme']});});}wrap.addEventListener('transitionend',fit);document.addEventListener('scroll',fit,{passive:true});[300,900,2000].forEach(function(t){setTimeout(fit,t);});}catch(e){}};
+function measure(cv){var w=64,h=Math.max(8,Math.round(64*cv.height/Math.max(1,cv.width)));var s=document.createElement('canvas');s.width=w;s.height=h;var x=s.getContext('2d');x.drawImage(cv,0,0,w,h);var d=x.getImageData(0,0,w,h).data,n=0,see=0,dk=0,lt=0;
+for(var i=0;i<d.length;i+=4){if(d[i+3]<40){see++;continue;}if(d[i+3]<200)continue;var l=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])/255;n++;if(l<0.3)dk++;if(l>0.85)lt++;}
+if(!n||see<(n+see)*0.08)return false;tone=dk/n>=0.25?'dark':lt/n>=0.25?'light':'mid';return true;}
+var p=new Image();p.crossOrigin='anonymous';
+p.onerror=function(){if(KEEP)return;if(PROXY&&!tried){tried=true;p.src=PROXY;return;}blend=true;watch();};
+p.onload=function(){try{var w=p.naturalWidth,h=p.naturalHeight,mx=1200;if(!w||!h)return;if(w>mx||h>mx){if(w>=h){h=Math.round(h*mx/w);w=mx;}else{w=Math.round(w*mx/h);h=mx;}}
+var c=document.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d');x.drawImage(p,0,0,w,h);
+if(!measure(c)&&!KEEP){var d=x.getImageData(0,0,w,h),cut=blCutout(d.data,w,h);
+if(cut.changed){x.putImageData(d,0,0);var o=document.createElement('canvas');o.width=cut.box[2];o.height=cut.box[3];o.getContext('2d').drawImage(c,cut.box[0],cut.box[1],cut.box[2],cut.box[3],0,0,cut.box[2],cut.box[3]);
+im.removeAttribute('srcset');im.src=o.toDataURL('image/png');im.setAttribute('data-lg','cut');measure(o);}}
+watch();}catch(e){if(!KEEP){blend=true;watch();}}};
 p.src=im.currentSrc||im.src;})();`;
 export const LOGO_FIT_CSS = `.lg-w{filter:brightness(0) invert(1)}.lg-k{filter:brightness(0) opacity(.86)}.lg-wide>span{display:none}`;
 
@@ -197,4 +228,30 @@ export function applyLogoClean(cl, rowId, body, urlOf, now = new Date()) {
     map[from] = { none: String(b.none).replace(/[^a-z]/g, "").slice(0, 20) || "none", at, ...(prev.keep ? { keep: true } : {}) };
   } else return { error: "Nothing to save." };
   return { next: { ...c, logoClean: map }, dropped: prev.path && prev.path !== map[from].path ? prev.path : "" };
+}
+
+// The address a page uses to read its own logo through us when the logo's host will not let it (step 3 above).
+// Keyed by the client's page address, so it can only ever return THAT client's logo: never a URL a visitor chooses.
+// It is a PATH, joined to whatever address the page is open on: our own, or a client's domain that points at us, both
+// reach this same service. A page carries no BoldLine address (KB preview-safety), and a copy hosted somewhere else
+// simply gets a "not found" and falls back to blending.
+export const logoCopyURL = (cl) => { const s = String((cl && cl.landingSlug) || ""); return s ? `/.netlify/functions/landing?slug=${encodeURIComponent(s)}&logo=1` : ""; };
+
+// Serve a copy of one client's logo with the header that lets the page read its pixels. Only plain pictures (PNG,
+// JPEG, WebP, GIF, AVIF): never SVG or anything else, because a file served from our own address that can carry
+// script would run as us. Capped in size and time; a miss is a plain 404 and the page falls back to blending.
+export async function serveLogoCopy(src, fetchFn = fetch) {
+  const miss = () => new Response("", { status: 404, headers: { "access-control-allow-origin": "*", "cache-control": "public, max-age=300" } });
+  if (!/^https:\/\//.test(String(src || ""))) return miss();
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+    const r = await fetchFn(src, { signal: ctl.signal, redirect: "follow", headers: { accept: "image/png,image/jpeg,image/webp,image/gif,image/avif" } });
+    clearTimeout(t);
+    const type = String(r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (!r.ok || !/^image\/(png|jpeg|webp|gif|avif)$/.test(type)) return miss();
+    const buf = await r.arrayBuffer();
+    if (!buf.byteLength || buf.byteLength > 5 * 1024 * 1024) return miss();
+    return new Response(buf, { status: 200, headers: { "content-type": type, "access-control-allow-origin": "*", "cache-control": "public, max-age=86400",
+      "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox" } });
+  } catch { return miss(); }
 }
