@@ -2011,10 +2011,18 @@ const hasPendingApproval = (client, kind) => (client.approvals||[]).some(a=>a&&a
 // 🔴 FOR EVERY CLIENT since 2026-12-14 (Bryson: "just make that live for everyone"), not only v10 agreements. A
 // client signed on earlier terms was told about the change by message; one who would rather keep approving gets
 // `keepApprovals: true` on their record and the old flow comes back for them. The signed document is never edited.
-const liveCopies = (cl) => !!cl && !cl.internal && !cl.keepApprovals;
+// Per client, per kind (Bryson 2026-12-14, Brendon wants to see landing pages first): `approveLanding` / `approveAds`
+// put that one kind back on the old approval flow; `keepApprovals` does both. No `what` = the budget rule, which
+// holds for every client on copies at all. Mirror of copiesFor in netlify/lib/live-copies.mjs.
+const liveCopies = (cl, what) => {
+  if (!cl || cl.internal || cl.keepApprovals) return false;
+  if (what === "landing") return !cl.approveLanding;
+  if (what === "ads") return !cl.approveAds;
+  return true;
+};
 // Mirror of netlify/lib/live-copies.mjs. Only money still needs their yes; an old look-at-it ask is retired (history only).
 const isMoneyAsk = (a) => !!a && (a.kind === "budget" || Number(a.monthly) > 0);
-const askRetired = (cl, a) => liveCopies(cl) && !!a && (a.kind === "landing_page" || a.kind === "campaign") && !isMoneyAsk(a);
+const askRetired = (cl, a) => !!a && !isMoneyAsk(a) && ((a.kind === "landing_page" && liveCopies(cl, "landing")) || (a.kind === "campaign" && liveCopies(cl, "ads")));
 // The monthly Client Ad Budget they signed, as a number. A range ("$1,500 to $2,000") counts as its LOWER end: when in
 // doubt, ask. Nothing typed means nothing is signed off.
 // A bigger monthly amount they later approved in their portal (`monthly` on an approved budget ask) raises it.
@@ -2101,7 +2109,7 @@ const launchGate = (cl, action) => {
   if (ex.kind !== "enable_campaign") return null;          // pausing is his call alone
   // Copies, not approvals (KB live-copies): inside the budget they signed it goes live when HE approves it; past the
   // budget only a money ask counts, because an old look-at-your-ads ask is retired and the client can no longer see it.
-  if (liveCopies(cl)) {
+  if (liveCopies(cl, "ads")) {
     if (withinSignedBudget(cl, ex.dailyBudget)) return null;
     const ap = (Array.isArray(cl.approvals) ? cl.approvals : []).find((a) => a && a.kind === "campaign" && isMoneyAsk(a) && String(a.campaignId || "") === String(ex.campaignId || "")) || null;
     if (ap && ap.status === "approved") return null;
@@ -2117,7 +2125,7 @@ const launchGateWords = (cl, g) => {
   if (g.state === "over-budget") return signedBudget(cl)
     ? `This would take ${who}'s ads past the $${signedBudget(cl).toLocaleString()} a month budget in their agreement, and more spend needs their yes.`
     : `${who} has no monthly ad budget on their record, so starting spend needs their yes first.`;
-  return g.state === "never-asked" ? (liveCopies(cl) ? `${who}'s ads would go past the monthly budget in their agreement${signedBudget(cl) ? "" : " (none is set)"}, and they have not approved more.` : `${who} has never been asked about this campaign.`)
+  return g.state === "never-asked" ? (liveCopies(cl, "ads") ? `${who}'s ads would go past the monthly budget in their agreement${signedBudget(cl) ? "" : " (none is set)"}, and they have not approved more.` : `${who} has never been asked about this campaign.`)
     : g.state === "wants-changes" ? `${who} asked for CHANGES to this campaign instead of approving it.`
     : `${who} has not answered yet.`;
 };
@@ -12634,6 +12642,38 @@ function EmailCenterTab({client,pkg,onUpdate}) {
   );
 }
 
+// ─── WHAT THIS CLIENT APPROVES FIRST (KB live-copies) ────────────────────────
+// Bryson, 2026-12-14: "make a quick toggle button for sending the landing page for approval and one for sending the
+// ads for approval if the client wants it because Brendon wants to see the landing pages before they go live".
+// Off (the default): the client gets a copy when it goes live. On: it waits for their OK in the portal, the old way.
+// Money waits for their yes either way. Flipping a switch changes nothing already live and sends nothing.
+function ApprovalSwitch({client,onUpdate,what,compact}) {
+  if(!client||client.internal) return null;
+  const field=what==="landing"?"approveLanding":"approveAds";
+  const on=!!client.keepApprovals||!!client[field];
+  const first=(client.contactName||client.name||"The client").split(" ")[0];
+  const thing=what==="landing"?"landing pages":"ads";
+  const flip=()=>{
+    const next=!on;
+    // The older both-at-once switch is split into the two, so turning one off leaves the other as it was.
+    const base=client.keepApprovals?{keepApprovals:false,approveLanding:true,approveAds:true}:{};
+    onUpdate&&onUpdate({...client,...base,[field]:next,
+      commLog:[{date:fmt(new Date()),note:next?`${client.name} now approves new ${thing} before they go live`:`${client.name} now gets a copy of new ${thing} instead of approving them`,cat:"update",ts:Date.now()},...(client.commLog||[])]});
+  };
+  return (
+    <div style={{display:"flex",alignItems:"center",gap:10,padding:compact?"6px 0":"9px 11px",borderRadius:9,backgroundColor:compact?"transparent":C.bg3,border:compact?"none":`1px solid ${C.border}`,marginTop:compact?6:0}}>
+      <div style={{flex:1,minWidth:0}}>
+        <div style={{fontSize:compact?10.5:11.5,fontWeight:700,color:C.text,lineHeight:1.4}}>{first} approves {thing} first</div>
+        <div style={{fontSize:compact?9.5:10.5,color:C.textMuted,lineHeight:1.45}}>{on?`New ${thing} wait for ${first}'s OK in their portal.`:`${first} gets a copy when they go live.`}</div>
+      </div>
+      <button role="switch" aria-checked={on} aria-label={`${first} approves ${thing} first`} onClick={flip}
+        style={{flexShrink:0,width:40,height:22,borderRadius:999,border:`1px solid ${on?C.gold:C.border}`,backgroundColor:on?C.goldDim:"rgba(255,255,255,.06)",position:"relative",cursor:"pointer",padding:0}}>
+        <span style={{position:"absolute",top:2,left:on?20:2,width:16,height:16,borderRadius:"50%",backgroundColor:on?C.gold:C.textMuted,transition:"left .15s"}}/>
+      </button>
+    </div>
+  );
+}
+
 // ─── CLIENT APPROVALS (owner side) ─────────────────────────────────────────────
 // Owner queues anything the client needs to personally approve (landing page, ad
 // copy, a plan…). It appears in the client's portal "Review" tab with a red badge;
@@ -12671,19 +12711,23 @@ function ClientApprovalsCard({client,onUpdate}) {
         notified=true;
       }catch(e){ warn=" (created, but the notification email failed: "+e.message+")"; }
     }
-    onUpdate&&onUpdate({...client,approvals:[item,...approvals],commLog:[{date:fmt(new Date()),note:`Requested client approval: "${item.title}"${notified?" — client emailed":""}`,cat:"update",ts:Date.now()},...(client.commLog||[])]});
+    onUpdate&&onUpdate({...client,approvals:[item,...(client.approvals||[])],commLog:[{date:fmt(new Date()),note:`Requested client approval: "${item.title}"${notified?" — client emailed":""}`,cat:"update",ts:Date.now()},...(client.commLog||[])]});
     setTitle("");setBody("");setUrl("");setKind("custom");
     setMsg(notified?`✓ Sent to ${client.email} for approval.`:(client.email?"Added to their portal."+warn:"✓ Added — it'll show in their portal (no client email on file to notify)."));
     setBusy(false);
   };
 
-  const remove=(id)=>onUpdate&&onUpdate({...client,approvals:approvals.filter(a=>a.id!==id)});
+  const remove=(id)=>onUpdate&&onUpdate({...client,approvals:(client.approvals||[]).filter(a=>a&&a.id!==id)});
   const pill=(s)=>{ const m=({pending:["Awaiting client",C.gold],approved:["✓ Approved",C.green],changes:["Changes requested",C.amber]})[s]||["",C.textMuted]; return <span style={{fontSize:9,fontWeight:800,textTransform:"uppercase",letterSpacing:".04em",color:m[1],backgroundColor:m[1]+"1a",border:`1px solid ${m[1]}44`,borderRadius:6,padding:"2px 7px",flexShrink:0,whiteSpace:"nowrap"}}>{m[0]}</span>; };
 
   return (
     <div style={{...card,marginTop:12}}>
       <div style={{fontSize:13,fontWeight:800,color:C.text,marginBottom:4}}>✅ Client Approvals</div>
       <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:12}}>Send {client.name} anything to approve — landing page, ad copy, a plan. They review it in their portal (Approve / Request Changes) and get an email automatically. Their decision comes back to your Alerts.</div>
+      {!client.internal&&<div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:12}}>
+        <ApprovalSwitch client={client} onUpdate={onUpdate} what="landing"/>
+        <ApprovalSwitch client={client} onUpdate={onUpdate} what="ads"/>
+      </div>}
       <input value={title} onChange={e=>setTitle(e.target.value)} placeholder="What needs approval? (e.g. A bigger ad budget)" style={{...inp,marginBottom:8}}/>
       <textarea value={body} onChange={e=>setBody(e.target.value)} rows={2} placeholder="Short description / instructions (optional)" style={{...inp,marginBottom:8,resize:"vertical"}}/>
       <input value={url} onChange={e=>setUrl(e.target.value)} placeholder="Preview link (optional) — e.g. the landing page URL" style={{...inp,marginBottom:8}}/>
@@ -15539,7 +15583,7 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
     const goingLive = !(client.landingPage&&client.landingPage.published);
     const next = {...client, landingPage:{...client.landingPage,published:goingLive}};
     onUpdate(next);
-    if (goingLive && liveCopies(client)) { const after = await sendLandingCopy(next, { auto:true }); if (after !== next) onUpdate(after); }
+    if (goingLive && liveCopies(client, "landing")) { const after = await sendLandingCopy(next, { auto:true }); if (after !== next) onUpdate(after); }
   };
 
   // 🔴 AND THIS IS WHY SENDING FOR APPROVAL IS NOT JUST "MAKE AN APPROVAL ITEM".
@@ -16116,13 +16160,14 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
               </div>
               {/* Separate row, and only for a real client: the house account has nobody to
                   approve anything. Publishing above never emails; this only emails. */}
-              {client.landingPage&&client.landingPage.headline&&liveCopies(client)&&(
+              {client.landingPage&&client.landingPage.headline&&liveCopies(client,"landing")&&(
                 <div style={{marginTop:7}}>
                   {client.landingPage.published&&<button onClick={async()=>{ if(!window.confirm(`Email ${client.name} a copy of this page?`)) return; const after=await sendLandingCopy(client); if(after!==client) onUpdate(after); }} title="Emails the client a link to the live page. Changes nothing." style={{width:"100%",padding:"9px 10px",fontSize:11,fontWeight:700,borderRadius:8,border:`1px solid ${C.border}`,backgroundColor:"rgba(255,255,255,.04)",color:C.textDim,cursor:"pointer"}}>Send {client.name} a copy</button>}
                   <div style={{marginTop:6,fontSize:10.5,color:C.textMuted,lineHeight:1.55,textAlign:"center"}}>{lpCopyMsg || (client.landingPage.copySentAt ? `Copy emailed ${new Date(client.landingPage.copySentAt).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"America/Phoenix"})}. No approval needed.` : "No approval needed. They're emailed a copy when it goes live.")}</div>
                 </div>
               )}
-              {client.landingPage&&client.landingPage.headline&&!client.internal&&!liveCopies(client)&&(
+              {client.landingPage&&client.landingPage.headline&&<ApprovalSwitch client={client} onUpdate={onUpdate} what="landing" compact/>}
+              {client.landingPage&&client.landingPage.headline&&!client.internal&&!liveCopies(client,"landing")&&(
                 hasPendingApproval(client,"landing_page") ? (
                   <div style={{marginTop:7,fontSize:10.5,color:C.textMuted,lineHeight:1.55,textAlign:"center"}}>Waiting on {client.name} to approve. Nothing else to send.</div>
                 ) : (
@@ -19243,9 +19288,9 @@ function GoogleLaunchCard({client, onUpdate, platformCount}) {
         // v10 (KB live-copies): inside the budget they signed, nothing is sent now; they get a copy when it goes live.
         let campItem=null;
         const gDly=Number(f.dailyBudgetDollars)||0;
-        if(!client.internal&&liveCopies(client)&&withinSignedBudget(client,gDly)){
+        if(!client.internal&&liveCopies(client,"ads")&&withinSignedBudget(client,gDly)){
           upd.commLog=[{date:fmt(new Date()),note:`Built Google campaign "${f.name}" ($${gDly}/day, inside the budget in ${client.name}'s agreement). It goes live when you launch it, and ${client.name} is emailed a copy then.`,cat:"update",ts:Date.now()},...(client.commLog||[])];
-        }else if(!client.internal&&liveCopies(client)){
+        }else if(!client.internal&&liveCopies(client,"ads")){
           const mo=Math.round(gDly*30.4), sb=signedBudget(client);
           campItem={...makeApproval({kind:"campaign",platform:"google",campaignId:gcid,title:"Approve a bigger ad budget",body:`Your new Google ads are ready. Running them takes your ad budget to about $${Math.round((liveDailyNow(client)+gDly)*30.4).toLocaleString()} a month${sb?`, more than the $${sb.toLocaleString()} a month in your agreement`:""}. This one adds $${gDly} a day (about $${mo.toLocaleString()} a month), paid by you directly to Google. Approve and they go live, or ask for changes.`}),monthly:Math.round((liveDailyNow(client)+gDly)*30.4)};
           upd.approvals=[campItem,...(client.approvals||[])];
@@ -19727,9 +19772,9 @@ function MetaLaunchCard({client, onUpdate, platformCount}) {
         // v10 (KB live-copies): inside the budget they signed, nothing is sent now; they get a copy when it goes live.
         let campItem=null;
         const mDly=Number(f.dailyBudgetDollars)||0;
-        if(!client.internal&&liveCopies(client)&&withinSignedBudget(client,mDly)){
+        if(!client.internal&&liveCopies(client,"ads")&&withinSignedBudget(client,mDly)){
           upd.commLog=[{date:fmt(new Date()),note:`Built Meta campaign "${f.name}" ($${mDly}/day, inside the budget in ${client.name}'s agreement). It goes live when you launch it, and ${client.name} is emailed a copy then.`,cat:"update",ts:Date.now()},...(client.commLog||[])];
-        }else if(!client.internal&&liveCopies(client)){
+        }else if(!client.internal&&liveCopies(client,"ads")){
           const mo=Math.round(mDly*30.4), sb=signedBudget(client);
           campItem={...makeApproval({kind:"campaign",platform:"meta",campaignId:d.campaignId,title:"Approve a bigger ad budget",body:`Your new Facebook and Instagram ads are ready. Running them takes your ad budget to about $${Math.round((liveDailyNow(client)+mDly)*30.4).toLocaleString()} a month${sb?`, more than the $${sb.toLocaleString()} a month in your agreement`:""}. This one adds $${mDly} a day (about $${mo.toLocaleString()} a month), paid by you directly to Meta. Approve and they go live, or ask for changes.`}),monthly:Math.round((liveDailyNow(client)+mDly)*30.4)};
           upd.approvals=[campItem,...(client.approvals||[])];
@@ -23985,7 +24030,7 @@ function NotificationsPanel({clients,onUpdate,onClose,onNavigate}) {
       if(executingId)return;
       // 🔴 WAIT FOR THE CLIENT, unless he deliberately overrides. Their money, their call.
       const gate=launchGate(cl,action);
-      if(gate&&!confirm(liveCopies(cl)
+      if(gate&&!confirm(gate.state==="over-budget"
         ?`${launchGateWords(cl,gate)}\n\nGoing ahead spends more of THEIR money than they have agreed to.\n\nDo it anyway?`
         :`${launchGateWords(cl,gate)}\n\nStarting it now spends THEIR money on ads they have not agreed to, and their portal tells them nothing goes live without their OK.\n\nStart it anyway?`)) return;
       setExecutingId(action.id);
@@ -24027,7 +24072,7 @@ function NotificationsPanel({clients,onUpdate,onClose,onNavigate}) {
         const nowIso=new Date().toISOString();
         const grew=ex.kind==="enable_campaign"?{campaignId:String(ex.campaignId),daily:Number(ex.dailyBudget)||0,at:nowIso}
           :ex.kind==="set_daily_budget"&&Number(ex.newDailyBudgetDollars)>Number(ex.currentDailyBudget||ex.current||0)?{campaignId:String(ex.campaignId),daily:Number(ex.newDailyBudgetDollars)-Number(ex.currentDailyBudget||ex.current||0),raise:true,at:nowIso}:null;
-        const copyIt=ex.kind==="enable_campaign"&&liveCopies(cl);
+        const copyIt=ex.kind==="enable_campaign"&&liveCopies(cl,"ads");
         onUpdate({...cl,
           ...(grew?{recentLaunches:[grew,...(cl.recentLaunches||[])].slice(0,20)}:{}),
           pendingActions:(cl.pendingActions||[]).filter(a=>a.id!==action.id),

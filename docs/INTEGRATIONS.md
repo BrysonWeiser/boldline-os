@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 284 task-keyed entries under `knowledge/`. They surface automatically via the
+> 285 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**284 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**285 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -612,6 +612,9 @@
 
 ## My businesses
 
+- **[covet-detailing-ads](../knowledge/covet-detailing-ads.md)** &mdash; &#9989; verified &middot; 2026-12-14  
+  Bryson 2026-12-14 - adding Covet Detailing to the OS (owned business) with $500 a month of ads to start, asked how many booked details to expect. Estimate given (Meta, metro Phoenix, brand new page, winter is detailing's good season there) - about 15 to 30 leads a month at roughly $15 to $35 each, about 1 in 3 booking if replies are fast, so about 4 to 8 booked details in month 1 and about 7 to 12 by month 3 as the ads learn. At ~$150 to $250 a detail that is roughly $800 to $2,500 a month back on $500. Biggest swing factors - reply speed (within 5 minutes), real before/after videos, one clear priced offer, and the Phoenix summer slump. Compare against these numbers once real ones arrive.  
+  <sub>*task:* plan or judge ad results for Covet Detailing, Bryson's own detailing business, as an owned business in the OS &nbsp;|&nbsp; *keywords:* covet, covet detailing, detailing ads, my detailing business, owned business, booked details, how many bookings, ad budget 500, meta ads detailing, phoenix detailing</sub>
 - **[owner-files](../knowledge/owner-files.md)** &mdash; &#9989; verified &middot; 2026-12-13  
   Bryson 2026-12-13 - "upload files videos etc for my other businesses section", "upload example sites that I like", "make QR codes for those sites and clients sites if they want it". Owned business Overview now has a Files card (any file up to 50 MB, PRIVATE bucket `owner-files`, opened through 1 hour signed links, kept on `client.files`, never in the media library) and a Websites you like card (`client.siteLikes`: link + his note + up to 4 screenshots; the AI "studies" each into plain design notes + closest of our designs; switched-on ones feed the website builder AND the website AI editor as direction only, never copied). A QR code button sits next to every live website (clients and his own) and every published landing page: brand colour if dark enough to scan, PNG + SVG for print, tagged utm_source=qr_code so leads read "QR code".  
   <sub>*task:* store private files and videos for one of Bryson's own businesses, save example websites he likes so the AI builds in that direction, and make QR codes for any live website or landing page &nbsp;|&nbsp; *keywords:* files, upload files, videos, documents, pdf, private files, my businesses, owned business, example sites, sites i like, websites you like, inspiration, design reference, qr code, qr codes, flyer, print, utm_source qr_code</sub>
