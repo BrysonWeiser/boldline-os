@@ -35,8 +35,9 @@ ok("nobody to show: no empty section", !/class="sec ppl"/.test(empty));
 
 // 3. The OS: editable from the website editor, saved once to the shared record.
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-ok("website editor has the people controls", /Meet the doctor, owner or team \(About page, shared with their landing page\)/.test(html) && /\+ Add a person/.test(html));
-ok("website editor saves people to the landing page record (one source)", /landingPage:\{\.\.\.lp0,people:ppl,peopleTitle:/.test(html));
+ok("🔴 the website editor has its own Meet the doctor / owner tab (it used to be buried in the old Edit form)", /tab\("people","Meet the "\+sePeopleWord\(client\)\)/.test(html) && /open==="people"&&/.test(html) && /\+ Add \{ppl\.length\?"another person":`the \$\{word\}`\}/.test(html));
+ok("website editor saves people to the landing page record (one source)", /\{landingPage:\{\.\.\.lp0,people:ppl,peopleTitle:pTitle\}\}/.test(html));
+ok("a health business is offered \"Meet your doctor\" first", /word==="doctor"\?\["Meet your doctor"/.test(html));
 ok("landing editor says the website shows the same people", /Their website's About page shows the same people\./.test(html));
 
 // 4. In a browser: 1 to 4 people at phone, tablet and laptop. No sideways scroll; every row full or centred.

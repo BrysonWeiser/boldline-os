@@ -143,3 +143,5 @@ a way to edit them like how i do for the landing pages except in the website tab
   Both are in the draft, the preview, Save and Undo. An AI edit merges into the draft so it never wipes them.
 - `review-format.mjs` is now a mirror block (`REVIEW-FORMAT-MIRROR-START/END`) copied verbatim into index.html.
 - Test: tests/verify-website-media-editor.mjs (20, incl. the browser row check).
+
+**2026-12-15:** new Photos manager (upload, where each photo is, Hide), "Meet the doctor/owner" tab, "On the website now" line, preview follows the tab; reviews hiding is now explicit (`reviewsHidden`). KB website-site-check.

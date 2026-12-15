@@ -13609,39 +13609,81 @@ function parseReviewLine(line) {
 
 // 🔴 EVERY REVIEW HE HAS, ON BOTH PAGES (Bryson, 2026-12-09, Springbok's website Reviews page empty: "even when reviews
 // are added there isnt any showing please fix that and make sure its fixed for real live websites as well"). Reviews
-// lived in two places: `cl.reviews` (typed lines: the landing page's list, the portal's "Your Reviews" box) and
-// `website.reviews` ({name, text, stars}: the website editor, "What we need from them", Google). Each page read only
-// one. Both now read both: the typed lines first (he chose those for the landing page), then the rest, the same review
-// never twice. Returns [{ text, name, stars }].
+// live in THREE places: `cl.reviews` (typed lines: the landing page's list, the portal's "Your Reviews" box),
+// `websiteIntake.reviews` (what the client pasted into "Your reviews" on the website checklist, the box that ticks the
+// item off) and `website.reviews` ({name, text, stars}: the website editor, "+ Add a review", Google). Every page reads
+// all three, the same review never twice. Returns [{ text, name, stars }].
 //
-// 🔴 AND HE CAN EDIT THE WEBSITE'S LIST (Bryson, 2026-12-14: "make sure any images or reviews that are added to assets are
-// put into the website and I want a way to edit them like how i do for the landing pages except in the website tab").
-// Once he saves the list in the website editor, `website.reviews` IS the website's list, in his order, with his edits,
-// and `website.reviewsSeen` remembers which typed lines existed then. A typed line added after that (a new review in
-// Assets) still joins the website by itself; one he removed stays off. A typed line he edited carries `from` (the
-// original line's key) so the landing page shows the original line once, never both. Mirrored verbatim in the OS.
+// 🔴 2026-12-15 (Bryson: "the reviews still arent showing"): the pasted box was read by NOTHING, so a checklist item could
+// show done while the website said "We'd love to hear about your experience". And the first editable version hid every
+// typed line that existed when the editor saved (`reviewsSeen`), so a save made while the editor's copy was stale could
+// switch every review off. Now hiding is only ever explicit: `website.reviewsHidden` holds the keys of the reviews he
+// pressed Remove on, nothing else. `reviewsSeen` is ignored. Pinned by tests/verify-website-reviews-sources.mjs.
+//
+// 🔴 AND HE CAN EDIT THE WEBSITE'S LIST (Bryson, 2026-12-14). Once he saves the list in the website editor,
+// `website.reviews` holds it in his order with his edits; a review he edited that came from a typed or pasted line
+// carries `from` (that line's key) so the original is not shown as well. A review added in Assets later joins the end by
+// itself. Mirrored verbatim in the OS.
 const reviewKey = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 60);
+const RATING_ONLY = /^[\s★☆*⭐]*(\d(\.\d)?\s*(\/\s*5|stars?|out of 5)?)?[\s★☆*⭐]*$/i;
+const NOT_A_REVIEW = /https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|co|gl|app)\/|\b(our|my|the)\s+(google\s+)?reviews?\s+(link|page)\b|\breviews?\s+(on|at)\s+google\b|\bgoogle\s+(link|page|profile)\b/i;
+// The client's own paste: blocks split by blank lines are one review each; otherwise one per line, where a line that
+// is only a name ("- Anthony N.") belongs to the review above it. Links, star ratings and notes about the Google page
+// are not reviews and are skipped.
+function pastedReviews(text) {
+  const t = String(text || "").replace(/\r\n/g, "\n").trim();
+  if (!t) return [];
+  const keep = (l) => l && !RATING_ONLY.test(l) && !NOT_A_REVIEW.test(l);
+  const bare = (l) => l.replace(/^[-–—~\s]+/, "").trim();
+  const out = [];
+  if (/\n\s*\n/.test(t)) {
+    t.split(/\n\s*\n/).forEach((blk) => {
+      const ls = blk.split("\n").map((l) => l.trim()).filter(keep);
+      if (!ls.length) return;
+      const last = bare(ls[ls.length - 1]);
+      const r = ls.length > 1 && looksLikeName(last) ? tidyReview(ls.slice(0, -1).join(" "), last) : parseReviewLine(ls.join(" "));
+      if (r.text.length >= 8) out.push(r);
+    });
+  } else {
+    t.split("\n").map((l) => l.trim()).filter(keep).forEach((l) => {
+      const prev = out[out.length - 1];
+      if (prev && !prev.name && /^[-–—~]/.test(l) && looksLikeName(bare(l))) { prev.name = bare(l); return; }
+      if (prev && !prev.name && looksLikeName(l) && l.split(/\s+/).length <= 3 && l.length <= 24) { prev.name = l; return; }
+      const r = parseReviewLine(l);
+      if (r.text.length >= 8) out.push(r);
+    });
+  }
+  return out.map((r) => ({ text: r.text, name: r.name, stars: 5 }));
+}
+// Every review that came from Assets (typed or pasted), each with `from`: the key the editor and the hidden list use.
+function sourceReviews(cl) {
+  const c = cl || {};
+  const typed = String(c.reviews || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => ({ ...parseReviewLine(l), stars: 5 }));
+  const pasted = pastedReviews(((c.websiteIntake && typeof c.websiteIntake === "object") ? c.websiteIntake : {}).reviews);
+  return typed.concat(pasted).filter((r) => r.text).map((r) => ({ ...r, from: reviewKey(r.text) }));
+}
 function reviewsOf(cl, max = 12, opts) {
   const c = cl || {}, w = c.website || {}, site = !!(opts && opts.site), out = [], seen = new Set();
   const add = (r) => { if (!r.text) return; const k = reviewKey(r.text); if (!k || seen.has(k)) return; seen.add(k); out.push(r); };
-  const lines = String(c.reviews || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => ({ ...parseReviewLine(l), stars: 5 }));
-  lines.forEach((r) => { r.from = reviewKey(r.text); });
-  const lineKeys = new Set(lines.map((r) => r.from));
+  const src = sourceReviews(c);
   const own = (Array.isArray(w.reviews) ? w.reviews : []).filter(Boolean).map((r) => { const t = tidyReview(r.text, r.name);
     return { text: t.text, name: t.name, stars: Math.max(1, Math.min(5, Math.round(Number(r.stars) || 5))), from: String(r.from || "") }; });
-  if (site && Array.isArray(w.reviewsSeen)) {
-    const had = new Set(w.reviewsSeen.map(String));
-    own.forEach(add);
-    lines.filter((r) => !had.has(r.from)).forEach(add);
+  const ownFrom = new Set(own.map((r) => r.from).filter(Boolean));
+  if (site) {
+    // Before he saves the list in the website editor, Assets comes first (the order he chose for the landing page); after,
+    // his saved list leads in his order. A save always writes `reviewsHidden`, even empty, which is how the two are told apart.
+    const edited = Array.isArray(w.reviewsHidden), hidden = new Set((edited ? w.reviewsHidden : []).map(String));
+    const rest = src.filter((r) => !hidden.has(r.from) && !ownFrom.has(r.from));
+    if (edited) { own.forEach(add); rest.forEach(add); } else { rest.forEach(add); own.forEach(add); }
   } else {
-    lines.forEach(add);
-    own.filter((r) => !(r.from && lineKeys.has(r.from))).forEach(add);
+    src.forEach(add);
+    own.filter((r) => !(r.from && src.some((x) => x.from === r.from))).forEach(add);
   }
   return out.slice(0, max).map((r) => ({ text: r.text, name: r.name, stars: r.stars, ...(site && r.from ? { from: r.from } : {}) }));
 }
 // REVIEW-FORMAT-MIRROR-END
 const seReviewsOf=(cl)=>reviewsOf(cl||{},60,{site:true});
-const seLineKeys=(cl)=>String((cl&&cl.reviews)||"").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>reviewKey(parseReviewLine(l).text));
+const seRevKey=(r)=>(r&&r.from)||reviewKey((r&&r.text)||"");
 const seNewBlock=(type)=>({id:uid().replace(/[^a-z0-9]/gi,"").slice(0,10),type,heading:{text:"",gallery:"Our work",pricing:"Prices",video:"See us in action",areas:"Areas we serve",team:"Meet the team"}[type]||"",
   ...(type==="text"?{body:""}:type==="gallery"?{photos:[]}:type==="pricing"?{items:[{name:"",price:"",text:""}],note:""}:type==="video"?{url:"",text:""}:type==="areas"?{text:"",places:[]}:type==="team"?{people:[{name:"",role:"",photo:""}]}:{})});
 // The dash rule on the words only: a link or a photo address can contain "same-day" and must never be rewritten.
@@ -13650,8 +13692,13 @@ const seDeDashBlocks=(bs)=>(bs||[]).map(b=>({...b,...(b.heading!=null?{heading:s
   ...(b.people?{people:b.people.map(x=>({...x,name:siteDeDash(x.name||""),role:siteDeDash(x.role||"")}))}:{})}));
 // 🔴 Photos and reviews are part of the draft (Bryson, 2026-12-14: "any images or reviews that are added to assets are put
 // into the website and I want a way to edit them like how i do for the landing pages except in the website tab").
+const sePeopleClean=(a)=>(a||[]).map(x=>({photoPath:(x&&x.photoPath)||"",name:leNoDash((x&&x.name)||"").trim(),role:leNoDash((x&&x.role)||"").trim(),bio:leNoDash((x&&x.bio)||"").trim()})).filter(x=>x.photoPath||x.name).slice(0,4);
+const seLinkBtn={padding:0,border:"none",background:"none",color:C.gold,fontSize:11.5,fontWeight:700,cursor:"pointer",textDecoration:"underline",textUnderlineOffset:2};
+// What to call the person customers will work with, from the kind of business: health gets "doctor", otherwise "owner".
+const sePeopleWord=(cl)=>/chiro|doctor|dental|dentist|clinic|medical|physio|therap|wellness|health|med ?spa|optom|vet\b|veterin|orthodon|dermat|acupunct|massage/i.test(`${(cl&&cl.niche)||""} ${(cl&&cl.name)||""}`)?"doctor":"owner";
 const seDraftOf=(w,cl)=>({content:JSON.parse(JSON.stringify(w.content||{})),layout:{home:seLayout(w)},blocks:JSON.parse(JSON.stringify(w.blocks||[])),photoPick:{...(w.photoPick||{})},
-  galleryPick:Array.isArray(w.galleryPick)?[...w.galleryPick]:null,galleryTitle:w.galleryTitle||"",reviews:seReviewsOf({...(cl||{}),website:w})});
+  galleryPick:Array.isArray(w.galleryPick)?[...w.galleryPick]:null,galleryTitle:w.galleryTitle||"",reviews:seReviewsOf({...(cl||{}),website:w}),photoOff:Array.isArray(w.photoOff)?[...w.photoOff]:[],
+  people:((((cl||{}).landingPage||{}).people)||[]).map(x=>({photoPath:x.photoPath||"",name:x.name||"",role:x.role||"",bio:x.bio||""})),peopleTitle:(((cl||{}).landingPage||{}).peopleTitle)||""});
 // The text fields, in the order they appear on the site.
 const SE_TEXT=[
   ["Top of the home page",[["hero.eyebrow","Small line above the headline"],["hero.headline","Headline"],["hero.lineA","Headline, first half (some designs)"],["hero.lineB","Headline, second half (some designs)"],["hero.sub","Line under the headline",1]]],
@@ -13753,6 +13800,20 @@ function SiteEditorCard({client,onUpdate}){
       for(const x of [...(wc.stock||[]),...d.stock]){ const k=String((x&&x.url)||"").split("?")[0]; if(!k||seen.has(k)) continue; seen.add(k); merged.push(x); }
       onUpdate&&onUpdate({...cur,website:{...wc,stock:merged.slice(0,12),stockTopped:new Date().toISOString()}});
     }catch(e){} })(); return ()=>{ gone=true; }; },[client.id]); // eslint-disable-line
+  // 🔴 WHAT IS REALLY ON THE SITE (Bryson, 2026-12-15). Read off the real rendered pages of the draft he is looking at,
+  // so every photo says where it shows (or why not), with the review count and who is in "Meet the doctor".
+  const [chk,setChk]=useState(null);
+  const [upMsg,setUpMsg]=useState("");
+  const [upSub,setUpSub]=useState("results");
+  const chkKey=JSON.stringify([draft.photoPick,draft.galleryPick,draft.photoOff,draft.layout,draft.reviews,client.mediaLibrary,client.reviews,(client.websiteIntake||{}).reviews,client.landingPage&&client.landingPage.people,client.landingPage&&client.landingPage.peopleTitle,w.theme]);
+  const previewRef=useRef(null);
+  useEffect(()=>{ let gone=false; const t=setTimeout(async()=>{ try{ const d=await osSiteCall({action:"check",client:previewRef.current,theme:w.theme||"aurora"}); if(!gone) setChk(d); }catch(e){ if(!gone) setChk({err:e.message}); } },700);
+    return ()=>{ gone=true; clearTimeout(t); }; },[chkKey]); // eslint-disable-line
+  const addPhotos=async(files)=>{ const list=[...(files||[])].filter(f=>/^image\//.test(f.type||"")); if(!list.length) return; let lib=null, n=0;
+    for(const f of list){ setUpMsg(`Uploading ${n+1} of ${list.length}…`); try{ const r=await bkUpload(latest.current,f,"photo",{subject:upSub}); lib=r.mediaLibrary||lib; n++; }catch(e){ setUpMsg(`${f.name}: ${e.message}`); } }
+    if(lib){ onUpdate&&onUpdate({...latest.current,mediaLibrary:lib}); setUpMsg(`✓ ${n} photo${n===1?"":"s"} added. They're in Assets too, and on the website now.`); } };
+  const offSet=new Set((draft.photoOff||[]).map(u=>String(u).split("?")[0]));
+  const togglePhotoOff=(u)=>{ const k=String(u).split("?")[0]; setDraft(d=>{ const cur=(d.photoOff||[]).filter(x=>String(x).split("?")[0]!==k); return {...d,photoOff:offSet.has(k)?cur:[...cur,u]}; }); };
   const C0=draft.content||{};
   const lay=draft.layout.home;
   const setLay=(next)=>setDraft(d=>({...d,layout:{home:next}}));
@@ -13764,18 +13825,27 @@ function SiteEditorCard({client,onUpdate}){
   const addBlock=(type)=>{ if(blocks.length>=12){ setMsg("That's the most sections a page can hold (12)."); return; } const b=seNewBlock(type); const at=lay.findIndex(x=>x.key==="cta");
     setDraft(d=>({...d,blocks:[...d.blocks,b],layout:{home:[...lay.slice(0,at<0?lay.length:at),{key:"b:"+b.id,hidden:false},...lay.slice(at<0?lay.length:at)]}})); setEditing(b.id); };
   const delBlock=(id)=>{ if(!window.confirm("Remove this section?")) return; setDraft(d=>({...d,blocks:d.blocks.filter(b=>b.id!==id),layout:{home:lay.filter(x=>x.key!=="b:"+id)}})); };
-  const photos=[...(client.mediaLibrary||[]).filter(m=>m&&m.category==="photo"&&/^https:/.test(m.url||"")).map(m=>({url:m.url,own:true})),...((w.stock||[]).filter(x=>x&&/^https:/.test(x.url||"")).map(x=>({url:x.url,own:false})))];
+  const photos=[...(client.mediaLibrary||[]).filter(m=>m&&(m.category==="photo"||(m.category==="logo"&&m.both))&&/^https:/.test(m.url||"")&&!offSet.has(String(m.url).split("?")[0])).map(m=>({url:m.url,own:true})),...((w.stock||[]).filter(x=>x&&/^https:/.test(x.url||"")).map(x=>({url:x.url,own:false})))];
   // The reviews are only written when he changed them, so an untouched list keeps following Assets exactly as before.
-  const revPatch=()=>JSON.stringify(draft.reviews)===JSON.stringify(seReviewsOf(client))?{}:{
-    reviews:(draft.reviews||[]).filter(r=>r&&String(r.text||"").trim()).map(r=>({text:siteDeDash(String(r.text)).trim(),name:String(r.name||"").trim(),stars:Math.max(1,Math.min(5,Number(r.stars)||5)),...(r.from?{from:r.from}:{})})),
-    reviewsSeen:seLineKeys(client)};
+  // 🔴 The reviews are only written when he changed them, compared with the list this draft STARTED from (never the live
+  // record, which may have gained a review since). Removing one that came from Assets adds it to `reviewsHidden`, the only
+  // way a review ever leaves the site (KB website-reviews-sources).
+  const revBase=useRef(null); if(!dirty||!revBase.current) revBase.current=seReviewsOf(client);
+  const revPatch=()=>{ const base=revBase.current||[];
+    if(JSON.stringify(draft.reviews)===JSON.stringify(base)) return {};
+    const keep=new Set((draft.reviews||[]).map(seRevKey)), src=new Set(sourceReviews(client).map(r=>r.from));
+    const gone=base.map(seRevKey).filter(k=>k&&!keep.has(k)&&src.has(k));
+    return {reviews:(draft.reviews||[]).filter(r=>r&&String(r.text||"").trim()).map(r=>({text:siteDeDash(String(r.text)).trim(),name:String(r.name||"").trim(),stars:Math.max(1,Math.min(5,Number(r.stars)||5)),...(r.from?{from:r.from}:{})})),
+      reviewsHidden:[...new Set([...(Array.isArray(w.reviewsHidden)?w.reviewsHidden:[]).filter(k=>!keep.has(k)),...gone])]}; };
   const save=()=>{
-    const snap={content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsSeen:w.reviewsSeen,at:new Date().toISOString()};
-    onUpdate&&onUpdate({...client,website:{...w,content:siteDeDash(draft.content),layout:draft.layout,blocks:seDeDashBlocks(draft.blocks),photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),...revPatch(),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
+    const snap={content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsHidden:w.reviewsHidden||[],photoOff:w.photoOff||[],at:new Date().toISOString()};
+    const lp0=client.landingPage||{}, ppl=sePeopleClean(draft.people), pTitle=leNoDash(draft.peopleTitle||"").trim();
+    const pplPatch=JSON.stringify(ppl)!==JSON.stringify(sePeopleClean(lp0.people||[]))||pTitle!==(lp0.peopleTitle||"")?{landingPage:{...lp0,people:ppl,peopleTitle:pTitle}}:{};
+    onUpdate&&onUpdate({...client,...pplPatch,website:{...w,content:siteDeDash(draft.content),layout:draft.layout,blocks:seDeDashBlocks(draft.blocks),photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),photoOff:draft.photoOff||[],...revPatch(),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
     setMsg(w.published?"✓ Saved. It's on the live site now.":"✓ Saved.");
   };
   const undo=()=>{ const h=(w.history||[])[0]; if(!h) return; if(!window.confirm("Put the website back the way it was before the last save?")) return;
-    onUpdate&&onUpdate({...client,website:{...w,content:h.content,layout:h.layout,blocks:h.blocks,photoPick:h.photoPick,...("galleryPick" in h?{galleryPick:h.galleryPick,galleryTitle:h.galleryTitle||""}:{}),...("reviews" in h?{reviews:h.reviews,reviewsSeen:h.reviewsSeen}:{}),history:(w.history||[]).slice(1)}}); setMsg("✓ Put back."); };
+    onUpdate&&onUpdate({...client,website:{...w,content:h.content,layout:h.layout,blocks:h.blocks,photoPick:h.photoPick,...("galleryPick" in h?{galleryPick:h.galleryPick,galleryTitle:h.galleryTitle||""}:{}),...("reviews" in h?{reviews:h.reviews,reviewsHidden:h.reviewsHidden||[]}:{}),...("photoOff" in h?{photoOff:h.photoOff}:{}),history:(w.history||[]).slice(1)}}); setMsg("✓ Put back."); };
   const lbl={fontSize:9,fontWeight:700,textTransform:"uppercase",letterSpacing:".06em",color:C.textMuted,marginBottom:4};
   const small=(primary,dis)=>({padding:"7px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,cursor:dis?"default":"pointer",border:`1px solid ${primary?C.borderAccent:C.border}`,backgroundColor:primary?"rgba(200,168,75,.1)":"rgba(255,255,255,.04)",color:primary?C.gold:C.textDim,opacity:dis?.45:1,flexShrink:0});
   const tab=(k,l)=><button key={k} onClick={()=>setOpen(k)} style={{padding:"8px 13px",fontSize:12,fontWeight:800,borderRadius:20,cursor:"pointer",border:`1px solid ${open===k?C.gold:C.border}`,backgroundColor:open===k?C.goldDim:"transparent",color:open===k?C.gold:C.textDim}}>{l}</button>;
@@ -13815,7 +13885,12 @@ function SiteEditorCard({client,onUpdate}){
       {b.type==="team"&&<><div style={lbl}>People</div>{rows("people",[["name","Name"],["role","Role"]],{name:"",role:"",photo:""},8)}</>}
     </div>);
   };
-  const preview={...client,website:{...w,content:draft.content,layout:draft.layout,blocks:draft.blocks,photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:draft.galleryTitle,...revPatch()}};
+  const preview={...client,website:{...w,content:draft.content,layout:draft.layout,blocks:draft.blocks,photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:draft.galleryTitle,photoOff:draft.photoOff||[],...revPatch()}};
+  preview.landingPage={...(client.landingPage||{}),people:sePeopleClean(draft.people),peopleTitle:draft.peopleTitle||""};
+  previewRef.current=preview;
+  const allOwn=(client.mediaLibrary||[]).filter(m=>m&&(m.category==="photo"||(m.category==="logo"&&m.both))&&/^https:/.test(m.url||""));
+  const chkOf=(u)=>((chk&&chk.photos)||[]).find(p=>String(p.url).split("?")[0]===String(u).split("?")[0]);
+  const onSite=allOwn.filter(m=>{ const c=chkOf(m.url); return c&&!c.off&&c.pages.length&&c.loads!==false; }).length;
   return (
     <div style={card}>
       <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:6}}>
@@ -13823,7 +13898,14 @@ function SiteEditorCard({client,onUpdate}){
         {dirty&&<span style={{fontSize:9.5,fontWeight:800,textTransform:"uppercase",letterSpacing:".05em",padding:"3px 9px",borderRadius:7,color:C.amber,border:`1px solid ${C.amber}55`}}>Not saved</span>}
       </div>
       <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.6,marginBottom:10}}>Change anything{custom?", or just tell the AI what you want":""}. Changes show in the preview first. Nothing reaches the live site until you press Save, and Undo always puts the last version back.{isClient?" For a client, changes they ask for count toward their rounds of changes (or their care plan edits once it's live), except how customers book.":""}</div>
-      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>{tab("ai","Ask the AI")}{tab("sections","Sections")}{tab("text","Words")}{tab("photos","Photos")}{tab("reviews","Reviews")}</div>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>{tab("ai","Ask the AI")}{tab("sections","Sections")}{tab("text","Words")}{tab("photos","Photos")}{tab("reviews","Reviews")}{tab("people","Meet the "+sePeopleWord(client))}</div>
+      <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,padding:"8px 11px",borderRadius:9,background:C.bg3,border:`1px solid ${C.border}`,marginBottom:12}}>
+        <b style={{color:C.text}}>On the website now: </b>
+        {!chk?"checking…":chk.err?<span style={{color:C.amber}}>couldn't check just now ({chk.err})</span>:<>
+          <button onClick={()=>setOpen("photos")} style={seLinkBtn}>{onSite} of {allOwn.length} of their photos</button>{" · "}
+          <button onClick={()=>setOpen("reviews")} style={{...seLinkBtn,color:chk.reviews?C.gold:C.amber}}>{chk.reviews} review{chk.reviews===1?"":"s"}</button>{" · "}
+          <button onClick={()=>setOpen("people")} style={{...seLinkBtn,color:chk.people&&chk.people.count?C.gold:C.amber}}>{chk.people&&chk.people.count?`${chk.people.title}${chk.people.names.length?`: ${chk.people.names.join(", ")}`:""}`:`no "Meet the ${sePeopleWord(client)}" yet`}</button></>}
+      </div>
 
       {open==="ai"&&(custom?<SiteAIChat client={client} draft={draft} setDraft={setDraft}/>:<SignatureUpsell client={client}/>)}
 
@@ -13865,7 +13947,27 @@ function SiteEditorCard({client,onUpdate}){
       </div>}
 
       {open==="photos"&&<div>
-        {!photos.length&&<div style={{fontSize:11.5,color:C.textMuted}}>No photos yet. Upload some in the Brand kit on the Overview tab.</div>}
+        <div style={{padding:11,borderRadius:10,border:`1px solid ${C.borderAccent}`,marginBottom:14}}>
+          <div style={{fontSize:12.5,fontWeight:800,color:C.text,marginBottom:3}}>Their photos ({allOwn.length})</div>
+          <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:9}}>Every photo here is on the website, and each one says where. Upload more right here (they go into Assets too), or tap Hide to keep one off the website without deleting it.</div>
+          <div style={{display:"flex",gap:7,flexWrap:"wrap",alignItems:"center",marginBottom:8}}>
+            <select value={upSub} onChange={e=>setUpSub(e.target.value)} aria-label="What the photos show" style={{...inp,width:"auto",marginBottom:0,fontSize:12}}>{OS_PHOTO_SUBJECTS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>
+            <label style={{...small(true),cursor:"pointer",padding:"8px 13px"}}>Upload photos<input type="file" accept="image/*" multiple onChange={e=>{ addPhotos(e.target.files); e.target.value=""; }} style={{display:"none"}}/></label>
+          </div>
+          {upMsg&&<div style={{fontSize:11.5,color:upMsg[0]==="✓"?C.green:upMsg.startsWith("Uploading")?C.textDim:C.amber,marginBottom:8}}>{upMsg}</div>}
+          {!allOwn.length?<div style={{fontSize:11.5,color:C.textMuted}}>No photos of their own yet, so the site uses background photos for now. Upload some above.</div>
+          :<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(112px,1fr))",gap:8}}>
+            {allOwn.map(m=>{ const off=offSet.has(String(m.url).split("?")[0]), c=chkOf(m.url);
+              const where=off?"Hidden from the website":!c?"Checking…":c.loads===false?"This file won't open. Upload it again as a JPG.":c.pages.length?"On: "+c.pages.join(", "):"Not on a page yet";
+              const bad=!off&&c&&(c.loads===false||!c.pages.length);
+              return (<div key={m.url} style={{border:`1px solid ${bad?C.amber+"88":C.border}`,borderRadius:9,padding:6,opacity:off?.55:1,minWidth:0}}>
+                <img src={osThumb(m.url,240)} loading="lazy" alt="" style={{width:"100%",aspectRatio:"1/1",objectFit:"cover",borderRadius:6,display:"block"}}/>
+                <div style={{fontSize:10.5,lineHeight:1.4,color:bad?C.amber:C.textDim,margin:"5px 0",minHeight:29}}>{where}</div>
+                <button onClick={()=>togglePhotoOff(m.url)} style={{...small(false),width:"100%",padding:"5px 6px",fontSize:11}}>{off?"Show on website":"Hide"}</button>
+              </div>); })}
+          </div>}
+        </div>
+        <div style={{fontSize:12.5,fontWeight:800,color:C.text,marginBottom:6}}>Choose the photo for each spot (optional)</div>
         {SE_SPOTS.map(([k,l])=>(<div key={k} style={{marginBottom:12}}>
           <div style={lbl}>{l}</div>
           <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:4}}>
@@ -13898,6 +14000,35 @@ function SiteEditorCard({client,onUpdate}){
           </div>); })()}
       </div>}
 
+      {/* 🔴 MEET THE DOCTOR / OWNER, ON THE ABOUT PAGE (Bryson, 2026-12-09, again 2026-12-15: "i also want to put a meet the
+          owner/doctor/who your working with section ... in the about section of a website which i think ive said before
+          but it was never done"). It existed, but buried inside the separate "Edit" form, so he never found it. Now its own
+          tab here. Same people as the landing page (landingPage.people), typed once. KB landing-people. */}
+      {open==="people"&&(()=>{ const word=sePeopleWord(client), ppl=draft.people||[], setP=(a)=>setDraft(d=>({...d,people:a.slice(0,4)}));
+        const ed1=(i,k,v)=>setP(ppl.map((x,j)=>j===i?{...x,[k]:v}:x));
+        const pics=(client.mediaLibrary||[]).filter(m=>m&&m.url&&m.path&&(m.category==="photo"||(m.category==="logo"&&m.both)));
+        const teamPic=pics.find(m=>m.subject==="team");
+        const titles=word==="doctor"?["Meet your doctor","Meet who you'll be working with","Meet the team"]:["Meet the owner","Meet who you'll be working with","Meet the team"];
+        return (<div>
+          <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:10}}>Shows on the About page, right under their story: the photo, the name, what they do and a line or two about them. Their landing page shows the same people, so you only type it once.</div>
+          <div style={lbl}>Section title</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:6}}>{titles.map(t=><button key={t} onClick={()=>setDraft(d=>({...d,peopleTitle:t}))} style={small((draft.peopleTitle||"")===t)}>{t}</button>)}</div>
+          <input value={draft.peopleTitle||""} onChange={e=>setDraft(d=>({...d,peopleTitle:e.target.value}))} placeholder={`Or type your own, like "Meet Dr. Smith"`} style={{...inp,marginBottom:10}}/>
+          {!ppl.length&&<div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:8}}>{teamPic?`No one added yet, so the About page shows their "Owner and team" photo on its own, with no name. Add the ${word} below to give it a name and a few words.`:`No one added yet. Add the ${word} below and pick their photo.`}</div>}
+          {ppl.map((x,i)=><div key={i} style={{border:`1px solid ${C.border}`,borderRadius:10,padding:10,marginBottom:8}}>
+            <div style={lbl}>Their photo</div>
+            <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>{pics.map(m=><button key={m.path} onClick={()=>ed1(i,"photoPath",m.path)} aria-label={`Use ${m.label||"this photo"}`} style={{padding:0,border:`2px solid ${x.photoPath===m.path?C.gold:"transparent"}`,borderRadius:8,background:"none",cursor:"pointer",lineHeight:0}}><img src={osThumb(m.url,120)} loading="lazy" alt="" style={{width:52,height:52,objectFit:"cover",borderRadius:6}}/></button>)}
+              {!pics.length&&<span style={{fontSize:11,color:C.textMuted}}>No photos yet. Upload one under Photos, just above.</span>}</div>
+            <input value={x.name||""} onChange={e=>ed1(i,"name",e.target.value)} placeholder={word==="doctor"?"Name, like Dr. Brendon Gibb":"Name, like Mike Torres"} style={{...inp,marginBottom:6}}/>
+            <input value={x.role||""} onChange={e=>ed1(i,"role",e.target.value)} placeholder={word==="doctor"?"What they do, like Chiropractor and owner":"What they do, like Owner"} style={{...inp,marginBottom:6}}/>
+            <textarea value={x.bio||""} onChange={e=>ed1(i,"bio",e.target.value)} rows={3} placeholder="A line or two about them: experience, what they focus on, why people like working with them" style={{...inp,marginBottom:6,resize:"vertical"}}/>
+            <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+              <button onClick={()=>{ const a=ppl.slice(); if(i>0){ [a[i-1],a[i]]=[a[i],a[i-1]]; setP(a); } }} disabled={i===0} style={small(false,i===0)} aria-label="Move earlier">↑</button>
+              <button onClick={()=>setP(ppl.filter((_,j)=>j!==i))} style={small(false)}>Remove this person</button></div>
+          </div>)}
+          {ppl.length<4&&<button onClick={()=>setP([...ppl,{photoPath:!ppl.length&&teamPic?teamPic.path:"",name:!ppl.length?(client.contactName||""):"",role:"",bio:""}])} style={small(true)}>+ Add {ppl.length?"another person":`the ${word}`}</button>}
+        </div>); })()}
+
       {open==="reviews"&&(()=>{ const rs=draft.reviews||[], setR=(a)=>setDraft(d=>({...d,reviews:a}));
         const ed=(i,k,v)=>setR(rs.map((x,j)=>j===i?{...x,[k]:v}:x));
         const mv=(i,dir)=>{ const a=rs.slice(), j=i+dir; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; setR(a); };
@@ -13922,8 +14053,8 @@ function SiteEditorCard({client,onUpdate}){
         {(w.history||[]).length>0&&!dirty&&<button onClick={undo} style={small(false)}>Undo the last save</button>}
       </div>
       {msg&&<div style={{fontSize:11.5,color:msg[0]==="✓"?C.green:C.amber,marginTop:8}}>{msg}</div>}
-      <div style={{marginTop:12}}><div style={lbl}>Preview{dirty?" (with your changes)":""}</div>
-        <SiteFrame client={preview} page="home" theme={w.theme||"aurora"} height={1400} scale={0.42} title="Website preview"/></div>
+      <div style={{marginTop:12}}><div style={lbl}>Preview of the {open==="people"?"About":open==="reviews"?"Reviews":"Home"} page{dirty?" (with your changes)":""}</div>
+        <SiteFrame client={preview} page={open==="people"?"about":open==="reviews"?"reviews":"home"} theme={w.theme||"aurora"} height={1400} scale={0.42} title="Website preview"/></div>
     </div>
   );
 }
@@ -13931,7 +14062,7 @@ function SiteEditorCard({client,onUpdate}){
 function SiteFrame({client,page,theme,height,scale,title}){
   const [html,setHtml]=useState("");
   const [err,setErr]=useState("");
-  const key=JSON.stringify([client.website,client.mediaLibrary,client.name,client.businessPhone,client.businessAddress,client.niche,page,theme]);
+  const key=JSON.stringify([client.website,client.mediaLibrary,client.name,client.businessPhone,client.businessAddress,client.niche,client.reviews,(client.websiteIntake||{}).reviews,((client.landingPage||{}).people)||[],(client.landingPage||{}).peopleTitle||"",page,theme]);
   useEffect(()=>{ let gone=false; setErr("");
     (async()=>{ try{
       const { data:{ session } }=await supabaseClient.auth.getSession();
@@ -14016,7 +14147,7 @@ function WebsiteTab({client,onUpdate}){
 
   const svc=(content.services||[]);
   const E=edit||{};
-  const startEdit=()=>setEdit({brandName:w.brandName||"",brandColor:w.brandColor||"",headline:(content.hero||{}).headline||"",lineA:(content.hero||{}).lineA||"",lineB:(content.hero||{}).lineB||"",sub:(content.hero||{}).sub||"",button:(content.cta||{}).button||"",story:((content.about||{}).story||[]).join("\n\n"),services:svc.map(x=>({...x})),people:(((client.landingPage||{}).people)||[]).map(x=>({...x})),peopleTitle:(client.landingPage||{}).peopleTitle||"",hours:w.hours||"",publicEmail:w.publicEmail||"",googleListingUrl:w.googleListingUrl||"",reviews:(w.reviews||[]).map(x=>({...x}))});
+  const startEdit=()=>setEdit({brandName:w.brandName||"",brandColor:w.brandColor||"",headline:(content.hero||{}).headline||"",lineA:(content.hero||{}).lineA||"",lineB:(content.hero||{}).lineB||"",sub:(content.hero||{}).sub||"",button:(content.cta||{}).button||"",story:((content.about||{}).story||[]).join("\n\n"),services:svc.map(x=>({...x})),hours:w.hours||"",publicEmail:w.publicEmail||"",googleListingUrl:w.googleListingUrl||""});
   // 🔴 TYPED SERVICES ARE REWORDED BEFORE THEY GO ON THE SITE (Bryson, 2026-12-09: "what's typed in is reworded to be clear
   // and look/sound better"). Save rewords any service he added or changed and puts it back in the editor to look at;
   // the second Save puts it on the site. Same services, same order, prices kept exactly. KB service-polish.
@@ -14041,11 +14172,8 @@ function WebsiteTab({client,onUpdate}){
     const color=/^#[0-9a-f]{6}$/i.test(String(E.brandColor||"").trim())?E.brandColor.trim():"";
     const g=String(E.googleListingUrl||"").trim();
     // The people are shared with their landing page (KB landing-people), so they are saved there, once.
-    const lp0=client.landingPage||{};
-    const ppl=(E.people||[]).map(x=>({photoPath:x.photoPath||"",name:leNoDash(x.name||"").trim(),role:leNoDash(x.role||"").trim(),bio:leNoDash(x.bio||"").trim()})).filter(x=>x.photoPath||x.name).slice(0,4);
-    const pplChanged=JSON.stringify(ppl)!==JSON.stringify(lp0.people||[])||leNoDash(E.peopleTitle||"").trim()!==(lp0.peopleTitle||"");
-    const wp={content:siteDeDash(c),brandName:E.brandName.trim(),brandColor:color,hours:E.hours.trim(),publicEmail:E.publicEmail.trim(),noEmail:!E.publicEmail.trim(),googleListingUrl:/^https:\/\//.test(g)?g:"",reviews:(E.reviews||[]).filter(r=>r&&r.name&&r.text).map(r=>({name:r.name.trim(),text:r.text.trim(),stars:Math.max(1,Math.min(5,Number(r.stars)||5))}))};
-    onUpdate&&onUpdate({...client,website:{...w,...wp},...(pplChanged?{landingPage:{...lp0,people:ppl,peopleTitle:leNoDash(E.peopleTitle||"").trim()}}:{})});
+    const wp={content:siteDeDash(c),brandName:E.brandName.trim(),brandColor:color,hours:E.hours.trim(),publicEmail:E.publicEmail.trim(),noEmail:!E.publicEmail.trim(),googleListingUrl:/^https:\/\//.test(g)?g:""};
+    onUpdate&&onUpdate({...client,website:{...w,...wp}});
     setEdit(null); setMsg("✓ Saved.");
   };
   const F=(k,ph,area)=>area
@@ -14140,36 +14268,11 @@ function WebsiteTab({client,onUpdate}){
               <button onClick={()=>setEdit({...E,services:E.services.filter((_,j)=>j!==i)})} style={btn(false,false)}>✕</button>
             </div>))}
           <button onClick={()=>setEdit({...E,services:[...(E.services||[]),{name:"",blurb:"",detail:""}]})} style={{...btn(false,false),marginBottom:12}}>+ Add a service</button>
-          {/* 🔴 MEET THE DOCTOR (Bryson, 2026-12-09): the About page's "Meet who you'll be working with". Same people as the
-              landing page, so they are typed once. KB landing-people. */}
-          <div style={lbl}>Meet the doctor, owner or team (About page, shared with their landing page)</div>
-          <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:6}}>{["Meet who you'll be working with","Meet the owner","Meet the team","Meet your doctor"].map(t=><button key={t} onClick={()=>setEdit({...E,peopleTitle:t})} style={{...btn((E.peopleTitle||"")===t,false),padding:"6px 10px",fontSize:11.5}}>{t}</button>)}</div>
-          <input value={E.peopleTitle||""} onChange={e=>setEdit({...E,peopleTitle:e.target.value})} placeholder="Or type your own title" style={{...inp,marginBottom:8}}/>
-          {(()=>{ const pics=(client.mediaLibrary||[]).filter(m=>m&&m.url&&(m.category==="photo"||(m.category==="logo"&&m.both)));
-            const ppl=E.people||[]; const setP=(a)=>setEdit({...E,people:a.slice(0,4)}); const ed1=(i,k,v)=>setP(ppl.map((x,j)=>j===i?{...x,[k]:v}:x));
-            return <div style={{marginBottom:12}}>
-              {ppl.length===0&&<div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:8}}>No one added yet. Add the person customers will work with, pick their photo, and write a line or two about them.</div>}
-              {ppl.map((x,i)=><div key={i} style={{border:`1px solid ${C.border}`,borderRadius:10,padding:10,marginBottom:8}}>
-                <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>{pics.map(m=><button key={m.path||m.url} onClick={()=>ed1(i,"photoPath",m.path)} aria-label={`Use ${m.label||"this photo"}`} style={{padding:0,border:`2px solid ${x.photoPath===m.path?C.gold:"transparent"}`,borderRadius:8,background:"none",cursor:"pointer",lineHeight:0}}><img src={m.url} alt="" style={{width:46,height:46,objectFit:"cover",borderRadius:6}}/></button>)}</div>
-                <input value={x.name||""} onChange={e=>ed1(i,"name",e.target.value)} placeholder="Name, like Dr. Brendon Gibb" style={{...inp,marginBottom:6}}/>
-                <input value={x.role||""} onChange={e=>ed1(i,"role",e.target.value)} placeholder="Role, like Owner and chiropractor" style={{...inp,marginBottom:6}}/>
-                <textarea value={x.bio||""} onChange={e=>ed1(i,"bio",e.target.value)} rows={3} placeholder="A line or two about them (optional): experience, what they focus on, why people like working with them" style={{...inp,marginBottom:6,resize:"vertical"}}/>
-                <button onClick={()=>setP(ppl.filter((_,j)=>j!==i))} style={btn(false,false)}>Remove this person</button>
-              </div>)}
-              {ppl.length<4&&<button onClick={()=>setP([...ppl,{photoPath:"",name:"",role:"",bio:""}])} style={btn(false,false)}>+ Add a person</button>}
-            </div>; })()}
+          {/* Meet the doctor and the reviews have their own tabs in "Edit the website" below (2026-12-15), one place each. */}
+          <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:12}}>Photos, reviews and "Meet the doctor / owner" each have their own tab in <b style={{color:C.textDim}}>Edit the website</b> below.</div>
           <div style={lbl}>Hours (optional)</div>{F("hours","Mon to Fri, 8am to 6pm")}
           <div style={lbl}>Email shown on the site (optional)</div>{F("publicEmail","hello@theirbusiness.com")}
           <div style={lbl}>Their Google listing link, for "Read our reviews" (optional)</div>{F("googleListingUrl","https://maps.app.goo.gl/...")}
-          <div style={lbl}>Real reviews only, copied word for word</div>
-          {(E.reviews||[]).map((x,i)=>(
-            <div key={i} style={{display:"grid",gridTemplateColumns:"1fr 3fr 70px auto",gap:6,marginBottom:6}}>
-              <input value={x.name||""} onChange={e=>{const a=[...E.reviews];a[i]={...a[i],name:e.target.value};setEdit({...E,reviews:a});}} placeholder="Name" style={inp}/>
-              <input value={x.text||""} onChange={e=>{const a=[...E.reviews];a[i]={...a[i],text:e.target.value};setEdit({...E,reviews:a});}} placeholder="What they wrote" style={inp}/>
-              <input value={x.stars||5} onChange={e=>{const a=[...E.reviews];a[i]={...a[i],stars:e.target.value};setEdit({...E,reviews:a});}} placeholder="5" style={inp}/>
-              <button onClick={()=>setEdit({...E,reviews:E.reviews.filter((_,j)=>j!==i)})} style={btn(false,false)}>✕</button>
-            </div>))}
-          <button onClick={()=>setEdit({...E,reviews:[...(E.reviews||[]),{name:"",text:"",stars:5}]})} style={{...btn(false,false),marginBottom:12}}>+ Add a review</button>
           <button onClick={saveEdit} disabled={!!E.polishing} style={{...btn(true,!!E.polishing),width:"100%"}}>{E.polishing?"Rewording the services…":"Save changes"}</button>
           {E.svcNote&&<div style={{fontSize:11.5,color:C.green,marginTop:8,lineHeight:1.5}}>{E.svcNote}</div>}
         </div>)}

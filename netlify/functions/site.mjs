@@ -11,7 +11,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/supabase-url.mjs";
 import { isBillingPaused } from "../lib/late-payment.mjs";
-import { renderSite, pageById, THEME_IDS, siteReady, brandName, pageByPath, pagesFor } from "../lib/site-render.mjs";
+import { renderSite, pageById, THEME_IDS, siteReady, brandName, pageByPath, pagesFor, siteCheck } from "../lib/site-render.mjs";
 import { supabaseStore, loadIndex, loadPost, publishedPosts, isPublished, setHeld, removePost, applyEdit } from "../lib/site-blog.mjs";
 import { publishLock, termsOf, fullyPaid, exempt } from "../lib/website-deal.mjs";
 import { exportSiteFiles, zipFiles } from "../lib/site-export.mjs";
@@ -173,6 +173,24 @@ export default async (req) => {
           await supabase.from("clients").update({ data: next, updated_at: new Date().toISOString() }).eq("id", id);
         }
         return json({ ok: true, filename: `${out.host.replace(/[^a-z0-9.-]/gi, "")}-website.zip`, zip: zip.toString("base64"), pages: out.pages, photos: out.photos, linked: out.linked, handedOverAt: deal.handedOverAt || new Date().toISOString() });
+      } catch (e) { return json({ ok: false, error: String(e.message || e) }, 400); }
+    }
+    // What is really on the website: every Assets photo and the pages it shows on, whether the photo file opens, how many
+    // reviews show and who is in "Meet the doctor" (KB website-site-check). Read-only; renders the draft he is looking at.
+    if (body.action === "check") {
+      const cl = body.client || {};
+      try {
+        const out = siteCheck(cl, { theme: body.theme });
+        await Promise.all(out.photos.slice(0, 40).map(async (p) => {
+          // Only our own photo storage is ever fetched from here; anything else is reported as not checked.
+          if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\//.test(p.site)) { p.loads = null; delete p.site; return; }
+          const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
+          try { const r = await fetch(p.site, { headers: { range: "bytes=0-1023" }, signal: ac.signal }); p.loads = r.ok && /^image\//.test(r.headers.get("content-type") || ""); }
+          catch { p.loads = false; } finally { clearTimeout(t); }
+          delete p.site;
+        }));
+        out.photos.forEach((p) => { delete p.site; });
+        return json({ ok: true, ...out });
       } catch (e) { return json({ ok: false, error: String(e.message || e) }, 400); }
     }
     if (body.action === "preview") {

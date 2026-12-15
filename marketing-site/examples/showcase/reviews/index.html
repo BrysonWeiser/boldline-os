@@ -183,8 +183,8 @@ details.faq p{color:var(--mute);margin-top:12px;max-width:780px}
 /* reviews */
 .rev{break-inside:avoid;margin-bottom:18px}
 .stars{color:var(--ac3);letter-spacing:3px;font-size:15px;margin-bottom:14px}
-.revs{columns:3;column-gap:18px}
-@media(max-width:980px){.revs{columns:2}}@media(max-width:640px){.revs{columns:1}}
+.revs{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:18px}.revs>.rev{flex:0 1 calc((100% - 36px)/3);min-width:0;margin-bottom:0}
+@media(max-width:980px){.revs>.rev{flex-basis:calc((100% - 18px)/2)}}@media(max-width:640px){.revs>.rev{flex-basis:100%}}
 /* contact */
 .form{display:grid;gap:14px}
 .form label{display:grid;gap:7px;font-size:13px;font-weight:600;color:var(--mute)}
