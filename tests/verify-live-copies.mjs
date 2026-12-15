@@ -68,7 +68,7 @@ for (const [s, f] of [["2026-12-13T20:00:00Z", 9], ["2026-12-14T03:00:00Z", 10]]
 }
 
 // ── The gate, with the real budget helpers ───────────────────────────────────
-const helpers = os.slice(os.indexOf("const liveCopies = (cl) =>"), os.indexOf("const sendLiveCopy = async"));
+const helpers = os.slice(os.indexOf("const liveCopies = (cl, what) =>"), os.indexOf("const sendLiveCopy = async"));
 const gateSrc = os.slice(os.indexOf("const clientApprovalFor = (cl, campaignId) =>"), os.indexOf("\n// Deleting a campaign has to take its paperwork with it."));
 const G = new Function("termsVersionOf", `${helpers}\n${gateSrc}\nreturn { liveCopies, signedBudget, liveDailyNow, withinSignedBudget, launchGate, launchGateWords };`)(CS.termsVersionOf);
 
@@ -122,18 +122,18 @@ ok("the house account is never asked", G.launchGate({ internal: true, adBudget: 
 
 // ── Where the OS builds and launches ─────────────────────────────────────────
 const gCard = os.slice(os.indexOf('platform:"google",campaignId:gcid,title:"Approve a bigger ad budget"') - 1200, os.indexOf('platform:"google",campaignId:gcid,title:"Approve a bigger ad budget"') + 1600);
-ok("the Google build skips the approval on v10 inside the budget", /liveCopies\(client\)&&withinSignedBudget\(client,gDly\)/.test(gCard), gCard.slice(0, 400));
-ok("the Meta build does too", /liveCopies\(client\)&&withinSignedBudget\(client,mDly\)/.test(os));
+ok("the Google build skips the approval on v10 inside the budget", /liveCopies\(client,"ads"\)&&withinSignedBudget\(client,gDly\)/.test(gCard), gCard.slice(0, 400));
+ok("the Meta build does too", /liveCopies\(client,"ads"\)&&withinSignedBudget\(client,mDly\)/.test(os));
 ok("a past-the-budget ask records the monthly amount it asks for", (os.match(/,monthly:Math\.round\(\(liveDailyNow\(client\)\+[gm]Dly\)\*30\.4\)\}/g) || []).length === 2);
-ok("launching on v10 emails the client the copy", /if\(copyIt\) sendLiveCopy\(cl,\{what:"ads"/.test(os) && /const copyIt=ex\.kind==="enable_campaign"&&liveCopies\(cl\)/.test(os));
+ok("launching on v10 emails the client the copy", /if\(copyIt\) sendLiveCopy\(cl,\{what:"ads"/.test(os) && /const copyIt=ex\.kind==="enable_campaign"&&liveCopies\(cl,"ads"\)/.test(os));
 ok("the launch is counted before the next sync", /recentLaunches:\[grew,\.\.\.\(cl\.recentLaunches\|\|\[\]\)\]\.slice\(0,20\)/.test(os));
 ok("he can ask for a bigger budget from the queue", /const askBudgetRaise = \(cl, action\) =>/.test(os) && /kind:"budget"/.test(os) && /onClick=\{\(\)=>askBudgetRaise\(cl,action\)\}/.test(os));
 ok("the ask never tells the client their ads are doing well (it may be for any reason)", !/doing well enough that we'd like/.test(os));
 
 // ── The landing page ─────────────────────────────────────────────────────────
-ok("putting a v10 page live emails a copy", /if \(goingLive && liveCopies\(client\)\)/.test(os) && /sendLiveCopy\(cl0, \{ what:"landing"/.test(os));
+ok("putting a v10 page live emails a copy", /if \(goingLive && liveCopies\(client, "landing"\)\)/.test(os) && /sendLiveCopy\(cl0, \{ what:"landing"/.test(os));
 ok("once per version of the page, not every time it is switched on", /if \(auto && lp\.copyKey === key\) return cl0;/.test(os));
-ok("v10 clients see no Send for approval button", /client\.landingPage&&client\.landingPage\.headline&&!client\.internal&&!liveCopies\(client\)&&\(/.test(os));
+ok("v10 clients see no Send for approval button", /client\.landingPage&&client\.landingPage\.headline&&!client\.internal&&!liveCopies\(client,"landing"\)&&\(/.test(os));
 
 // ── The email ────────────────────────────────────────────────────────────────
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/u;
@@ -177,7 +177,7 @@ for (const t of ["welcome", "contract_signed"]) {
 }
 
 // ── The portal ───────────────────────────────────────────────────────────────
-ok("the portal uses the shared rule", /import \{ liveCopiesOf, openAsks \} from "\.\.\/lib\/live-copies\.mjs"/.test(portalSrc) && /const approvals = openAsks\(cl\);/.test(portalSrc));
+ok("the portal uses the shared rule", /import \{ openAsks, reviewLine, reviewEmpty \} from "\.\.\/lib\/live-copies\.mjs"/.test(portalSrc) && /esc\(reviewLine\(cl\)\)/.test(portalSrc) && /esc\(reviewEmpty\(cl\)\)/.test(portalSrc) && /const approvals = openAsks\(cl\);/.test(portalSrc));
 {
   const L = await import("../netlify/lib/live-copies.mjs");
   const OSL = new Function(`${helpers}\nreturn { liveCopies, isMoneyAsk, askRetired };`)();
@@ -200,9 +200,41 @@ ok("the portal uses the shared rule", /import \{ liveCopiesOf, openAsks \} from 
   ok("the OS approvals card hides them", /const approvals=\(client\.approvals\|\|\[\]\)\.filter\(a=>!askRetired\(client,a\)\);/.test(os));
   ok("every money ask records the monthly amount", /\}\), monthly: mo \}/.test(os) && /daily: next, monthly: mo \}/.test(os));
 }
-ok("the OS uses it too", /const liveCopies = \(cl\) => !!cl && !cl\.internal && !cl\.keepApprovals;/.test(os));
-ok("v10 Review tab says only spend waits there", /Anything that changes what you spend waits here for your OK/.test(portalSrc));
-ok("🔴 old clients keep \"Nothing goes live without your OK\"", /Nothing goes live without your OK\./.test(portalSrc));
+ok("the OS uses the same per-kind rule", /const liveCopies = \(cl, what\) => \{/.test(os) && /if \(what === "landing"\) return !cl\.approveLanding;/.test(os) && /if \(what === "ads"\) return !cl\.approveAds;/.test(os));
+// ── The per-client switches (Bryson 2026-12-14: "Brendon wants to see the landing pages before they go live") ──
+{
+  const L = await import("../netlify/lib/live-copies.mjs");
+  const OSL = new Function(`${helpers}\nreturn { liveCopies, askRetired };`)();
+  const page = { kind: "landing_page" }, ad = { kind: "campaign" }, money = { kind: "campaign", monthly: 900 };
+  const BREN = { approveLanding: true };
+  ok("🔴 with the landing switch on, a page ask is NOT retired (the client sees it and is reminded)", !L.askRetired(BREN, page) && !OSL.askRetired(BREN, page));
+  ok("but his ads still go out as copies", L.askRetired(BREN, ad) && OSL.askRetired(BREN, ad) && L.copiesFor(BREN, "ads"));
+  ok("the ads switch alone does the opposite", !L.askRetired({ approveAds: true }, ad) && L.askRetired({ approveAds: true }, page));
+  ok("the older both-at-once switch still means both", !L.askRetired({ keepApprovals: true }, page) && !L.askRetired({ keepApprovals: true }, ad));
+  ok("money is never retired, whatever the switches", !L.askRetired({}, money) && !L.askRetired(BREN, money));
+  let same = true;
+  for (const p of [{}, BREN, { approveAds: true }, { approveLanding: true, approveAds: true }, { keepApprovals: true }, { internal: true }])
+    for (const w of [undefined, "landing", "ads"]) if (L.copiesFor(p, w) !== OSL.liveCopies(p, w)) same = false;
+  ok("🔴 the OS and the server agree for every switch combination", same);
+  ok("the budget rule holds even when ads need approval", L.copiesFor({ approveAds: true }) === true);
+  // The launch gate: ads switch on means the client approves the campaign itself, the old way.
+  const g = G.launchGate({ ...V10(), approveAds: true }, enable(5));
+  ok("🔴 with the ads switch on, a launch inside budget waits for the client", !!g && g.state === "never-asked");
+  ok("with only the landing switch on, a launch inside budget does not", G.launchGate({ ...V10(), approveLanding: true }, enable(5)) === null);
+  ok("a raise past budget is held even with the ads switch on", !!G.launchGate({ ...V10({ adPerf: live(30) }), approveAds: true }, raise(30, 60)));
+  // What the client reads in their portal.
+  ok("both on copies: only spend waits", /Anything that changes what you spend waits here/.test(L.reviewLine({})));
+  ok("landing switch on: pages wait, ads are copies", /landing pages wait here for your OK/.test(L.reviewLine(BREN)) && /new ads we just send you a copy/i.test(L.reviewLine(BREN)));
+  ok("ads switch on: ads wait, pages are copies", /new ads wait here for your OK/i.test(L.reviewLine({ approveAds: true })) && /landing pages we just send you a copy/.test(L.reviewLine({ approveAds: true })));
+  ok("🔴 the old switch keeps \"Nothing goes live without your OK\"", /Nothing goes live without your OK\./.test(L.reviewLine({ keepApprovals: true })));
+  for (const p of [{}, BREN, { approveAds: true }, { keepApprovals: true }]) ok(`review wording has no dashes (${JSON.stringify(p)})`, !/[–—]/.test(L.reviewLine(p) + L.reviewEmpty(p)));
+  // The switch itself.
+  ok("the switch exists, on the approvals card and the landing card", /function ApprovalSwitch\(\{client,onUpdate,what,compact\}\)/.test(os)
+    && (os.match(/<ApprovalSwitch client=\{client\} onUpdate=\{onUpdate\} what="(landing|ads)"/g) || []).length === 3);
+  ok("flipping it is logged", /now approves new \$\{thing\} before they go live/.test(os));
+  ok("🔴 the approvals card no longer drops retired asks from the record when he adds or removes one",
+    /approvals:\[item,\.\.\.\(client\.approvals\|\|\[\]\)\]/.test(os) && /approvals:\(client\.approvals\|\|\[\]\)\.filter\(a=>a&&a\.id!==id\)/.test(os));
+}
 ok("the edit card opens from #edit-<kind>", /function blEdHash\(\)/.test(editSrc) && /#edit-\(\[a-z\]\+\)/.test(editSrc));
 // Run the deep link for real in a tiny fake page.
 {

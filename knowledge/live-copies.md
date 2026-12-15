@@ -45,3 +45,16 @@ don't and also that the emails that nudge me and the clients ... doesn't go out 
   portal", which for a launch now makes a `campaign` ask with `monthly` so their yes starts it).
 - Bug fixed on the way: the raise ask had no `monthly`, so an approved raise did not lift the budget limit. Now it does.
 - Screenshots of the new emails, portal and site: scratchpad only (not committed).
+
+## Per-client switches (2026-12-14): "Brendon wants to see the landing pages before they go live"
+- Two switches on the client record: `approveLanding` and `approveAds` (both off = copies). `keepApprovals` = both,
+  still honoured; flipping one switch on a keepApprovals client splits it into the two.
+- **Where Bryson flips them:** the client's **Portal** tab, top of the "Client Approvals" card (both), plus a small
+  landing-page one on the landing page card. Each flip is logged. Flipping sends nothing and changes nothing live.
+- Rule: `copiesFor(cl, "landing"|"ads")` in `netlify/lib/live-copies.mjs`, mirrored as `liveCopies(cl, what)` in the OS.
+  No `what` = the budget rule, which holds for every client on copies at all (even with approveAds on, a raise past
+  the budget is held). `askRetired` is per kind, so a page ask for a client with approveLanding is shown, chased and
+  publishes on their Approve, exactly like before. Portal wording comes from `reviewLine` / `reviewEmpty` per combination.
+- Fixed on the way: the Client Approvals card used to rewrite the list from its filtered view, which would have
+  deleted retired asks from the record when he added or removed one.
+- Springbok: Bryson flips "approves landing pages first" ON himself (the switch lives on the record in the database).
