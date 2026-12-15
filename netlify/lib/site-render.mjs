@@ -255,7 +255,9 @@ function photosFor(cl) {
   // Their work first, so the spots that show the work (hero, service tiles) take a real job before a photo of the
   // building or the team (Bryson, 2026-12-02: building photos are not "our work"); those lead the About page instead.
   const rank = { results: 0, "": 1, customers: 2, place: 3, team: 4 };
-  const own = ((cl && cl.mediaLibrary) || []).filter((m) => isPhotoImg(m) && httpsUrl(m.url)).map((m) => ({ subject: subjectOf(m), url: sitePhoto(httpsUrl(m.url)), raw: httpsUrl(m.url), alt: clean(m.label || "", 80), own: true }))
+  // A photo he switched off in the website editor's Photos tab never shows on the website (it stays in Assets).
+  const off = new Set(((cl && cl.website && cl.website.photoOff) || []).map((u) => String(u).split("?")[0]));
+  const own = ((cl && cl.mediaLibrary) || []).filter((m) => isPhotoImg(m) && httpsUrl(m.url) && !off.has(String(m.url).split("?")[0])).map((m) => ({ subject: subjectOf(m), url: sitePhoto(httpsUrl(m.url)), raw: httpsUrl(m.url), alt: clean(m.label || "", 80), own: true }))
     .map((p, i) => ({ p, i })).sort((a, b) => (rank[a.p.subject] - rank[b.p.subject]) || (a.i - b.i)).map((x) => x.p);
   const stock = (((cl && cl.website && cl.website.stock) || [])).filter((s) => s && httpsUrl(s.url)).map((s) => ({ url: httpsUrl(s.url), alt: clean(s.alt || "", 80), own: false }));
   const seen = new Set(), key = (u) => String(u).split("?")[0];
@@ -537,8 +539,8 @@ details.faq p{color:var(--mute);margin-top:12px;max-width:780px}
 /* reviews */
 .rev{break-inside:avoid;margin-bottom:18px}
 .stars{color:var(--ac3);letter-spacing:3px;font-size:15px;margin-bottom:14px}
-.revs{columns:3;column-gap:18px}
-@media(max-width:980px){.revs{columns:2}}@media(max-width:640px){.revs{columns:1}}
+.revs{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:18px}.revs>.rev{flex:0 1 calc((100% - 36px)/3);min-width:0;margin-bottom:0}
+@media(max-width:980px){.revs>.rev{flex-basis:calc((100% - 18px)/2)}}@media(max-width:640px){.revs>.rev{flex-basis:100%}}
 /* contact */
 .form{display:grid;gap:14px}
 .form label{display:grid;gap:7px;font-size:13px;font-weight:600;color:var(--mute)}
@@ -1637,6 +1639,25 @@ if(navigator.sendBeacon){navigator.sendBeacon(${JSON.stringify(url)},new Blob([b
 
 // ── The page ──────────────────────────────────────────────────────────────────────────────
 // opts.base: absolute origin + path of the site root, no trailing slash. Required.
+// 🔴 WHAT IS ACTUALLY ON THE WEBSITE (Bryson, 2026-12-15: "none of the pictures that are in assets are added to the
+// website" and "the reviews still arent showing"). The website editor shows, for every photo in Assets, the pages it is
+// really on, read off the real rendered pages rather than worked out a second time, plus how many reviews the Reviews
+// page shows and who is in "Meet the doctor". So "it isn't on the site" can never again be a guess. KB website-site-check.
+export function siteCheck(cl, opts = {}) {
+  const base = String(opts.base || "https://check.invalid/site/x");
+  const theme = themeOf(cl, opts.theme);
+  const html = {};
+  for (const p of pagesFor(cl)) { if (p.id === "blog") continue; try { html[p.id] = renderSite(cl, p.id, { base, theme }); } catch { html[p.id] = ""; } }
+  const key = (u) => String(u || "").split("?")[0].replace("/storage/v1/render/image/public/", "/storage/v1/object/public/");
+  const shown = {};
+  for (const [id, h] of Object.entries(html)) for (const m of h.matchAll(/https:\/\/[^"'\s)&]+/g)) { const k = key(m[0]); (shown[k] = shown[k] || new Set()).add(id); }
+  const off = new Set(((cl && cl.website && cl.website.photoOff) || []).map(key));
+  const photos = ((cl && cl.mediaLibrary) || []).filter((m) => isPhotoImg(m) && httpsUrl(m.url)).map((m) => ({ url: m.url, path: m.path || "", label: clean(m.label || "", 80),
+    subject: subjectOf(m), off: off.has(key(m.url)), pages: pagesFor(cl).filter((p) => shown[key(m.url)] && shown[key(m.url)].has(p.id)).map((p) => p.label || p.id), site: sitePhoto(httpsUrl(m.url)) }));
+  const P = sitePeopleOf(cl);
+  return { photos, reviews: realReviews(cl).length, people: { count: P.people.length, title: P.title, names: P.people.map((x) => x.name).filter(Boolean) } };
+}
+
 export function renderSite(cl, pageId = "home", opts = {}) {
   const theme = themeOf(cl, opts.theme);
   const pages = pagesFor(cl);

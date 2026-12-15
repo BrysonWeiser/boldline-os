@@ -31,3 +31,5 @@ designs: one person = big photo + small title label + name + role in brand colou
 No names: photos marked team/owner make it. Their photos leave the About page's other photo. Editable from the website
 editor too ("Meet the doctor, owner or team", saves to landingPage once); the landing editor's People tab says the website
 shows the same people. Test: tests/verify-site-people.mjs (44, incl. browser 1 to 4 people at 390/768/1280).
+
+**2026-12-15:** the website side now has its own "Meet the doctor / owner" tab in "Edit the website" (it was buried in the old Website Edit form, so Bryson never found it). Same data. KB website-site-check.

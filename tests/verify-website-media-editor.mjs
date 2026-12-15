@@ -20,7 +20,7 @@ const cl = { reviews: "Great care - Susie K.\nVery kind - Tom R.", website: { re
 ok("untouched: the website shows every review from Assets and its own", reviewsOf(cl, 60, { site: true }).map((r) => r.name).join() === "Susie K.,Tom R.,Ann");
 // He edits on the website: removes Tom, rewords Susie's, moves Ann first.
 const edited = { ...cl, website: { reviews: [{ text: "Helped my back", name: "Ann", stars: 5 }, { text: "Great care, every visit", name: "Susie K.", stars: 5, from: reviewKey("Great care") }],
-  reviewsSeen: [reviewKey("Great care"), reviewKey("Very kind")] } };
+  reviewsHidden: [reviewKey("Very kind")] } };
 const site = reviewsOf(edited, 60, { site: true });
 ok("🔴 the website shows his list: his order, his wording, the one he removed gone", site.map((r) => r.text).join("|") === "Helped my back|Great care, every visit", JSON.stringify(site));
 const later = { ...edited, reviews: edited.reviews + "\nThe best in town - Lee P." };
@@ -53,8 +53,8 @@ ok("hiding the section takes it off the page", !/class="wg /.test(hidden));
 // 3. The Website tab.
 ok("🔴 the website editor has a Reviews tab", /tab\("reviews","Reviews"\)/.test(UI) && /\+ Add a review/.test(UI));
 ok("🔴 and a photo gallery picker (pick, order, remove, back to automatic)", /Photo gallery on the home page/.test(UI) && /Pick them myself/.test(UI) && /Show all of them automatically again/.test(UI));
-ok("saving writes the gallery and (only when changed) the reviews", /galleryPick:draft\.galleryPick,galleryTitle:/.test(UI) && /\.\.\.revPatch\(\),history:/.test(UI) && /JSON\.stringify\(draft\.reviews\)===JSON\.stringify\(seReviewsOf\(client\)\)\?\{\}/.test(UI));
-ok("undo puts the gallery and reviews back too", /"reviews" in h\?\{reviews:h\.reviews,reviewsSeen:h\.reviewsSeen\}/.test(UI));
+ok("saving writes the gallery and (only when changed) the reviews", /galleryPick:draft\.galleryPick,galleryTitle:/.test(UI) && /\.\.\.revPatch\(\),history:/.test(UI) && /if\(JSON\.stringify\(draft\.reviews\)===JSON\.stringify\(base\)\) return \{\};/.test(UI));
+ok("undo puts the gallery, reviews and hidden photos back too", /"reviews" in h\?\{reviews:h\.reviews,reviewsHidden:h\.reviewsHidden\|\|\[\]\}/.test(UI) && /"photoOff" in h\?\{photoOff:h\.photoOff\}/.test(UI));
 ok("🔴 an AI edit never wipes the gallery or reviews from the draft", /setDraft\(d=>\(\{\.\.\.d,\.\.\.job\.draft\}\)\)/.test(UI));
 
 // 4. In a browser: the gallery rows sit centred for any count, at every width, and never scroll sideways.

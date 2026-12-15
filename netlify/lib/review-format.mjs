@@ -69,35 +69,77 @@ function parseReviewLine(line) {
 
 // 🔴 EVERY REVIEW HE HAS, ON BOTH PAGES (Bryson, 2026-12-09, Springbok's website Reviews page empty: "even when reviews
 // are added there isnt any showing please fix that and make sure its fixed for real live websites as well"). Reviews
-// lived in two places: `cl.reviews` (typed lines: the landing page's list, the portal's "Your Reviews" box) and
-// `website.reviews` ({name, text, stars}: the website editor, "What we need from them", Google). Each page read only
-// one. Both now read both: the typed lines first (he chose those for the landing page), then the rest, the same review
-// never twice. Returns [{ text, name, stars }].
+// live in THREE places: `cl.reviews` (typed lines: the landing page's list, the portal's "Your Reviews" box),
+// `websiteIntake.reviews` (what the client pasted into "Your reviews" on the website checklist, the box that ticks the
+// item off) and `website.reviews` ({name, text, stars}: the website editor, "+ Add a review", Google). Every page reads
+// all three, the same review never twice. Returns [{ text, name, stars }].
 //
-// 🔴 AND HE CAN EDIT THE WEBSITE'S LIST (Bryson, 2026-12-14: "make sure any images or reviews that are added to assets are
-// put into the website and I want a way to edit them like how i do for the landing pages except in the website tab").
-// Once he saves the list in the website editor, `website.reviews` IS the website's list, in his order, with his edits,
-// and `website.reviewsSeen` remembers which typed lines existed then. A typed line added after that (a new review in
-// Assets) still joins the website by itself; one he removed stays off. A typed line he edited carries `from` (the
-// original line's key) so the landing page shows the original line once, never both. Mirrored verbatim in the OS.
+// 🔴 2026-12-15 (Bryson: "the reviews still arent showing"): the pasted box was read by NOTHING, so a checklist item could
+// show done while the website said "We'd love to hear about your experience". And the first editable version hid every
+// typed line that existed when the editor saved (`reviewsSeen`), so a save made while the editor's copy was stale could
+// switch every review off. Now hiding is only ever explicit: `website.reviewsHidden` holds the keys of the reviews he
+// pressed Remove on, nothing else. `reviewsSeen` is ignored. Pinned by tests/verify-website-reviews-sources.mjs.
+//
+// 🔴 AND HE CAN EDIT THE WEBSITE'S LIST (Bryson, 2026-12-14). Once he saves the list in the website editor,
+// `website.reviews` holds it in his order with his edits; a review he edited that came from a typed or pasted line
+// carries `from` (that line's key) so the original is not shown as well. A review added in Assets later joins the end by
+// itself. Mirrored verbatim in the OS.
 const reviewKey = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 60);
+const RATING_ONLY = /^[\s★☆*⭐]*(\d(\.\d)?\s*(\/\s*5|stars?|out of 5)?)?[\s★☆*⭐]*$/i;
+const NOT_A_REVIEW = /https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|co|gl|app)\/|\b(our|my|the)\s+(google\s+)?reviews?\s+(link|page)\b|\breviews?\s+(on|at)\s+google\b|\bgoogle\s+(link|page|profile)\b/i;
+// The client's own paste: blocks split by blank lines are one review each; otherwise one per line, where a line that
+// is only a name ("- Anthony N.") belongs to the review above it. Links, star ratings and notes about the Google page
+// are not reviews and are skipped.
+function pastedReviews(text) {
+  const t = String(text || "").replace(/\r\n/g, "\n").trim();
+  if (!t) return [];
+  const keep = (l) => l && !RATING_ONLY.test(l) && !NOT_A_REVIEW.test(l);
+  const bare = (l) => l.replace(/^[-–—~\s]+/, "").trim();
+  const out = [];
+  if (/\n\s*\n/.test(t)) {
+    t.split(/\n\s*\n/).forEach((blk) => {
+      const ls = blk.split("\n").map((l) => l.trim()).filter(keep);
+      if (!ls.length) return;
+      const last = bare(ls[ls.length - 1]);
+      const r = ls.length > 1 && looksLikeName(last) ? tidyReview(ls.slice(0, -1).join(" "), last) : parseReviewLine(ls.join(" "));
+      if (r.text.length >= 8) out.push(r);
+    });
+  } else {
+    t.split("\n").map((l) => l.trim()).filter(keep).forEach((l) => {
+      const prev = out[out.length - 1];
+      if (prev && !prev.name && /^[-–—~]/.test(l) && looksLikeName(bare(l))) { prev.name = bare(l); return; }
+      if (prev && !prev.name && looksLikeName(l) && l.split(/\s+/).length <= 3 && l.length <= 24) { prev.name = l; return; }
+      const r = parseReviewLine(l);
+      if (r.text.length >= 8) out.push(r);
+    });
+  }
+  return out.map((r) => ({ text: r.text, name: r.name, stars: 5 }));
+}
+// Every review that came from Assets (typed or pasted), each with `from`: the key the editor and the hidden list use.
+function sourceReviews(cl) {
+  const c = cl || {};
+  const typed = String(c.reviews || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => ({ ...parseReviewLine(l), stars: 5 }));
+  const pasted = pastedReviews(((c.websiteIntake && typeof c.websiteIntake === "object") ? c.websiteIntake : {}).reviews);
+  return typed.concat(pasted).filter((r) => r.text).map((r) => ({ ...r, from: reviewKey(r.text) }));
+}
 function reviewsOf(cl, max = 12, opts) {
   const c = cl || {}, w = c.website || {}, site = !!(opts && opts.site), out = [], seen = new Set();
   const add = (r) => { if (!r.text) return; const k = reviewKey(r.text); if (!k || seen.has(k)) return; seen.add(k); out.push(r); };
-  const lines = String(c.reviews || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => ({ ...parseReviewLine(l), stars: 5 }));
-  lines.forEach((r) => { r.from = reviewKey(r.text); });
-  const lineKeys = new Set(lines.map((r) => r.from));
+  const src = sourceReviews(c);
   const own = (Array.isArray(w.reviews) ? w.reviews : []).filter(Boolean).map((r) => { const t = tidyReview(r.text, r.name);
     return { text: t.text, name: t.name, stars: Math.max(1, Math.min(5, Math.round(Number(r.stars) || 5))), from: String(r.from || "") }; });
-  if (site && Array.isArray(w.reviewsSeen)) {
-    const had = new Set(w.reviewsSeen.map(String));
-    own.forEach(add);
-    lines.filter((r) => !had.has(r.from)).forEach(add);
+  const ownFrom = new Set(own.map((r) => r.from).filter(Boolean));
+  if (site) {
+    // Before he saves the list in the website editor, Assets comes first (the order he chose for the landing page); after,
+    // his saved list leads in his order. A save always writes `reviewsHidden`, even empty, which is how the two are told apart.
+    const edited = Array.isArray(w.reviewsHidden), hidden = new Set((edited ? w.reviewsHidden : []).map(String));
+    const rest = src.filter((r) => !hidden.has(r.from) && !ownFrom.has(r.from));
+    if (edited) { own.forEach(add); rest.forEach(add); } else { rest.forEach(add); own.forEach(add); }
   } else {
-    lines.forEach(add);
-    own.filter((r) => !(r.from && lineKeys.has(r.from))).forEach(add);
+    src.forEach(add);
+    own.filter((r) => !(r.from && src.some((x) => x.from === r.from))).forEach(add);
   }
   return out.slice(0, max).map((r) => ({ text: r.text, name: r.name, stars: r.stars, ...(site && r.from ? { from: r.from } : {}) }));
 }
 // REVIEW-FORMAT-MIRROR-END
-export { looksLikeName, tidyReview, parseReviewLine, reviewKey, reviewsOf };
+export { looksLikeName, tidyReview, parseReviewLine, reviewKey, reviewsOf, pastedReviews, sourceReviews };
