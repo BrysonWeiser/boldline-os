@@ -14211,6 +14211,8 @@ function WebsiteTab({client,onUpdate}){
           <button onClick={goLive} disabled={busy||(!w.published&&!!publishLock)} style={btn(!w.published,busy||(!w.published&&!!publishLock))}>{w.published?"Take it offline":publishLock?"Put it live (locked)":"Put it live"}</button>
           {w.published&&live&&<a href={live} target="_blank" rel="noopener noreferrer" style={{...btn(false,false),textDecoration:"none",display:"inline-block"}}>Open the live site</a>}
           {w.published&&live&&<QrButton url={live} label="Website" client={client} style={btn(false,false)}/>}
+          {/* 🔴 Bryson, 2026-12-15: "Where is the way to edit the website". The editor sat at the very bottom of a long tab. */}
+          <button onClick={()=>{ try{ document.getElementById("site-editor-card").scrollIntoView({behavior:"smooth",block:"start"}); }catch(e){} }} style={btn(true,false)}>Edit photos, reviews and Meet the {sePeopleWord(client)}</button>
           <button onClick={edit?()=>setEdit(null):startEdit} style={btn(false,false)}>{edit?"Cancel editing":"Edit the words"}</button>
           <button onClick={build} disabled={busy} style={btn(false,busy)}>{busy?"Writing…":"Rewrite the words"}</button>
         </div>
@@ -14219,8 +14221,8 @@ function WebsiteTab({client,onUpdate}){
         {!ownPhotos&&<div style={{fontSize:11.5,color:C.amber,marginTop:10,lineHeight:1.55}}>Using background photos for now. Ask {client.name} for real photos of their work and their team. They can upload them in their portal under Assets, and they'll replace these automatically.</div>}
         {msg&&<div style={{fontSize:11.5,color:msg[0]==="✓"?C.green:C.amber,marginTop:10,lineHeight:1.5}}>{msg}</div>}
       </div>
+      <div id="site-editor-card"><SiteEditorCard client={client} onUpdate={onUpdate}/></div>
       <SiteDomainCard client={client} onUpdate={onUpdate}/>
-      <SiteEditorCard client={client} onUpdate={onUpdate}/>
 
       <div style={card}>
         <div style={lbl}>Pick a design</div>

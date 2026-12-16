@@ -128,7 +128,8 @@ ok("an added section with no place goes just before the closing call to action",
 
 // 5. The editor screen
 {
-  ok("the editor is on every website's Website tab (clients too, 2026-10-09)", /\n      <SiteEditorCard client=\{client\} onUpdate=\{onUpdate\}\/>\n/.test(UI));
+  ok("the editor is on every website's Website tab (clients too, 2026-10-09)", /\n      <div id="site-editor-card"><SiteEditorCard client=\{client\} onUpdate=\{onUpdate\}\/><\/div>\n/.test(UI));
+  ok("🔴 a button at the top of the Website tab jumps to the editor (he couldn't find it)", /getElementById\("site-editor-card"\)\.scrollIntoView/.test(UI) && /Edit photos, reviews and Meet the \{sePeopleWord\(client\)\}/.test(UI));
   ok("🔴 the AI editor and new sections are his own businesses and Signature clients only, in the OS and on the server",
     /const custom=isOwned\(client\)\|\|wdTerms\(client\)\.tier==="signature";/.test(UI) && /\{open==="ai"&&\(custom\?<SiteAIChat/.test(UI) && /\{custom\?<div style=\{\{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",marginTop:8\}\}>/.test(UI)
     && /if \(!isOwned\(row\.data\) && termsOf\(row\.data\)\.tier !== "signature"\)/.test(src("netlify/functions/site-ai-background.mjs")));
