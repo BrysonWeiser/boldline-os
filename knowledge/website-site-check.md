@@ -51,3 +51,5 @@ fetching the first KB of each photo, ONLY for `*.supabase.co/storage/v1/` URLs (
 - Website Reviews page grid was CSS columns: 2 reviews left a blank third column. Now a centred flex wrap (`.revs`).
 - Tests: `tests/verify-website-reviews-sources.mjs` (49 checks incl. browser centring), updated
   `verify-website-media-editor`, `verify-site-people`.
+
+**2026-12-15 evening:** Bryson: "Where is the way to edit the website". The editor was the last card on a long Website tab. Moved it above the domain card and added a gold button in the top Website card, "Edit photos, reviews and Meet the doctor/owner", that scrolls to it.
