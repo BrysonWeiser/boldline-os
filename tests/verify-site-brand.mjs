@@ -57,7 +57,7 @@ ok("the page is painted with it, and shows their logo", /--ac:#FF6600/i.test(H) 
 // ── 5. Every kind of preview carries it ─────────────────────────────────────────
 ok("a prospect demo", brandColorOf(demoClientOf({ id: "p", name: "X", data: {} }, { brand: sb })) === "#FF6600");
 const pc = pitchClientOf({ id: "c", data: { name: "Y", brandKit: { primary: "#123456" }, mediaLibrary: [{ category: "logo", url: "https://x.com/l.png" }, { category: "photo", url: "https://x.com/p.jpg" }], siteBrand: sb } }, {});
-ok("🔴 a pitch preview keeps the client's own Brand kit and logo (the first version dropped them)", brandColorOf(pc) === "#123456" && pc.mediaLibrary.length === 1 && pc.siteBrand.primary === "#FF6600");
+ok("🔴 a pitch preview keeps the client's own Brand kit and logo (the first version dropped them)", brandColorOf(pc) === "#123456" && pc.mediaLibrary.length === 2 && pc.mediaLibrary.some((m) => m.category === "logo") && pc.siteBrand.primary === "#FF6600");
 const BG = read("netlify/functions/demo-site-background.mjs"), SB = read("netlify/functions/site-build-background.mjs"), UI = read("index.html");
 ok("demos and pitch previews read the site while the words are written", (BG.match(/brandFromSite\(site\)\.catch\(\(\) => null\)/g) || []).length === 2);
 ok("a client's real website build reads it too, at most every 30 days", /fresh = sb && Date\.now\(\) - Date\.parse\(sb\.at \|\| 0\) < 30 \* 864e5/.test(SB) && /saveSiteBrand\(supabase, clientId, brand\)/.test(SB));

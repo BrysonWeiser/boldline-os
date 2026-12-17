@@ -51,7 +51,7 @@ const prospect = (media) => ({ id: PID, name: "Tint Ninja", niche: "Window tint"
   }
   const pc = lib.pitchClientOf({ id: "c1", data: { name: "Springbok Wellness", mediaLibrary: [{ category: "logo", url: "https://x.com/logo.png" }, { category: "photo", url: "https://x.com/ad.jpg" }] } },
     { media: [photo("p1"), video("v9", true)] });
-  ok("a client's pitch preview takes them too, keeping their logo (and still not their ad photos)", pc.mediaLibrary.some((m) => m.category === "logo") && pc.mediaLibrary.some((m) => m.url === photo("p1").url) && !pc.mediaLibrary.some((m) => m.url === "https://x.com/ad.jpg")
+  ok("🔴 a client's pitch preview takes them too, keeping their logo, and their Assets photos come first (Bryson, 2026-12-16)", pc.mediaLibrary.some((m) => m.category === "logo") && pc.mediaLibrary.some((m) => m.url === photo("p1").url) && pc.mediaLibrary.findIndex((m) => m.url === "https://x.com/ad.jpg") < pc.mediaLibrary.findIndex((m) => m.url === photo("p1").url) && pc.mediaLibrary.findIndex((m) => m.url === "https://x.com/ad.jpg") >= 0
     && pc.website.blocks[0].clips[0].tall === true);
   ok("only https files ever reach a page", lib.demoMediaOf({ media: [{ kind: "photo", url: "http://x.com/a.jpg" }, { kind: "photo", url: "javascript:alert(1)" }, { kind: "exe", url: "https://x.com/a" }, photo("ok")] }).length === 1);
   ok("at most 12 photos and 3 videos are used", lib.demoMediaLibrary({ media: Array.from({ length: 20 }, (_, i) => photo("p" + i)) }).length === 12 && lib.demoVideoBlocks({ media: Array.from({ length: 6 }, (_, i) => video("v" + i)) })[0].clips.length === 3);

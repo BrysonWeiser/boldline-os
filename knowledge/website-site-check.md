@@ -53,3 +53,18 @@ fetching the first KB of each photo, ONLY for `*.supabase.co/storage/v1/` URLs (
   `verify-website-media-editor`, `verify-site-people`.
 
 **2026-12-15 evening:** Bryson: "Where is the way to edit the website". The editor was the last card on a long Website tab. Moved it above the domain card and added a gold button in the top Website card, "Edit photos, reviews and Meet the doctor/owner", that scrolls to it.
+
+## 🔴 THE REAL ROOT CAUSE FOR SPRINGBOK (2026-12-16 evening, Bryson: "its not there")
+Springbok has NO `website.content` yet. What he and Brendon look at is the **pitch preview** (`pitchSite`, rendered by
+`pitchClientOf` in netlify/lib/demo-site.mjs at boldline-sites.netlify.app/demo/<token>/). That renderer was given only
+the logo plus the photos added on the pitch card itself: no Assets photos, no reviews of any kind, no landing page people.
+And the Website tab's no-website branch had no editor at all, so the button and the editor never appeared.
+Fixed: `pitchClientOf` now passes their Assets photos (minus `website.photoOff`, first, deduped with the pitch photos),
+`reviews`, `websiteIntake.reviews`, `website.reviews/reviewsHidden/galleryPick`, and `landingPage.people/peopleTitle`
+(still `leadToken/landingSlug "demo"`, no email or portal token). The Website tab shows `SiteEditorCard pitch` right under
+"Preview to pitch" once the preview is built: tabs Photos / Reviews / Meet the doctor only, preview rendered from the
+pitch content (`demoCall content`) plus their record, Save writes ONLY photoOff, gallery, reviews and people (never
+content/layout/blocks, which would make the tab think a website exists). Tests reversed on purpose: verify-demo-media
+("not their ad photos" became "their Assets photos come first"), verify-site-brand, verify-demo-host.
+LESSON: before saying "it's in the Website tab", check WHICH branch of the tab that client is on (pitch vs written site).
+

@@ -112,7 +112,7 @@ ok("every link the server hands the OS is on the demo host", lib.demoSummary({ t
   const row = { id: "c1", data: { name: "Springbok Wellness", niche: "Chiropractic", landingPage: { brandColor: "#22AA55" }, website: { brandColor: "#334455" } } };
   const withBrand = lib.pitchClientOf(row, { brand: { primary: "#1E4D6B", picked: true } });
   const without = lib.pitchClientOf(row, {});
-  ok("🔴 colours taken for a client's preview beat the colour picked for their ad landing page", !withBrand.landingPage && !withBrand.brandColor && !withBrand.website.brandColor && withBrand.siteBrand.primary === "#1E4D6B"
+  ok("🔴 colours taken for a client's preview beat the colour picked for their ad landing page", !withBrand.landingPage.brandColor && !withBrand.brandColor && !withBrand.website.brandColor && withBrand.siteBrand.primary === "#1E4D6B"
     && without.landingPage.brandColor === "#22AA55");
   ok("their Brand kit (set by hand) still wins over everything", lib.pitchClientOf({ id: "c", data: { brandKit: { primary: "#AA0000" } } }, { brand: { primary: "#1E4D6B" } }).brandKit.primary === "#AA0000");
 }

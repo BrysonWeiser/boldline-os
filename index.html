@@ -13778,14 +13778,21 @@ function SignatureUpsell({client}){
     <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.6,marginTop:8}}>{live?"Their agreement is already out or signed, so an upgrade needs a new one: cancel and resend from the Website deal card at the top, or agree it by email first.":"To offer it, pick Signature in the Website deal card at the top of this tab before you send the agreement."}</div>
   </div>);
 }
-function SiteEditorCard({client,onUpdate}){
+// 🔴 `pitch`: the client's website is still the PREVIEW TO PITCH (Springbok, 2026-12-16: "its not there"). The words and
+// design live on the server-owned pitch record until it becomes their website, so only what is on their own record can be
+// changed here: photos (upload, hide, gallery), reviews and "Meet the doctor". Save never writes words, sections or a
+// layout, because website.content appearing would turn the preview into an unfinished website. KB website-site-check.
+function SiteEditorCard({client,onUpdate,pitch}){
   const w=client.website||{};
   // Custom work (the AI editor and new sections) is his own businesses and Signature clients. A standard client's
   // site can still have any words, its sections shown, hidden or reordered, and its photos chosen (KB site-editor).
   const custom=isOwned(client)||wdTerms(client).tier==="signature";
   const isClient=!client.internal;
   const [draft,setDraft]=useState(()=>seDraftOf(w,client));
-  const [open,setOpen]=useState(custom?"ai":"sections");
+  const [open,setOpen]=useState(pitch?"photos":custom?"ai":"sections");
+  const [pc,setPc]=useState(null);   // the pitch preview's words, design and photos (pitch mode only)
+  useEffect(()=>{ if(!pitch) return; let gone=false; demoCall({action:"content",clientId:client.id}).then(d=>{ if(!gone) setPc(d); }).catch(e=>{ if(!gone) setPc({err:e.message}); });
+    return ()=>{ gone=true; }; },[pitch,client.id,client.pitchSite&&client.pitchSite.builtAt]); // eslint-disable-line
   const [editing,setEditing]=useState("");
   const [msg,setMsg]=useState("");
   const savedJson=JSON.stringify(seDraftOf(w,client));
@@ -13805,9 +13812,9 @@ function SiteEditorCard({client,onUpdate}){
   const [chk,setChk]=useState(null);
   const [upMsg,setUpMsg]=useState("");
   const [upSub,setUpSub]=useState("results");
-  const chkKey=JSON.stringify([draft.photoPick,draft.galleryPick,draft.photoOff,draft.layout,draft.reviews,client.mediaLibrary,client.reviews,(client.websiteIntake||{}).reviews,client.landingPage&&client.landingPage.people,client.landingPage&&client.landingPage.peopleTitle,w.theme]);
+  const chkKey=JSON.stringify([draft.photoPick,draft.galleryPick,draft.photoOff,draft.layout,draft.reviews,client.mediaLibrary,client.reviews,(client.websiteIntake||{}).reviews,client.landingPage&&client.landingPage.people,client.landingPage&&client.landingPage.peopleTitle,w.theme,pc&&pc.builtAt,!!(pc&&pc.content)]);
   const previewRef=useRef(null);
-  useEffect(()=>{ let gone=false; const t=setTimeout(async()=>{ try{ const d=await osSiteCall({action:"check",client:previewRef.current,theme:w.theme||"aurora"}); if(!gone) setChk(d); }catch(e){ if(!gone) setChk({err:e.message}); } },700);
+  useEffect(()=>{ let gone=false; const t=setTimeout(async()=>{ try{ const d=await (pitch&&!(previewRef.current&&previewRef.current.website&&previewRef.current.website.content)?Promise.resolve(null):osSiteCall({action:"check",client:previewRef.current,theme:previewRef.current.website.theme||"aurora"})); if(!gone&&d) setChk(d); }catch(e){ if(!gone) setChk({err:e.message}); } },700);
     return ()=>{ gone=true; clearTimeout(t); }; },[chkKey]); // eslint-disable-line
   const addPhotos=async(files)=>{ const list=[...(files||[])].filter(f=>/^image\//.test(f.type||"")); if(!list.length) return; let lib=null, n=0;
     for(const f of list){ setUpMsg(`Uploading ${n+1} of ${list.length}…`); try{ const r=await bkUpload(latest.current,f,"photo",{subject:upSub}); lib=r.mediaLibrary||lib; n++; }catch(e){ setUpMsg(`${f.name}: ${e.message}`); } }
@@ -13838,6 +13845,10 @@ function SiteEditorCard({client,onUpdate}){
     return {reviews:(draft.reviews||[]).filter(r=>r&&String(r.text||"").trim()).map(r=>({text:siteDeDash(String(r.text)).trim(),name:String(r.name||"").trim(),stars:Math.max(1,Math.min(5,Number(r.stars)||5)),...(r.from?{from:r.from}:{})})),
       reviewsHidden:[...new Set([...(Array.isArray(w.reviewsHidden)?w.reviewsHidden:[]).filter(k=>!keep.has(k)),...gone])]}; };
   const save=()=>{
+    if(pitch){ const lp0=client.landingPage||{}, ppl=sePeopleClean(draft.people), pTitle=leNoDash(draft.peopleTitle||"").trim();
+      const pplPatch=JSON.stringify(ppl)!==JSON.stringify(sePeopleClean(lp0.people||[]))||pTitle!==(lp0.peopleTitle||"")?{landingPage:{...lp0,people:ppl,peopleTitle:pTitle}}:{};
+      onUpdate&&onUpdate({...client,...pplPatch,website:{...w,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),photoOff:draft.photoOff||[],...revPatch()}});
+      setMsg("✓ Saved. The preview link shows it now."); return; }
     const snap={content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsHidden:w.reviewsHidden||[],photoOff:w.photoOff||[],at:new Date().toISOString()};
     const lp0=client.landingPage||{}, ppl=sePeopleClean(draft.people), pTitle=leNoDash(draft.peopleTitle||"").trim();
     const pplPatch=JSON.stringify(ppl)!==JSON.stringify(sePeopleClean(lp0.people||[]))||pTitle!==(lp0.peopleTitle||"")?{landingPage:{...lp0,people:ppl,peopleTitle:pTitle}}:{};
@@ -13887,6 +13898,10 @@ function SiteEditorCard({client,onUpdate}){
   };
   const preview={...client,website:{...w,content:draft.content,layout:draft.layout,blocks:draft.blocks,photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:draft.galleryTitle,photoOff:draft.photoOff||[],...revPatch()}};
   preview.landingPage={...(client.landingPage||{}),people:sePeopleClean(draft.people),peopleTitle:draft.peopleTitle||""};
+  if(pitch&&pc&&pc.content){ const had=new Set((client.mediaLibrary||[]).map(m=>m&&String(m.url||"").split("?")[0]));
+    preview.mediaLibrary=[...(client.mediaLibrary||[]),...demoPhotosToLibrary(pc.media).filter(m=>!had.has(String(m.url).split("?")[0]))];
+    preview.website={...preview.website,content:pc.content,stock:pc.stock||[],theme:pc.theme||"showcase",...(pc.mode?{mode:pc.mode}:{}),layout:{},blocks:[],photoPick:{}}; }
+  const siteTheme=pitch?((pc&&pc.theme)||"showcase"):(w.theme||"aurora");
   previewRef.current=preview;
   const allOwn=(client.mediaLibrary||[]).filter(m=>m&&(m.category==="photo"||(m.category==="logo"&&m.both))&&/^https:/.test(m.url||""));
   const chkOf=(u)=>((chk&&chk.photos)||[]).find(p=>String(p.url).split("?")[0]===String(u).split("?")[0]);
@@ -13894,13 +13909,14 @@ function SiteEditorCard({client,onUpdate}){
   return (
     <div style={card}>
       <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:6}}>
-        <div style={{fontSize:15,fontWeight:800,color:C.text,marginRight:"auto"}}>Edit the website</div>
+        <div style={{fontSize:15,fontWeight:800,color:C.text,marginRight:"auto"}}>{pitch?`Photos, reviews and Meet the ${sePeopleWord(client)}`:"Edit the website"}</div>
         {dirty&&<span style={{fontSize:9.5,fontWeight:800,textTransform:"uppercase",letterSpacing:".05em",padding:"3px 9px",borderRadius:7,color:C.amber,border:`1px solid ${C.amber}55`}}>Not saved</span>}
       </div>
-      <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.6,marginBottom:10}}>Change anything{custom?", or just tell the AI what you want":""}. Changes show in the preview first. Nothing reaches the live site until you press Save, and Undo always puts the last version back.{isClient?" For a client, changes they ask for count toward their rounds of changes (or their care plan edits once it's live), except how customers book.":""}</div>
-      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>{tab("ai","Ask the AI")}{tab("sections","Sections")}{tab("text","Words")}{tab("photos","Photos")}{tab("reviews","Reviews")}{tab("people","Meet the "+sePeopleWord(client))}</div>
+      {pitch?<div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.6,marginBottom:10}}>For the preview to pitch above. Their Assets photos, reviews and "Meet the {sePeopleWord(client)}" show on it, and you can change them here. The words and sections can be edited once the preview becomes their website.{pc&&pc.err?<span style={{color:C.amber}}> {pc.err}</span>:null}</div>:
+      <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.6,marginBottom:10}}>Change anything{custom?", or just tell the AI what you want":""}. Changes show in the preview first. Nothing reaches the live site until you press Save, and Undo always puts the last version back.{isClient?" For a client, changes they ask for count toward their rounds of changes (or their care plan edits once it's live), except how customers book.":""}</div>}
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>{!pitch&&<>{tab("ai","Ask the AI")}{tab("sections","Sections")}{tab("text","Words")}</>}{tab("photos","Photos")}{tab("reviews","Reviews")}{tab("people","Meet the "+sePeopleWord(client))}</div>
       <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,padding:"8px 11px",borderRadius:9,background:C.bg3,border:`1px solid ${C.border}`,marginBottom:12}}>
-        <b style={{color:C.text}}>On the website now: </b>
+        <b style={{color:C.text}}>{pitch?"On the preview now: ":"On the website now: "}</b>
         {!chk?"checking…":chk.err?<span style={{color:C.amber}}>couldn't check just now ({chk.err})</span>:<>
           <button onClick={()=>setOpen("photos")} style={seLinkBtn}>{onSite} of {allOwn.length} of their photos</button>{" · "}
           <button onClick={()=>setOpen("reviews")} style={{...seLinkBtn,color:chk.reviews?C.gold:C.amber}}>{chk.reviews} review{chk.reviews===1?"":"s"}</button>{" · "}
@@ -13967,14 +13983,14 @@ function SiteEditorCard({client,onUpdate}){
               </div>); })}
           </div>}
         </div>
-        <div style={{fontSize:12.5,fontWeight:800,color:C.text,marginBottom:6}}>Choose the photo for each spot (optional)</div>
+        {!pitch&&<><div style={{fontSize:12.5,fontWeight:800,color:C.text,marginBottom:6}}>Choose the photo for each spot (optional)</div>
         {SE_SPOTS.map(([k,l])=>(<div key={k} style={{marginBottom:12}}>
           <div style={lbl}>{l}</div>
           <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:4}}>
             <button onClick={()=>setDraft(d=>({...d,photoPick:{...d.photoPick,[k]:""}}))} style={{...small(!draft.photoPick[k]),width:64,height:64,flexShrink:0,whiteSpace:"normal",lineHeight:1.2}}>Auto</button>
             {photos.map(p=><img key={p.url} src={(typeof osThumb==="function"?osThumb(p.url,160):p.url)} loading="lazy" alt="" onClick={()=>setDraft(d=>({...d,photoPick:{...d.photoPick,[k]:p.url}}))} style={{width:64,height:64,objectFit:"cover",borderRadius:8,cursor:"pointer",flexShrink:0,outline:draft.photoPick[k]===p.url?`3px solid ${C.gold}`:"none"}} title={p.own?"Your photo":"Background photo"}/>)}
           </div></div>))}
-        <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6}}>Auto uses your own photos first, then the background photos picked for the site.</div>
+        <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6}}>Auto uses your own photos first, then the background photos picked for the site.</div></>}
         {(()=>{ const own=photos.filter(p=>p.own), gp=draft.galleryPick, setGp=(a)=>setDraft(d=>({...d,galleryPick:a}));
           const mv=(i,dir)=>{ const a=gp.slice(), j=i+dir; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; setGp(a); };
           const th=(u,on)=><img src={(typeof osThumb==="function"?osThumb(u,160):u)} loading="lazy" alt="" style={{width:64,height:64,objectFit:"cover",borderRadius:8,display:"block",flexShrink:0,outline:on?`2px solid ${C.gold}`:"none",outlineOffset:2}}/>;
@@ -14048,13 +14064,14 @@ function SiteEditorCard({client,onUpdate}){
         </div>); })()}
 
       <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
-        <button onClick={save} disabled={!dirty} style={{...small(true,!dirty),padding:"10px 16px",fontSize:12.5}}>Save to the website</button>
+        <button onClick={save} disabled={!dirty} style={{...small(true,!dirty),padding:"10px 16px",fontSize:12.5}}>{pitch?"Save":"Save to the website"}</button>
         {dirty&&<button onClick={()=>{ setDraft(seDraftOf(w,client)); setMsg(""); }} style={small(false)}>Throw away changes</button>}
-        {(w.history||[]).length>0&&!dirty&&<button onClick={undo} style={small(false)}>Undo the last save</button>}
+        {!pitch&&(w.history||[]).length>0&&!dirty&&<button onClick={undo} style={small(false)}>Undo the last save</button>}
       </div>
       {msg&&<div style={{fontSize:11.5,color:msg[0]==="✓"?C.green:C.amber,marginTop:8}}>{msg}</div>}
       <div style={{marginTop:12}}><div style={lbl}>Preview of the {open==="people"?"About":open==="reviews"?"Reviews":"Home"} page{dirty?" (with your changes)":""}</div>
-        <SiteFrame client={preview} page={open==="people"?"about":open==="reviews"?"reviews":"home"} theme={w.theme||"aurora"} height={1400} scale={0.42} title="Website preview"/></div>
+        {pitch&&!(pc&&pc.content)?<div style={{padding:16,fontSize:12,color:C.textMuted}}>{pc&&pc.err?pc.err:"Loading the preview…"}</div>
+          :<SiteFrame client={preview} page={open==="people"?"about":open==="reviews"?"reviews":"home"} theme={siteTheme} height={1400} scale={0.42} title="Website preview"/>}</div>
     </div>
   );
 }
@@ -14134,6 +14151,7 @@ function WebsiteTab({client,onUpdate}){
     <WebsiteNeedsCard client={client} onUpdate={onUpdate}/>
     <WebsiteRequestsCard client={client} onUpdate={onUpdate}/>
     <PitchPreviewCard client={client} onUpdate={onUpdate}/>
+    {client.pitchSite&&client.pitchSite.status==="done"&&!client.internal&&<div id="site-editor-card"><SiteEditorCard client={client} onUpdate={onUpdate} pitch/></div>}
     <div style={card}>
       <div style={{fontSize:15,fontWeight:800,color:C.text,marginBottom:6}}>Website</div>
       <div style={{fontSize:12,color:C.textMuted,lineHeight:1.65,marginBottom:14}}>Build {client.name} a 5-page website (Home, Services, About, Reviews, Contact) from what's already on their record. It writes the words, picks background photos, and gives you three designs for the client to choose from. Nothing goes live until you say so.</div>
