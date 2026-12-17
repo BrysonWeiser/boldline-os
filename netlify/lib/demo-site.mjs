@@ -23,7 +23,7 @@
 //    (those sites block it, and going round that breaks their rules: KB meta-parked-work item 5).
 // The copy writer's "don't invent anything" rule still holds: only what the research actually found is passed in.
 
-import { isLogoImg } from "./media-roles.mjs";
+import { isLogoImg, isPhotoImg } from "./media-roles.mjs";
 import { randomBytes } from "node:crypto";
 
 export const DEMO_DAYS = 30;
@@ -126,12 +126,25 @@ export function pitchClientOf(row, pitch = {}) {
     // page's colour would otherwise have hidden the colours he had just taken from their site). The Brand kit, their
     // official brand, still wins over everything.
     ...(c.brandKit ? { brandKit: c.brandKit } : {}), ...(c.brandColor && !pitch.brand ? { brandColor: c.brandColor } : {}),
-    ...(c.landingPage && c.landingPage.brandColor && !pitch.brand ? { landingPage: { brandColor: c.landingPage.brandColor } } : {}),
-    mediaLibrary: [...(c.mediaLibrary || []).filter(isLogoImg).map((m) => ({ ...m, category: "logo", both: undefined })), ...demoMediaLibrary(pitch, (c.website || {}).brandName || c.reviewSenderName || c.name)],
+    // 🔴 THEIR ASSETS TOO (Bryson, 2026-12-16, on Springbok's pitch preview: "none of the pictures that are in assets are
+    // added to the website", the reviews missing, and no "Meet the doctor"). A client's preview used to show only the
+    // photos added to the preview card itself. A client is not a cold prospect: what they uploaded to Assets is theirs to
+    // see on their own preview. So their Assets photos come first (minus any he hid for the website), then the
+    // preview's own, the same photo never twice; their reviews from every source; and the people on their landing page.
+    mediaLibrary: ((lib, off, seen) => lib.filter((m) => { const k = String((m && m.url) || "").split("?")[0]; if (!k || seen.has(k)) return false; seen.add(k); return true; }))(
+      [...(c.mediaLibrary || []).filter(isLogoImg).map((m) => ({ ...m, category: "logo", both: undefined })),
+        ...(c.mediaLibrary || []).filter((m) => isPhotoImg(m) && /^https:\/\//.test(String(m.url || "")) && !((c.website || {}).photoOff || []).some((u) => String(u).split("?")[0] === String(m.url).split("?")[0]))
+          .map((m) => ({ url: m.url, path: String(m.path || ""), category: "photo", ...(m.subject ? { subject: m.subject } : {}), label: s(m.label, 80) })),
+        ...demoMediaLibrary(pitch, (c.website || {}).brandName || c.reviewSenderName || c.name)], null, new Set()),
+    reviews: String(c.reviews || "").slice(0, 6000), websiteIntake: { reviews: String((c.websiteIntake || {}).reviews || "").slice(0, 6000) },
+    landingPage: { ...(c.landingPage && c.landingPage.brandColor && !pitch.brand ? { brandColor: c.landingPage.brandColor } : {}),
+      people: Array.isArray((c.landingPage || {}).people) ? c.landingPage.people.slice(0, 4) : [], peopleTitle: s((c.landingPage || {}).peopleTitle, 60) },
     ...(pitch.brand || c.siteBrand ? { siteBrand: pitch.brand || c.siteBrand } : {}),
     website: { content: pitch.content || null, stock: pitch.stock || [], theme: pitch.theme || DEMO_THEME_DEFAULT, published: false,
       blocks: demoVideoBlocks(pitch, (c.website || {}).brandName || c.reviewSenderName || c.name), ...((c.website || {}).rating ? { rating: c.website.rating } : {}),
       ...(pitch.mode === "light" || pitch.mode === "dark" ? { mode: pitch.mode } : {}),
+      reviews: Array.isArray((c.website || {}).reviews) ? c.website.reviews.slice(0, 60) : [], ...(Array.isArray((c.website || {}).reviewsHidden) ? { reviewsHidden: c.website.reviewsHidden } : {}),
+      ...(Array.isArray((c.website || {}).galleryPick) ? { galleryPick: c.website.galleryPick, galleryTitle: s(c.website.galleryTitle, 60) } : {}),
       ...(c.website && typeof c.website === "object" && c.website.brandColor && !pitch.brand ? { brandColor: c.website.brandColor } : {}) },
   };
 }

@@ -54,6 +54,19 @@ ok("🔴 the editor's top line says what is on the site now", /On the website no
 ok("saving keeps the hidden photos", /photoOff:draft\.photoOff\|\|\[\],\.\.\.revPatch\(\),history:/.test(UI));
 ok("the check is owner-only and only ever fetches our own photo storage", /body\.action === "check"/.test(FN) && /supabase\\\.co\\\/storage\\\/v1\\\//.test(FN) && FN.indexOf('body.action === "check"') > FN.indexOf("Not authenticated"));
 
+// 4b. A client whose website is still the PREVIEW TO PITCH (Springbok, 2026-12-16: "its not there").
+const { pitchClientOf } = await import("../netlify/lib/demo-site.mjs");
+const pcl = pitchClientOf({ id: "c1", data: { name: "Springbok", mediaLibrary: lib, reviews: "Great care - Susie K.", websiteIntake: { reviews: paste },
+  website: { photoOff: [lib[3].url], reviews: [] }, landingPage: { people: [{ photoPath: "c/own0.jpg", name: "Dr. Brendon" }], peopleTitle: "Meet your doctor" } } }, { content: d.website.content, stock: [], theme: "editorial" });
+ok("🔴 the pitch preview shows their Assets photos (minus the hidden one)", pcl.mediaLibrary.filter((m) => m.category === "photo").map((m) => m.path).join() === "c/own0.jpg,c/own1.jpg,c/own2.jpg");
+ok("🔴 the pitch preview shows every review (typed and pasted)", reviewsOf(pcl, 60, { site: true }).length === 3);
+ok("🔴 the pitch preview has Meet the doctor", /Dr\. Brendon/.test(renderSite(pcl, "about", { base: "https://x/site/x", theme: "editorial" })) && /Meet your doctor/.test(renderSite(pcl, "about", { base: "https://x/site/x", theme: "editorial" })));
+ok("still nothing on it reaches a real lead path", pcl.leadToken === "demo" && pcl.landingSlug === "demo" && !pcl.email && !pcl.portalToken);
+ok("🔴 the Website tab shows the editor under the pitch preview card", /client\.pitchSite&&client\.pitchSite\.status==="done"&&!client\.internal&&<div id="site-editor-card"><SiteEditorCard client=\{client\} onUpdate=\{onUpdate\} pitch\/><\/div>/.test(UI));
+const pitchSave = (UI.match(/if\(pitch\)\{ const lp0=[\s\S]*?return; \}/) || [""])[0];
+ok("🔴 in that mode Save never writes words, sections or layout (they would turn the preview into an unfinished site)", /website:\{\.\.\.w,galleryPick:draft\.galleryPick/.test(pitchSave) && /photoOff:draft\.photoOff/.test(pitchSave)
+  && !/content:|layout:|blocks:|photoPick:/.test(pitchSave), pitchSave.slice(0, 80));
+
 // 5. In a browser: 1 to 4 reviews on the Reviews page sit centred (2 of 3 columns used to hug the left), every design.
 let chromium = null;
 try { ({ chromium } = (await import("node:module")).createRequire(import.meta.url)("playwright")); } catch {}
