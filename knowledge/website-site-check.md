@@ -68,3 +68,12 @@ content/layout/blocks, which would make the tab think a website exists). Tests r
 ("not their ad photos" became "their Assets photos come first"), verify-site-brand, verify-demo-host.
 LESSON: before saying "it's in the Website tab", check WHICH branch of the tab that client is on (pitch vs written site).
 
+
+## Phone only on the pitch preview (2026-12-18)
+Bryson: "for the contact section for springbok wellness phone only is selected but there is still a form people can fill out".
+Cause: `pitchClientOf` (netlify/lib/demo-site.mjs) copied `businessPhone` but not `contactWays` / `intake.how`, so
+`contactWaysOf` defaulted to "both" and the contact page rendered the form. Now only the CHOICE travels (`contactWays`, and
+`intake: {how:"call"}` when it is call), never a booking link. `pitchWriterOf` carries it too, so a rebuilt preview's copy
+gets CALL_ONLY_RULE. Render-time `callOnlyDeep` already scrubs old copy once `isCallOnly` is true. Pinned in
+verify-website-reviews-sources (4 designs). Lesson: any new per-client setting the website reads must be added to
+`pitchClientOf` too, or a client still on the preview never sees it.

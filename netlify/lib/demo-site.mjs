@@ -107,7 +107,9 @@ export function pitchWriterOf(clientData) {
   return { name: c.name, reviewSenderName: c.reviewSenderName || c.dba, website: { brandName: (c.website || {}).brandName }, niche: c.niche, services: c.services, brandVoice: c.brandVoice || {},
     campaignSetup: { serviceArea: (c.campaignSetup || {}).serviceArea, targetLocations: (c.campaignSetup || {}).targetLocations,
       mainOffer: (c.campaignSetup || {}).mainOffer, services: (c.campaignSetup || {}).services },
-    websiteIntake: c.websiteIntake || {}, researchFacts: s(c.researchFacts, 600) };
+    websiteIntake: c.websiteIntake || {}, researchFacts: s(c.researchFacts, 600),
+    businessPhone: s(c.businessPhone || c.phone, 30), ...(["phone", "form", "both"].includes(c.contactWays) ? { contactWays: c.contactWays } : {}),
+    ...(c.intake && c.intake.how === "call" ? { intake: { how: "call" } } : {}) };
 }
 // What the RENDERER sees: a client-shaped record with nothing that could reach a real lead path.
 export function pitchClientOf(row, pitch = {}) {
@@ -118,6 +120,11 @@ export function pitchClientOf(row, pitch = {}) {
     name: s((c.website || {}).brandName, 80) || s(c.reviewSenderName, 80) || s(c.dba, 80) || s(c.name, 80), niche: s(c.niche, 60), services: s(c.services, 400),
     businessPhone: s(c.businessPhone || c.phone, 30), businessAddress: s(c.businessAddress, 160),
     campaignSetup: { serviceArea: s(cs.serviceArea || cs.targetLocations, 160) },
+    // 🔴 HOW THEY WANT TO BE REACHED (Bryson, 2026-12-18, Springbok's contact page: "phone only is selected but there is
+    // still a form people can fill out"). The preview copied the phone but not the choice, so it fell back to the form.
+    // Only the choice travels, never a booking link or any other way in.
+    ...(["phone", "form", "both"].includes(c.contactWays) ? { contactWays: c.contactWays } : {}),
+    ...(c.intake && c.intake.how === "call" ? { intake: { how: "call" } } : {}),
     leadToken: "demo", landingSlug: "demo", ...(c.gbpStats ? { gbpStats: c.gbpStats } : {}),
     // 🔴 THEIR BRAND, which the first version dropped: the Brand kit, any colour set by hand, their logo, and what
     // was read off their current website. A pitch in BoldLine's colours sells the wrong thing.
