@@ -13,6 +13,12 @@ verified: 2026-12-17
 role ("our massage therapists", "our chiropractor", "the doctor"). Only the business name and place names.
 Written without dashes on purpose (a model mirrors the style it's given).
 
+## Exception (same evening, 2026-12-17)
+"for the specific pricing like the table massages use the actual names of the massage therapists so Josue and Melanie".
+A service the facts tie to named people names them in THAT service's description, next to its prices. Everywhere else,
+roles. The writer can only do this if the names are in the facts, so the services list should say who does what
+(e.g. "Table massage with Josue or Melanie, 50 min $65, 60 min $80").
+
 ## Where it is injected
 - `buildPrompt` in netlify/functions/site-build-background.mjs (site build, pitch preview via pitchWriterOf, extra pages via pagePrompt, Write it for me)
 - `siteAISystem` in netlify/lib/site-ai.mjs, with an exception for a name he types to the chat or one already in a team section

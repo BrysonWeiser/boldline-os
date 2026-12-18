@@ -151,7 +151,9 @@ export function pitchClientOf(row, pitch = {}) {
     website: { content: pitch.content || null, stock: pitch.stock || [], theme: pitch.theme || DEMO_THEME_DEFAULT, published: false,
       blocks: demoVideoBlocks(pitch, (c.website || {}).brandName || c.reviewSenderName || c.name), ...((c.website || {}).rating ? { rating: c.website.rating } : {}),
       ...(pitch.mode === "light" || pitch.mode === "dark" ? { mode: pitch.mode } : {}),
-      reviews: Array.isArray((c.website || {}).reviews) ? c.website.reviews.slice(0, 60) : [], ...((c.website || {}).reviewMode === "recent" ? { reviewMode: "recent" } : {}), ...(Array.isArray((c.website || {}).reviewsHidden) ? { reviewsHidden: c.website.reviewsHidden } : {}),
+      reviews: Array.isArray((c.website || {}).reviews) ? c.website.reviews.slice(0, 60) : [], ...((c.website || {}).reviewMode === "recent" ? { reviewMode: "recent" } : {}),
+      // The photo he picked for a spot (top of the home page, next to the story, About), their own or a free stock one.
+      photoPick: Object.fromEntries(["hero", "story", "about"].map((k) => [k, String(((c.website || {}).photoPick || {})[k] || "")]).filter(([, u]) => /^https:\/\/[^\s"<>]+$/.test(u))), ...(Array.isArray((c.website || {}).reviewsHidden) ? { reviewsHidden: c.website.reviewsHidden } : {}),
       ...(Array.isArray((c.website || {}).galleryPick) ? { galleryPick: c.website.galleryPick, galleryTitle: s(c.website.galleryTitle, 60) } : {}),
       ...(c.website && typeof c.website === "object" && c.website.brandColor && !pitch.brand ? { brandColor: c.website.brandColor } : {}) },
   };

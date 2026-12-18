@@ -265,7 +265,8 @@ function photosFor(cl) {
   // WORK (the hero, the services tiles, the scroll scenes) walk this list in order and wrap around it, so a headshot of the
   // doctor or a photo of the front desk used to turn up as a service tile whenever they had few work photos. Their work
   // comes first, then the background photos, and only then their building and their team. Those two still lead the About
-  // page, the story and Meet the doctor (photoPicks, sitePeopleOf), and the building sits on the Contact page.
+  // page, the story and Meet the doctor (photoPicks, sitePeopleOf). The Contact page has no photo: just the way to reach
+  // them and the map (Bryson, 2026-12-17: "in the contact tab there isnt a need for the picture").
   const work = own.filter((p) => p.subject !== "place" && p.subject !== "team"), later = own.filter((p) => p.subject === "place" || p.subject === "team");
   return work.concat(stock, later).filter((p) => !seen.has(key(p.url)) && seen.add(key(p.url)));
 }
@@ -1303,7 +1304,8 @@ export const PHOTO_SPOTS = [["hero", "Top of the home page"], ["story", "Next to
 export function photoPicks(cl, photos) {
   const pk = (cl && cl.website && cl.website.photoPick) || {};
   const out = {};
-  PHOTO_SPOTS.forEach(([k]) => { const p = photos.find((x) => x.url === httpsUrl(pk[k])); if (p) out[k] = p; });
+  // A pick is stored as the photo's own address; their own photos are shown through the resizer, so match either.
+  PHOTO_SPOTS.forEach(([k]) => { const u = httpsUrl(pk[k]), p = u && photos.find((x) => x.url === u || x.raw === u); if (p) out[k] = p; });
   // Nothing picked by hand: the About page and the story lead with the team, then the building (KB photo-subjects).
   const of = (...kinds) => kinds.map((k) => photos.find((x) => x.own && x.subject === k)).find(Boolean);
   if (!out.about) { const p = of("team", "place", "customers"); if (p) out.about = p; }
@@ -1458,7 +1460,10 @@ export const galleryPhotosOf = (cl, photos, used) => {
   const own = (photos || []).filter((p) => p.own);
   const pick = cl && cl.website && Array.isArray(cl.website.galleryPick) ? cl.website.galleryPick : null;
   if (pick) { const byRaw = (u) => own.find((p) => p.raw === u || p.url === u); return [...new Set(pick)].map(byRaw).filter(Boolean).slice(0, 18); }
-  return own.filter((p) => !(used && used.has(p.url))).slice(0, 18);
+  // 🔴 Never the owner or the team (Bryson, 2026-12-17, Springbok's "Take a look": "having the owner doesnt make sense"). A
+  // gallery shows the work and the place; people belong on About and in Meet the doctor (sitePeopleOf). He can still add
+  // one by hand with the gallery picker.
+  return own.filter((p) => p.subject !== "team" && !(used && used.has(p.url))).slice(0, 18);
 };
 function workGallery(cl, C, photos0) {
   const list = galleryPhotosOf(cl, photos0, C.used);
@@ -1550,8 +1555,6 @@ function contactBody(theme, cl, C, base) {
   // (contactWays) or "main buttons call" (intake.how). Either one, with a number to call, and the form is replaced by a
   // big call button. KB landing-contact-ways.
   const callOnly = !contactWaysOf(cl).form || (intakeOf(cl).how === "call" && !!phone);
-  // Their building, office or tools, where people are working out how to find them (the Contact page), when they have one.
-  const placePh = ((p) => p ? markPh(C, p) : null)(photosFor(cl).find((x) => x.own && x.subject === "place" && !(C.used && C.used.has(x.url))));
   const map = addr ? `<iframe class="map rv" loading="lazy" title="Map" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(addr)}&amp;output=embed"></iframe>` : "";
   return `${pageHero(theme, C.cta.headline, C.cta.sub, "Contact", C.pagePh)}
 <section class="sec" style="padding-top:20px"><div class="wrap split" style="align-items:start">
@@ -1563,7 +1566,7 @@ ${isHealth(cl) ? "" : `<label>How can we help?<textarea name="msg" rows="4"></te
 <p class="err" role="alert"></p><button class="btn" type="submit">${esc(C.cta.send)}</button></form>
 <div class="thanks" id="sthx"><h3 class="disp" style="font-size:30px">Thanks, we got it.</h3><p style="color:var(--mute);margin-top:8px">We'll be in touch shortly.</p></div></div>`}
 <div><dl class="info rv d1">${phone ? `<dt>Call</dt><dd><a href="tel:${esc(digits(phone))}">${esc(phone)}</a></dd>` : ""}${email ? `<dt>Email</dt><dd><a href="mailto:${esc(email)}">${esc(email)}</a></dd>` : ""}${payLinkOf(cl) ? `<dt>Pay</dt><dd><a href="${esc(payLinkOf(cl))}" target="_blank" rel="noopener">Pay online</a></dd>` : ""}${addr ? `<dt>Visit</dt><dd>${esc(addr)}</dd>` : ""}${hours ? `<dt>Hours</dt><dd>${esc(hours)}</dd>` : ""}${C.area ? `<dt>Service area</dt><dd>${esc(C.area)}</dd>` : ""}</dl>
-${placePh ? `<div style="margin-top:30px">${photoBlock(placePh, "4/3")}</div>` : ""}${map ? `<div style="margin-top:30px">${map}</div>` : ""}</div></div></section>`;
+${map ? `<div style="margin-top:30px">${map}</div>` : ""}</div></div></section>`;
 }
 
 // The Book page (./booking.mjs): tap a package, pick a day and an open time, then where and who. The

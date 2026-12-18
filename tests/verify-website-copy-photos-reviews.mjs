@@ -24,6 +24,7 @@ const spa = { name: "Springbok Wellness", niche: "massage and chiropractic", not
 // 1. No staff names, in every writer.
 ok("🔴 the rule names the role, never the person (his own example)", /our massage therapists/.test(NO_NAMES_RULE) && /owner included/.test(NO_NAMES_RULE) && !/[—–]/.test(NO_NAMES_RULE));
 ok("🔴 the website builder is told", buildPrompt(spa).includes(NO_NAMES_RULE));
+ok("🔴 but a service tied to named people names them on its own price line, nowhere else (2026-12-17, Table Massage)", /Josue or Melanie\), name them in that service's own description, next to its prices/.test(NO_NAMES_RULE) && /Everywhere else[^.]*still use the role/.test(NO_NAMES_RULE));
 ok("🔴 the pitch preview writer is told (it uses the same prompt)", buildPrompt(pitchWriterOf(spa)).includes(NO_NAMES_RULE));
 ok("🔴 the AI website editor is told", siteAISystem({ name: "X" }, { draft: { content: {} }, photos: [], layout: [] }).includes(NO_NAMES_RULE));
 ok("🔴 the landing page writer is told", /\$\{AREA_RULE\}\n\$\{NO_NAMES_RULE\}/.test(R("netlify/functions/generate-landing.mjs")));
@@ -52,10 +53,29 @@ for (const th of ["showcase", "cinematic", "editorial", "aurora"]) {
   const cl = { ...d, mediaLibrary: lib, businessAddress: "1 Main St", website: { ...d.website, theme: th } };
   const at = (sub) => (siteCheck(cl, { theme: th }).photos.find((p) => p.subject === sub) || { pages: [] }).pages;
   ok(`🔴 ${th}: the team photo is never a services tile`, !at("team").includes("Services"), at("team").join());
-  ok(`${th}: the building is on the Contact page`, at("place").includes("Contact"), at("place").join());
+  const cBody = renderSite(cl, "contact", { base: "https://x/site/x", theme: th }).replace(/<head>[\s\S]*?<\/head>/, "");
+  const shown = (cBody.match(/c\/p[0-9]\.jpg/g) || []).length;
+  ok(`🔴 ${th}: the Contact page has no photo of theirs, just the way in and the map (2026-12-17: "there isnt a need for the picture")`, th === "cinematic" ? shown <= 1 : shown === 0, String(shown));
   ok(`${th}: the team still leads the About page`, at("team").includes("About"), at("team").join());
 }
 ok("he can say what a photo shows right in the website editor", /setSubject\(m,e\.target\.value\)/.test(UI) && /action=use&token=/.test(UI.slice(UI.indexOf("const setSubject"), UI.indexOf("const setSubject") + 600)));
+
+// 3b. Springbok's home page, 2026-12-17: "this needs a more appropriate photo ... dont forget we can use stock non copy right
+// photos" and "for the have a look section having the owner doesnt make sense".
+const { galleryPhotosOf } = await import("../netlify/lib/site-render.mjs");
+const gal = galleryPhotosOf({ website: {} }, [{ url: "a", own: true, subject: "team" }, { url: "b", own: true, subject: "place" }, { url: "c", own: true, subject: "" }, { url: "s", own: false }], new Set());
+ok("🔴 the photo gallery never shows the owner or the team by itself (and never stock)", gal.map((p) => p.url).join() === "b,c", gal.map((p) => p.url).join());
+ok("he can still add one by hand", galleryPhotosOf({ website: { galleryPick: ["a"] } }, [{ url: "a", own: true, subject: "team" }], new Set()).length === 1);
+const stockU = "https://images.pexels.com/photos/1/care.jpeg", ownU = lib[1].url;
+for (const [k, u, label] of [["story", stockU, "a free stock photo"], ["story", ownU, "their own photo"]]) {
+  const cl = { ...d, mediaLibrary: lib, website: { ...d.website, theme: "editorial", stock: [{ url: stockU, alt: "care" }], photoPick: { [k]: u } } };
+  const h = renderSite(cl, "home", { base: "https://x/site/x", theme: "editorial" });
+  const story = h.slice(h.indexOf('class="sec"', h.indexOf(d.website.content.about && d.website.content.about.headline ? "" : "")));
+  ok(`🔴 the photo he picks next to the story is used: ${label}`, h.includes(u.split("/").pop()), k);
+}
+const pcp = pitchClientOf({ id: "c", data: { name: "S", website: { photoPick: { story: stockU, hero: "javascript:x", about: "" } } } }, {});
+ok("🔴 the pitch preview uses the photo he picked for each spot (only real https addresses)", pcp.website.photoPick.story === stockU && !("hero" in pcp.website.photoPick) && !("about" in pcp.website.photoPick));
+ok("the spot pickers show on the pitch preview's editor too, with the preview's free stock photos", /\{<><div style=\{\{fontSize:12\.5,fontWeight:800,color:C\.text,marginBottom:6\}\}>Choose the photo for each spot/.test(UI) && /\(pitch&&pc\?\[\.\.\.demoPhotosToLibrary\(pc\.media\|\|\[\]\)/.test(UI) && /photoPick:draft\.photoPick\|\|\{\}\}; \}/.test(UI));
 
 // 4. Reviews: the ones he picks, or the most recent.
 const google = { list: [{ name: "Old O.", text: "An older review that was lovely to read", stars: 5, at: "2026-01-01T00:00:00Z" }, { name: "New N.", text: "The newest review, came in this week", stars: 5, at: "2026-12-10T00:00:00Z" }] };
