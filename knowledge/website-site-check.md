@@ -77,3 +77,10 @@ Cause: `pitchClientOf` (netlify/lib/demo-site.mjs) copied `businessPhone` but no
 gets CALL_ONLY_RULE. Render-time `callOnlyDeep` already scrubs old copy once `isCallOnly` is true. Pinned in
 verify-website-reviews-sources (4 designs). Lesson: any new per-client setting the website reads must be added to
 `pitchClientOf` too, or a client still on the preview never sees it.
+
+## Photos placed by what they show (2026-12-17)
+Bryson: "make sure the photos are used appropriately". `photosFor` now orders their work photos, then stock, then place
+and team photos, so the spots that walk the list (hero, services tiles, scroll scenes) never show a headshot or the front
+desk while anything else exists. About / story / Meet the doctor still take team and place (photoPicks). The Contact page
+shows their building/place photo above the map. Each photo card in the editor's Photos tab now has a "Shows:" picker
+(same save as Assets). Pinned in verify-website-copy-photos-reviews (4 designs).

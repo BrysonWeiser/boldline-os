@@ -79,6 +79,9 @@ export function reviewsFrom(places) {
   })).filter((r) => r.name && r.stars >= 4 && r.text.length >= 20);
 }
 
+// The same reviews with the day each was posted, for a website set to show the most recent (KB website-reviews-mode).
+export const datedReviewsFrom = (places) => (places || []).map((r) => ({ r, d: reviewsFrom([r])[0] })).filter((x) => x.d).map((x) => ({ ...x.d, at: s(x.r.publishTime) }));
+
 // ── Their Google listing ─────────────────────────────────────────────────────
 const KEY = () => s(process.env.GOOGLE_PLACES_API_KEY);
 const DETAIL_FIELDS = "id,displayName,formattedAddress,nationalPhoneNumber,websiteUri,regularOpeningHours.weekdayDescriptions,rating,userRatingCount,reviews,googleMapsUri,businessStatus";
@@ -120,7 +123,7 @@ export async function googleListing(cl, { fetchImpl = fetch, key = KEY() } = {})
     id: d.id || hit.id, name: s(d.displayName && d.displayName.text), address: s(d.formattedAddress), phone: s(d.nationalPhoneNumber), website: s(d.websiteUri),
     rating: typeof d.rating === "number" ? d.rating : null, count: Number(d.userRatingCount || 0), mapsUrl: /^https:\/\//.test(s(d.googleMapsUri)) ? s(d.googleMapsUri) : "",
     writeUrl: `https://search.google.com/local/writereview?placeid=${encodeURIComponent(d.id || hit.id)}`,
-  }, hours: hoursText(d.regularOpeningHours && d.regularOpeningHours.weekdayDescriptions), reviews: reviewsFrom(d.reviews) };
+  }, hours: hoursText(d.regularOpeningHours && d.regularOpeningHours.weekdayDescriptions), reviews: reviewsFrom(d.reviews), dated: datedReviewsFrom(d.reviews) };
 }
 
 // ── Their current website: the services, read by the AI ──────────────────────

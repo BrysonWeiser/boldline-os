@@ -261,7 +261,13 @@ function photosFor(cl) {
     .map((p, i) => ({ p, i })).sort((a, b) => (rank[a.p.subject] - rank[b.p.subject]) || (a.i - b.i)).map((x) => x.p);
   const stock = (((cl && cl.website && cl.website.stock) || [])).filter((s) => s && httpsUrl(s.url)).map((s) => ({ url: httpsUrl(s.url), alt: clean(s.alt || "", 80), own: false }));
   const seen = new Set(), key = (u) => String(u).split("?")[0];
-  return own.concat(stock).filter((p) => !seen.has(key(p.url)) && seen.add(key(p.url)));
+  // 🔴 EACH PHOTO WHERE IT FITS (Bryson, 2026-12-17: "make sure the photos are used appropriately"). The spots that show the
+  // WORK (the hero, the services tiles, the scroll scenes) walk this list in order and wrap around it, so a headshot of the
+  // doctor or a photo of the front desk used to turn up as a service tile whenever they had few work photos. Their work
+  // comes first, then the background photos, and only then their building and their team. Those two still lead the About
+  // page, the story and Meet the doctor (photoPicks, sitePeopleOf), and the building sits on the Contact page.
+  const work = own.filter((p) => p.subject !== "place" && p.subject !== "team"), later = own.filter((p) => p.subject === "place" || p.subject === "team");
+  return work.concat(stock, later).filter((p) => !seen.has(key(p.url)) && seen.add(key(p.url)));
 }
 // 🔴 NO PHOTO TWICE ON A PAGE (Bryson, 2026-12-14: "if and when we have to use stock images lets try to use all different
 // images that way it doesnt repeat"). Each spot on a page takes the next photo that page has not shown yet; when every
@@ -1544,6 +1550,8 @@ function contactBody(theme, cl, C, base) {
   // (contactWays) or "main buttons call" (intake.how). Either one, with a number to call, and the form is replaced by a
   // big call button. KB landing-contact-ways.
   const callOnly = !contactWaysOf(cl).form || (intakeOf(cl).how === "call" && !!phone);
+  // Their building, office or tools, where people are working out how to find them (the Contact page), when they have one.
+  const placePh = ((p) => p ? markPh(C, p) : null)(photosFor(cl).find((x) => x.own && x.subject === "place" && !(C.used && C.used.has(x.url))));
   const map = addr ? `<iframe class="map rv" loading="lazy" title="Map" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(addr)}&amp;output=embed"></iframe>` : "";
   return `${pageHero(theme, C.cta.headline, C.cta.sub, "Contact", C.pagePh)}
 <section class="sec" style="padding-top:20px"><div class="wrap split" style="align-items:start">
@@ -1555,7 +1563,7 @@ ${isHealth(cl) ? "" : `<label>How can we help?<textarea name="msg" rows="4"></te
 <p class="err" role="alert"></p><button class="btn" type="submit">${esc(C.cta.send)}</button></form>
 <div class="thanks" id="sthx"><h3 class="disp" style="font-size:30px">Thanks, we got it.</h3><p style="color:var(--mute);margin-top:8px">We'll be in touch shortly.</p></div></div>`}
 <div><dl class="info rv d1">${phone ? `<dt>Call</dt><dd><a href="tel:${esc(digits(phone))}">${esc(phone)}</a></dd>` : ""}${email ? `<dt>Email</dt><dd><a href="mailto:${esc(email)}">${esc(email)}</a></dd>` : ""}${payLinkOf(cl) ? `<dt>Pay</dt><dd><a href="${esc(payLinkOf(cl))}" target="_blank" rel="noopener">Pay online</a></dd>` : ""}${addr ? `<dt>Visit</dt><dd>${esc(addr)}</dd>` : ""}${hours ? `<dt>Hours</dt><dd>${esc(hours)}</dd>` : ""}${C.area ? `<dt>Service area</dt><dd>${esc(C.area)}</dd>` : ""}</dl>
-${map ? `<div style="margin-top:30px">${map}</div>` : ""}</div></div></section>`;
+${placePh ? `<div style="margin-top:30px">${photoBlock(placePh, "4/3")}</div>` : ""}${map ? `<div style="margin-top:30px">${map}</div>` : ""}</div></div></section>`;
 }
 
 // The Book page (./booking.mjs): tap a package, pick a day and an open time, then where and who. The

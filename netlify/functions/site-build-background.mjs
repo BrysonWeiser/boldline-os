@@ -17,6 +17,7 @@ import { humanizeDeep } from "../lib/humanize.mjs";
 import { AREA_RULE } from "../lib/service-areas.mjs";
 import { stockPhotos } from "../lib/stock-photos.mjs";
 import { isCallOnly, CALL_ONLY_RULE } from "../lib/call-only.mjs";
+import { NO_NAMES_RULE } from "../lib/no-names.mjs";
 import { brandName } from "../lib/site-render.mjs";
 import { buildLock, termsOf, exempt, extraPageAllowance } from "../lib/website-deal.mjs";
 import { slugify, RESERVED_SLUGS } from "../lib/site-render.mjs";
@@ -87,6 +88,7 @@ ${AREA_RULE}
 Never use these words or patterns: unlock, elevate, leverage, seamless, robust, game changer, cutting edge, "in today's world", "it's not just X, it's Y", "look no further".
 Don't open every line with a question.
 Never say "local businesses".
+${NO_NAMES_RULE}
 ${isCallOnly(cl) ? CALL_ONLY_RULE + "\n" : ""}${likesFact(cl) ? LIKES_RULE + "\n" : ""}
 THE MOST IMPORTANT RULE: DON'T INVENT ANYTHING
 Only state facts you were given. Do not make up years in business, numbers of customers, star ratings, awards, certifications, guarantees, prices, insurance details or reviews. If you don't know something, write around it. The "why choose us" points must come from what you were told, or be things true of any honest business in this trade that care about their customers.
