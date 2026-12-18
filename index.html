@@ -13961,6 +13961,9 @@ function SiteEditorCard({client,onUpdate,pitch}){
           <button onClick={()=>setOpen("photos")} style={seLinkBtn}>{onSite} of {allOwn.length} of their photos</button>{" · "}
           <button onClick={()=>setOpen("reviews")} style={{...seLinkBtn,color:chk.reviews?C.gold:C.amber}}>{chk.reviews} review{chk.reviews===1?"":"s"}</button>{" · "}
           <button onClick={()=>setOpen("people")} style={{...seLinkBtn,color:chk.people&&chk.people.count?C.gold:C.amber}}>{chk.people&&chk.people.count?`${chk.people.title}${chk.people.names.length?`: ${chk.people.names.join(", ")}`:""}`:`no "Meet the ${sePeopleWord(client)}" yet`}</button></>}
+        {chk&&!chk.err&&Array.isArray(chk.missing)&&(chk.missing.length
+          ?<div style={{marginTop:6,color:C.red,lineHeight:1.55}}><b>Missing from the site (it can't go live like this):</b>{chk.missing.map((m,i)=><div key={i}>{m}</div>)}</div>
+          :<div style={{marginTop:4,color:C.green}}>✓ Every service, review and story paragraph is on the site.</div>)}
       </div>
 
       {open==="ai"&&(custom?<SiteAIChat client={client} draft={draft} setDraft={setDraft}/>:<SignatureUpsell client={client}/>)}
@@ -13993,7 +13996,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
             {area?<textarea value={seGet(C0,path)} rows={2} onChange={e=>setDraft(d=>({...d,content:seSet(d.content,path,e.target.value)}))} style={{...inp,resize:"vertical"}}/>
               :<input value={seGet(C0,path)} onChange={e=>setDraft(d=>({...d,content:seSet(d.content,path,e.target.value)}))} style={inp}/>}</div>))}
         </div>))}
-        {listEd("services",[["name","Service name"],["blurb","One line"],["detail","More detail for the Services page",1]],{name:"",blurb:"",detail:""},8,"Services")}
+        {listEd("services",[["name","Service name"],["blurb","One line"],["detail","More detail for the Services page",1]],{name:"",blurb:"",detail:""},12,"Services")}
         {listEd("why",[["title","Reason"],["text","One line"]],{title:"",text:""},4,"Why choose us")}
         <div style={{marginBottom:12}}><div style={{display:"flex",alignItems:"baseline",gap:10,flexWrap:"wrap"}}><div style={lbl}>About story (a blank line starts a new paragraph)</div>
           {wBtn("about.story",async()=>{ const t=await aiText({spot:"About page: their story",current:((draft.content.about||{}).story||[]).join("\n\n"),max:1200,paragraphs:true}); setDraft(d=>({...d,content:{...d.content,about:{...(d.content.about||{}),story:t.split(/\n\s*\n/)}}})); })}</div>
@@ -14169,6 +14172,7 @@ function WebsiteTab({client,onUpdate}){
   const [msg,setMsg]=useState("");
   const [page,setPage]=useState("home");
   const [device,setDevice]=useState("desktop");
+  const [full,setFull]=useState(false);
   const [edit,setEdit]=useState(null);
   const theme=w.theme||"aurora";
   const slug=client.landingSlug||"";
@@ -14351,7 +14355,7 @@ function WebsiteTab({client,onUpdate}){
               <input value={x.blurb||""} onChange={e=>{const a=[...E.services];a[i]={...a[i],blurb:e.target.value};setEdit({...E,services:a});}} placeholder="One sentence" style={inp}/>
               <button onClick={()=>setEdit({...E,services:E.services.filter((_,j)=>j!==i)})} style={btn(false,false)}>✕</button>
             </div>))}
-          <button onClick={()=>setEdit({...E,services:[...(E.services||[]),{name:"",blurb:"",detail:""}]})} style={{...btn(false,false),marginBottom:12}}>+ Add a service</button>
+          {(E.services||[]).length<12?<button onClick={()=>setEdit({...E,services:[...(E.services||[]),{name:"",blurb:"",detail:""}]})} style={{...btn(false,false),marginBottom:12}}>+ Add a service</button>:<div style={{fontSize:11.5,color:C.textMuted,marginBottom:12}}>12 services is the most a site shows. Combine two to add another.</div>}
           {/* Meet the doctor and the reviews have their own tabs in "Edit the website" below (2026-12-15), one place each. */}
           <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:12}}>Photos, reviews and "Meet the doctor / owner" each have their own tab in <b style={{color:C.textDim}}>Edit the website</b> below.</div>
           <div style={lbl}>Hours (optional)</div>{F("hours","Mon to Fri, 8am to 6pm")}
@@ -14370,13 +14374,35 @@ function WebsiteTab({client,onUpdate}){
           {siteTabsFor(client).map(([id,label])=><button key={id} onClick={()=>setPage(id)} style={{...btn(page===id,false),padding:"7px 11px"}}>{label}</button>)}
           <span style={{marginLeft:"auto",display:"flex",gap:6}}>
             {[["desktop","Desktop"],["phone","Phone"]].map(([d,l])=><button key={d} onClick={()=>setDevice(d)} style={{...btn(device===d,false),padding:"7px 11px"}}>{l}</button>)}
+            <button onClick={()=>setFull(true)} style={{...btn(true,false),padding:"7px 11px"}}>Full screen</button>
           </span>
         </div>
         <div style={{maxWidth:device==="phone"?400:"100%",margin:"0 auto"}}>
           <SiteFrame client={client} page={page} theme={theme} height={device==="phone"?760:820} title="Website preview"/>
         </div>
       </div>
+      {full&&<SiteFullView client={client} page={page} setPage={setPage} theme={theme} device={device} setDevice={setDevice} onClose={()=>setFull(false)}/>}
     </div>);
+}
+// 🔴 FULL SCREEN, ALWAYS (Bryson, 2026-12-17: "make sure ... even after i make the preview their website I can still full
+// screen it"). The pitch card had "Open the preview"; once the preview became their website that went away with it. This
+// covers the whole OS with the same safe preview (SiteFrame: no forms, nothing real can be sent) and a Back button on top.
+function SiteFullView({client,page,setPage,theme,device,setDevice,onClose}){
+  const [h,setH]=useState(typeof window!=="undefined"?window.innerHeight:900);
+  useEffect(()=>{ const r=()=>setH(window.innerHeight); const k=(e)=>{ if(e.key==="Escape") onClose(); };
+    window.addEventListener("resize",r); window.addEventListener("keydown",k); const o=document.body.style.overflow; document.body.style.overflow="hidden";
+    return ()=>{ window.removeEventListener("resize",r); window.removeEventListener("keydown",k); document.body.style.overflow=o; }; },[]);
+  const pill=(on)=>({padding:"6px 11px",fontSize:12,fontWeight:700,borderRadius:8,border:`1px solid ${on?C.gold:C.border}`,background:on?C.goldDim:"transparent",color:on?C.gold:C.textDim,cursor:"pointer",whiteSpace:"nowrap",fontFamily:"inherit"});
+  return (<div role="dialog" aria-label="Website, full screen" style={{position:"fixed",inset:0,zIndex:9000,background:"#0b0c0e",display:"flex",flexDirection:"column"}}>
+    <div style={{height:52,flexShrink:0,display:"flex",alignItems:"center",gap:6,padding:"0 10px",borderBottom:`1px solid ${C.border}`,overflowX:"auto"}}>
+      <button onClick={onClose} style={{...pill(true),background:C.gold,color:"#0a0800",border:"none"}}>Back to the OS</button>
+      {siteTabsFor(client).map(([id,label])=><button key={id} onClick={()=>setPage(id)} style={pill(page===id)}>{label}</button>)}
+      <span style={{marginLeft:"auto",display:"flex",gap:6}}>{[["desktop","Desktop"],["phone","Phone"]].map(([d,l])=><button key={d} onClick={()=>setDevice(d)} style={pill(device===d)}>{l}</button>)}</span>
+    </div>
+    <div style={{flex:1,minHeight:0,overflow:"hidden",display:"flex",justifyContent:"center",background:device==="phone"?"#16181c":"transparent"}}>
+      <div style={{width:device==="phone"?Math.min(420,window.innerWidth):"100%"}}><SiteFrame client={client} page={page} theme={theme} height={Math.max(300,h-52)} title="Website preview, full screen"/></div>
+    </div>
+  </div>);
 }
 
 // ─── Review requests: ask a client's customers for a Google review ───────────

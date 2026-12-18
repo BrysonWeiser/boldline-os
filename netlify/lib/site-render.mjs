@@ -214,7 +214,7 @@ export function siteContent(cl) {
 // `clean` here is the area-completing one above, so every line the builder wrote passes through it.
 function contentOf(c, name, niche, area, clean) {
   const list = (a, n) => (Array.isArray(a) ? a : []).slice(0, n);
-  const services = list(c.services, 8).map((s) => ({ name: clean(s && s.name, 60), blurb: clean(s && s.blurb, 180), detail: clean(s && s.detail, 600) })).filter((s) => s.name);
+  const services = list(c.services, SERVICES_MAX).map((s) => ({ name: clean(s && s.name, 60), blurb: clean(s && s.blurb, 180), detail: clean(s && s.detail, 600) })).filter((s) => s.name);
   return {
     name,
     niche,
@@ -1010,6 +1010,10 @@ requestAnimationFrame(function(t){fr(t);c.classList.add('on');});}
 // that only a modern build tool understands.
 // A refresh always opens at the top (Bryson, 2026-11-04: "When I refresh it starts here make sure it starts at the top");
 // a link to a section (#s2) still lands on it.
+// 🔴 NOTHING STAYS HIDDEN (Bryson, 2026-12-17, a preview that showed only the header while scrolled halfway down). Content
+// fades in when the browser reports it on screen; if that report never comes (a frame that started hidden, a very tall
+// block that can never be 12% visible, a smooth-scroll quirk), rvUpd shows everything that has reached the screen on
+// the next scroll, from 1.2s after load. Pinned in a browser with the report switched off: verify-site-everything-shown.
 function motionScript(cl, recipe) {
   const M = JSON.stringify({ e: recipe.entrance, m: recipe.marquee, c: !!recipe.cursor }).replace(/</g, "\\u003c");
   return `(function(){var d=document,h=d.documentElement;h.classList.add('js');
@@ -1025,6 +1029,7 @@ function cl(x,a,b){return x<a?a:x>b?b:x;}
 if(!rm&&M.e==='chars'){q('.hl').forEach(function(t){t.setAttribute('aria-label',t.textContent.trim());var i=0;q('.ln>span',t).forEach(function(s){s.setAttribute('aria-hidden','true');s.innerHTML=s.textContent.split(/(\\s+)/).map(function(w){if(/^\\s+$/.test(w))return ' ';return '<span style="display:inline-block;white-space:nowrap">'+(w.match(/.[.,!?;:)]*/g)||[]).map(function(ch){return '<span class="ch" style="--i:'+(i++)+'">'+ch.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/^(.)([.,!?;:)]+)$/,'$1<span class="pn">$2</span>')+'</span>';}).join('')+'</span>';}).join('');});});}
 var io='IntersectionObserver' in window?new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});},{rootMargin:'0px 0px -8% 0px',threshold:.12}):null;
 q('.rv,.hl,.ph,.rule').forEach(function(el){if(io)io.observe(el);else el.classList.add('in');});
+var rvs=q('.rv,.hl,.ph,.rule'),rvOn=false;function rvUpd(){if(!rvOn||!rvs.length)return;var vh=innerHeight;rvs=rvs.filter(function(el){if(el.classList.contains('in'))return false;if(el.getBoundingClientRect().top<vh*.92){el.classList.add('in');return false;}return true;});}setTimeout(function(){rvOn=true;rvUpd();},1200);
 var fl=q('.fill');fl.forEach(function(p){p.innerHTML=p.textContent.trim().split(/\\s+/).map(function(w){return '<span class="w">'+w.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span> ';}).join('');});
 var sc=q('[data-scene]'),sk=q('.stk .sk'),rails=q('.rail');
 function measure(){rails.forEach(function(r){var tr=r.querySelector('.track'),on=!rm&&innerWidth>=900&&r.querySelectorAll('.rc').length>=5;r.classList.toggle('on',on);if(!on){r.style.height='';return;}var dx=Math.max(0,tr.scrollWidth-innerWidth);if(dx<innerWidth*.4){r.classList.remove('on');r.style.height='';return;}r.style.setProperty('--dx',dx);r.style.height=(innerHeight+dx)+'px';});}
@@ -1038,7 +1043,7 @@ if(k!==c.k){c.sc[c.k].classList.remove('act');c.sc[k].classList.add('act');for(v
 if(c.bar){var R=c.s.getBoundingClientRect();c.bar.style.transform='scaleX('+cl(-R.top/Math.max(1,R.height-vh),0,1).toFixed(3)+')';}});}
 var cph=q('.cn-ph');
 function phUpd(){if(rm||!cph.length||innerWidth>=900)return;var vh=innerHeight;for(var i=0;i<cph.length;i++){var r=cph[i].getBoundingClientRect();if(r.bottom<-60||r.top>vh+60)continue;cph[i].style.setProperty('--o',cl((vh-r.top)/(vh*.5),0,1).toFixed(3));}}
-function frame(){tk=false;var y=scrollY;cnUpd();phUpd();if(hd){hd.classList.toggle('solid',y>30);hd.classList.toggle('hide',y>last&&y>420);}last=y;if(pill)pill.classList.toggle('show',y>innerHeight*.6);upd();}
+function frame(){tk=false;var y=scrollY;rvUpd();cnUpd();phUpd();if(hd){hd.classList.toggle('solid',y>30);hd.classList.toggle('hide',y>last&&y>420);}last=y;if(pill)pill.classList.toggle('show',y>innerHeight*.6);upd();}
 function onScroll(){if(!tk){tk=true;requestAnimationFrame(frame);}}
 measure();frame();addEventListener('scroll',onScroll,{passive:true});addEventListener('resize',function(){measure();onScroll();});addEventListener('load',function(){measure();onScroll();});
 var mqe=d.querySelector('.marq');if(mqe&&!rm&&M.m==='velocity'){mqe.classList.add('vel');var tr=mqe.querySelector('.tr'),x=0,v=0,ly=scrollY,mv=true;
@@ -1194,6 +1199,17 @@ const marquee = (C) => {
   return `<div class="marq" aria-hidden="true"><div class="tr">${row}${row}</div></div>`;
 };
 
+// 🔴 EVERY SERVICE, EVERY TIME (Bryson, 2026-12-17: "make sure all of the services and other content is shown as well ...
+// and make a safety check to make sure it always is especially for sites that are made live"). The home page's big
+// services layouts hold three to six cards, and the heading above them counts them all ("8 ways we can help"), so the
+// rest used to be simply missing from the home page. Whatever a layout cannot hold is now listed right under it, every
+// one linking to its spot on the Services page, centred for any count. Up to SERVICES_MAX services are kept (it was 8,
+// and the ninth and on vanished from the whole site). Checked before a site goes live (siteMissing) and by
+// tests/verify-site-everything-shown.mjs.
+export const SERVICES_MAX = 12;
+const moreSvc = (C, base, shown) => { const rest = C.services.slice(shown); if (!rest.length) return "";
+  return `<div class="svm rv"><span class="svm-l">${shown ? "Also" : "Our services"}</span>${rest.map((s, j) => `<a href="${esc(href(base, "services"))}#s${shown + j + 1}" data-page="services">${esc(s.name)}</a>`).join("")}</div>`; };
+const SVM_CSS = `.svm{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin:28px auto 0;max-width:980px}.svm-l{font-size:13px;font-weight:600;opacity:.7;margin-right:4px}.svm a{display:inline-block;padding:9px 16px;border:1px solid currentColor;border-radius:999px;font-size:14px;line-height:1.3;color:inherit;text-decoration:none;opacity:.88;max-width:100%}.svm a:hover{opacity:1}`;
 const svcCards = (C, base, n) => `<div class="grid ${n === 4 ? "g4" : "g3"}">${C.services.slice(0, n).map((s, i) =>
   `<a class="card rv d${i % 3}" href="${esc(href(base, "services"))}#s${i + 1}" data-page="services"><span class="tick"></span><h3>${esc(s.name)}</h3><p>${esc(s.blurb)}</p></a>`).join("")}</div>`;
 
@@ -1205,15 +1221,15 @@ function servicesSection(scene, C, base, photos) {
     return `<section class="sec rail" data-scene="pin"><div class="stage"><div class="wrap">${svcHead(C)}</div><div class="track">${C.services.slice(0, 6).map((s, i) => {
       const ph = takePh(C, photos, i, true);
       return `<a class="rc rv d${i % 3}" href="${esc(href(base, "services"))}#s${i + 1}" data-page="services">${ph ? `<img src="${esc(ph.url)}" alt="${esc(ph.alt)}" loading="lazy" decoding="async">` : ""}<div class="rt"><h3 class="disp">${esc(s.name)}</h3><p>${esc(s.blurb)}</p></div></a>`;
-    }).join("")}</div></div></section>`;
+    }).join("")}</div></div></section>${C.services.length > 6 ? `<section class="sec" style="padding-top:0"><div class="wrap">${moreSvc(C, base, 6)}</div></section>` : ""}`;
   }
   if (scene === "stack") {
     return `<section class="sec"><div class="wrap">${svcHead(C)}<div class="stk">${C.services.slice(0, 6).map((s, i) => {
       const ph = takePh(C, photos, i, true);
       return `<article class="sk" style="--i:${i}"><div><h3 class="disp">${esc(s.name)}</h3><p>${esc(s.detail || s.blurb)}</p><div style="margin-top:24px">${linkTo(base, "services", bt(s.name.length <= 14 ? `More on ${s.name.toLowerCase()}` : "See the details"), "btn ghost")}</div></div>${photoBlock(ph, "4/3")}</article>`;
-    }).join("")}</div></div></section>`;
+    }).join("")}</div>${moreSvc(C, base, 6)}</div></section>`;
   }
-  return `<section class="sec"><div class="wrap">${svcHead(C)}${svcCards(C, base, Math.min(C.services.length, C.services.length >= 4 ? 4 : 3))}</div></section>`;
+  return `<section class="sec"><div class="wrap">${svcHead(C)}${svcCards(C, base, Math.min(C.services.length, C.services.length >= 4 ? 4 : 3))}${moreSvc(C, base, Math.min(C.services.length, C.services.length >= 4 ? 4 : 3))}</div></section>`;
 }
 
 function bento(C, base, photos) {
@@ -1222,7 +1238,7 @@ function bento(C, base, photos) {
   return `<section class="sec"><div class="wrap">${svcHead(C)}<div class="bento n${list.length}">${list.map((s, i) => {
     const ph = takePh(C, photos, i, true);
     return `<a class="rv d${i % 3}${ph ? "" : " np"}" href="${esc(href(base, "services"))}#s${i + 1}" data-page="services">${ph ? `<img src="${esc(ph.url)}" alt="${esc(ph.alt)}" loading="lazy" decoding="async">` : ""}<span class="go" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12 12 4M5 4h7v7"/></svg></span><div class="bt2"><h3 class="disp">${esc(s.name)}</h3>${i < 2 ? `<p>${esc(s.blurb)}</p>` : ""}</div></a>`;
-  }).join("")}</div></div></section>`;
+  }).join("")}</div>${moreSvc(C, base, list.length)}</div></section>`;
 }
 
 const portal = (C, ph, story) => `<section class="portal" data-scene="pin"><div class="stage"><div class="pword disp" aria-hidden="true">${esc(C.name)}</div>
@@ -1414,7 +1430,7 @@ function cinemaHome(cl, C, base, photos, pk, story, built, theme, photos0) {
     if (SCENE_KEYS.includes(x.key)) {
       if (x.key === "hero") scenes.push({ label: "Scroll to explore", ph: next(), html: `<div class="top"><span class="eyebrow"><i></i>${esc(C.hero.eyebrow)}</span>${rateChip(C.rating)}</div>
 <h1 class="disp hl">${oneLine(C.hero.headline)}</h1><p class="sub">${esc(C.hero.sub)}</p><div class="go">${ctaBtn(C, base)}${linkTo(base, "services", bt(C.cta.explore), "btn ghost")}</div>` });
-      else if (x.key === "services") C.services.slice(0, 6).forEach((sv, i) => scenes.push({ ...serviceScene(C, base, sv, i, i === 0), ph: next() }));
+      else if (x.key === "services") C.services.forEach((sv, i) => scenes.push({ ...serviceScene(C, base, sv, i, i === 0), ph: next() }));
       else if (x.key === "story") scenes.push({ label: "Our story", ph: pk.story || next(), html: `<span class="eyebrow"><i></i>Our story</span><p class="lead disp">${esc(story)}</p>
 <div class="go">${linkTo(base, "about", bt("Read our story"), "btn ghost")}</div>` });
       else if (x.key === "why" && C.why.length) scenes.push({ label: "Why us", ph: next(), html: `<h2 class="disp">Why people choose ${esc(C.name)}</h2><ul class="cn-why">${C.why.map((w) => `<li><b>${esc(w.title)}</b><span>${esc(w.text)}</span></li>`).join("")}</ul>` });
@@ -1438,7 +1454,7 @@ function editorialHome(cl, C, base, photos, storyPh, story, built, theme, photos
 <div class="rule"></div><h1 class="disp hl">${lines(C.hero.headline, theme)}</h1>
 <div class="edh-row"><p class="edh-lead rv d1">${esc(C.hero.sub)}</p><div class="acts rv d2">${ctaBtn(C, base)}${linkTo(base, "services", bt(C.cta.explore), "btn ghost")}</div></div></div>
 ${ph ? `<figure class="edh-fig wrap"><div class="ph"><img src="${esc(ph.url)}" alt="${esc(ph.alt)}" fetchpriority="high"></div><figcaption>${esc(C.name)}${C.area ? `, ${esc(C.area)}` : ""}</figcaption></figure>` : ""}</section>`; },
-    services: () => { const list = C.services.slice(0, 8); if (!list.length) return "";
+    services: () => { const list = C.services; if (!list.length) return "";
       return `<section class="ed-sec"><div class="wrap"><div class="ed-sh"><h2 class="disp rv">What we do</h2><span class="rv d1">${list.length > 1 ? `${list.length} ways we can help` : "How we can help"}</span></div><div class="rule"></div>
 <div class="ed-idx">${list.map((sv, i) => { const th = pick(i + 1); return `<a class="ed-row rv${th ? "" : " np"}" href="${esc(href(base, "services"))}#s${i + 1}" data-page="services" aria-label="${esc(sv.name)}">${th ? `<img class="ed-th" src="${esc(th.url)}" alt="" loading="lazy" decoding="async">` : ""}<h3 class="disp">${esc(sv.name)}</h3><p>${esc(sv.blurb || sv.detail)}</p><span class="ed-go">${ARROW_SVG}</span></a>`; }).join("")}</div></div></section>`; },
     story: () => { const more = C.about.story.slice(1, 3).filter((x) => x && x !== story);
@@ -1666,7 +1682,38 @@ export function siteCheck(cl, opts = {}) {
   const photos = ((cl && cl.mediaLibrary) || []).filter((m) => isPhotoImg(m) && httpsUrl(m.url)).map((m) => ({ url: m.url, path: m.path || "", label: clean(m.label || "", 80),
     subject: subjectOf(m), off: off.has(key(m.url)), pages: pagesFor(cl).filter((p) => shown[key(m.url)] && shown[key(m.url)].has(p.id)).map((p) => p.label || p.id), site: sitePhoto(httpsUrl(m.url)) }));
   const P = sitePeopleOf(cl);
-  return { photos, reviews: realReviews(cl).length, people: { count: P.people.length, title: P.title, names: P.people.map((x) => x.name).filter(Boolean) } };
+  return { photos, reviews: realReviews(cl).length, people: { count: P.people.length, title: P.title, names: P.people.map((x) => x.name).filter(Boolean) }, missing: siteMissing(cl, opts) };
+}
+
+// 🔴 THE SAFETY CHECK BEFORE A SITE GOES LIVE, AND EVERY DAY AFTER (Bryson, 2026-12-17: "make sure all of the services and
+// other content is shown ... make a safety check to make sure it always is especially for sites that are made live").
+// Renders every page exactly as a visitor gets it and reads the words off them: every service (on the home page and on
+// the Services page), the About story, every review, every person in "Meet the doctor", the phone number. Anything that
+// should be there and isn't comes back as a plain sentence. Empty list = all there. Used by "Put it live" (website-deal
+// refuses to launch), the editor's "On the website now" line, and the daily site-health sweep. A blank screen while
+// scrolling can only be seen in a browser, so tests/verify-site-everything-shown.mjs drives every design and every
+// scroll effect for that before any code ships.
+const pageText = (h) => String(h || "").replace(/<head>[\s\S]*?<\/head>/i, " ").replace(/<(script|style|noscript|template)[\s\S]*?<\/\1>/gi, " ")
+  .replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;|&#160;/g, " ")
+  .replace(/\s+/g, " ").toLowerCase();
+const normT = (t) => String(t || "").replace(/\s+/g, " ").trim().toLowerCase();
+const has = (txt, needle) => { const n = normT(needle); if (!n) return true; return txt.includes(n.length > 90 ? n.slice(0, 90) : n); };
+export function siteMissing(cl, opts = {}) {
+  const base = String(opts.base || "https://check.invalid/site/x"), theme = themeOf(cl, opts.theme), out = [];
+  const pages = pagesFor(cl).filter((p) => p.id !== "blog"), txt = {};
+  for (const p of pages) { try { txt[p.id] = pageText(renderSite(cl, p.id, { base, theme })); } catch (e) { txt[p.id] = null; out.push(`The ${p.label || p.id} page doesn't open (${String(e.message || e).slice(0, 80)}).`); } }
+  const C = siteContent(cl), hidden = new Set(homeLayout(cl).filter((x) => x.hidden).map((x) => x.key));
+  if (txt.services) for (const sv of C.services) {
+    if (!has(txt.services, sv.name)) out.push(`"${sv.name}" is missing from the Services page.`);
+    else if (!has(txt.services, sv.detail || sv.blurb)) out.push(`The words for "${sv.name}" are missing from the Services page.`);
+  }
+  if (txt.home && !hidden.has("services")) { const gone = C.services.filter((sv) => !has(txt.home, sv.name)).map((sv) => sv.name); if (gone.length) out.push(`The home page leaves out ${gone.length === 1 ? "a service" : `${gone.length} services`}: ${gone.join(", ")}.`); }
+  if (txt.about) { const story = (C.about && C.about.story) || []; const gone = story.filter((para) => para && !has(txt.about, para)); if (gone.length) out.push(`${gone.length === 1 ? "A paragraph" : `${gone.length} paragraphs`} of the About story ${gone.length === 1 ? "is" : "are"} missing from the About page.`); }
+  if (txt.reviews) { const rv = realReviews(cl), gone = rv.filter((r) => !has(txt.reviews, r.text)); if (gone.length) out.push(`${gone.length} of ${rv.length} reviews ${gone.length === 1 ? "is" : "are"} missing from the Reviews page.`); }
+  if (txt.about) { const P = sitePeopleOf(cl), gone = P.people.filter((x) => x.name && !has(txt.about, x.name)).map((x) => x.name); if (gone.length) out.push(`Meet the team leaves out ${gone.join(", ")}.`); }
+  const phone = shownPhoneOf(cl);
+  if (phone && txt.contact && !has(txt.contact, phone)) out.push("Their phone number is missing from the Contact page.");
+  return out;
 }
 
 export function renderSite(cl, pageId = "home", opts = {}) {
@@ -1718,7 +1765,7 @@ export function renderSite(cl, pageId = "home", opts = {}) {
 <meta name="theme-color" content="${P.bg}">${opts.noindex ? '<meta name="robots" content="noindex">' : ""}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTS[theme]}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="${FONTS[theme]}"></noscript>
 ${fontLinks(typeOf(theme, cl).fontHrefs)}
-<style>${css(theme, P, cl, alt)}${IOS_NO_ZOOM}</style><style>${HPH_CSS}${WG_CSS}${C.bookOn ? BOOK_CSS : ""}${ba.length && page === "home" ? `.ba-sec{--ba-r:var(--r);--ba-mute:var(--mute)}${BEFORE_AFTER_CSS}` : ""}</style><script type="application/ld+json">${jsonLd(cl, C, base)}</script>${post ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: clean(post.title, 110), datePublished: post.publishAt, author: { "@type": "Organization", name: C.name }, mainEntityOfPage: canonical }).replace(/</g, "\\u003c")}</script>` : ""}</head>
+<style>${css(theme, P, cl, alt)}${IOS_NO_ZOOM}</style><style>${HPH_CSS}${WG_CSS}${SVM_CSS}${C.bookOn ? BOOK_CSS : ""}${ba.length && page === "home" ? `.ba-sec{--ba-r:var(--r);--ba-mute:var(--mute)}${BEFORE_AFTER_CSS}` : ""}</style><script type="application/ld+json">${jsonLd(cl, C, base)}</script>${post ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: clean(post.title, 110), datePublished: post.publishAt, author: { "@type": "Organization", name: C.name }, mainEntityOfPage: canonical }).replace(/</g, "\\u003c")}</script>` : ""}</head>
 <body data-theme="${theme}" data-page="${page}" data-in="${M.entrance}" data-rv="${M.reveal}" data-tx="${M.transition}">
 ${header(cl, base, page, C, pages)}
 <main>${body}</main>
