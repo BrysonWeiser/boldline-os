@@ -81,6 +81,13 @@ verify-website-reviews-sources (4 designs). Lesson: any new per-client setting t
 ## Photos placed by what they show (2026-12-17)
 Bryson: "make sure the photos are used appropriately". `photosFor` now orders their work photos, then stock, then place
 and team photos, so the spots that walk the list (hero, services tiles, scroll scenes) never show a headshot or the front
-desk while anything else exists. About / story / Meet the doctor still take team and place (photoPicks). The Contact page
-shows their building/place photo above the map. Each photo card in the editor's Photos tab now has a "Shows:" picker
-(same save as Assets). Pinned in verify-website-copy-photos-reviews (4 designs).
+desk while anything else exists. About / story / Meet the doctor still take team and place (photoPicks). A photo on the Contact page was tried and
+REMOVED the same evening (Bryson: "in the contact tab there isnt a need for the picture"): Contact is the way in + map only.
+Each photo card in the editor's Photos tab now has a "Shows:" picker (same save as Assets). Pinned in verify-website-copy-photos-reviews (4 designs).
+
+## Springbok follow-ups (2026-12-17 evening)
+- "Take a look" gallery never auto-includes team photos (the owner in a gallery "doesnt make sense"); he can still pick one by hand.
+- The photo for each spot (top of home, next to the story, About) can now be picked on the PITCH preview too, including the
+  preview's free stock photos; pitchClientOf copies website.photoPick (https only). Also fixed: a pick of their own photo
+  is matched by its original address (photos are served through the resizer, so it never matched before).
+- Service price lines may name the staff who do that service (Josue / Melanie on Table Massage); see KB no-staff-names.

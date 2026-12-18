@@ -75,8 +75,8 @@ ok("a preview of a business that takes the form still shows it", /id="sf"/.test(
 ok("only the choice travels, never a booking link", JSON.stringify(pitchClientOf(callRow({ intake: { how: "link", link: "https://book.example.com" } }), {})).indexOf("book.example.com") < 0);
 ok("the writer of the preview is told too", (await import("../netlify/lib/demo-site.mjs")).pitchWriterOf(callRow({ contactWays: "phone" }).data).contactWays === "phone");
 const pitchSave = (UI.match(/if\(pitch\)\{ const lp0=[\s\S]*?return; \}/) || [""])[0];
-ok("🔴 in that mode Save never writes words, sections or layout (they would turn the preview into an unfinished site)", /website:\{\.\.\.w,galleryPick:draft\.galleryPick/.test(pitchSave) && /photoOff:draft\.photoOff/.test(pitchSave)
-  && !/content:|layout:|blocks:|photoPick:/.test(pitchSave), pitchSave.slice(0, 80));
+ok("🔴 in that mode Save never writes words, sections or layout (they would turn the preview into an unfinished site); the photo picked for each spot is saved (2026-12-17)", /website:\{\.\.\.w,galleryPick:draft\.galleryPick/.test(pitchSave) && /photoOff:draft\.photoOff/.test(pitchSave)
+  && !/content:|layout:|blocks:/.test(pitchSave) && /photoPick:draft\.photoPick/.test(pitchSave), pitchSave.slice(0, 80));
 
 // 5. In a browser: 1 to 4 reviews on the Reviews page sit centred (2 of 3 columns used to hug the left), every design.
 let chromium = null;

@@ -13868,7 +13868,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
   const addBlock=(type)=>{ if(blocks.length>=12){ setMsg("That's the most sections a page can hold (12)."); return; } const b=seNewBlock(type); const at=lay.findIndex(x=>x.key==="cta");
     setDraft(d=>({...d,blocks:[...d.blocks,b],layout:{home:[...lay.slice(0,at<0?lay.length:at),{key:"b:"+b.id,hidden:false},...lay.slice(at<0?lay.length:at)]}})); setEditing(b.id); };
   const delBlock=(id)=>{ if(!window.confirm("Remove this section?")) return; setDraft(d=>({...d,blocks:d.blocks.filter(b=>b.id!==id),layout:{home:lay.filter(x=>x.key!=="b:"+id)}})); };
-  const photos=[...(client.mediaLibrary||[]).filter(m=>m&&(m.category==="photo"||(m.category==="logo"&&m.both))&&/^https:/.test(m.url||"")&&!offSet.has(String(m.url).split("?")[0])).map(m=>({url:m.url,own:true})),...((w.stock||[]).filter(x=>x&&/^https:/.test(x.url||"")).map(x=>({url:x.url,own:false})))];
+  const photos=[...(client.mediaLibrary||[]).filter(m=>m&&(m.category==="photo"||(m.category==="logo"&&m.both))&&/^https:/.test(m.url||"")&&!offSet.has(String(m.url).split("?")[0])).map(m=>({url:m.url,own:true})),...((w.stock||[]).filter(x=>x&&/^https:/.test(x.url||"")).map(x=>({url:x.url,own:false}))),...(pitch&&pc?[...demoPhotosToLibrary(pc.media||[]).map(m=>({url:m.url,own:true})),...(pc.stock||[]).filter(x=>x&&/^https:/.test(x.url||"")).map(x=>({url:x.url,own:false}))]:[])].filter((p,i,a)=>a.findIndex(q=>q.url===p.url)===i);
   // The reviews are only written when he changed them, so an untouched list keeps following Assets exactly as before.
   // 🔴 The reviews are only written when he changed them, compared with the list this draft STARTED from (never the live
   // record, which may have gained a review since). Removing one that came from Assets adds it to `reviewsHidden`, the only
@@ -13883,7 +13883,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
   const save=()=>{
     if(pitch){ const lp0=client.landingPage||{}, ppl=sePeopleClean(draft.people), pTitle=leNoDash(draft.peopleTitle||"").trim();
       const pplPatch=JSON.stringify(ppl)!==JSON.stringify(sePeopleClean(lp0.people||[]))||pTitle!==(lp0.peopleTitle||"")?{landingPage:{...lp0,people:ppl,peopleTitle:pTitle}}:{};
-      onUpdate&&onUpdate({...client,...pplPatch,website:{...w,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),photoOff:draft.photoOff||[],reviewMode:draft.reviewMode,...revPatch()}});
+      onUpdate&&onUpdate({...client,...pplPatch,website:{...w,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),photoOff:draft.photoOff||[],reviewMode:draft.reviewMode,photoPick:draft.photoPick,...revPatch()}});
       setMsg("✓ Saved. The preview link shows it now."); return; }
     const snap={content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsHidden:w.reviewsHidden||[],photoOff:w.photoOff||[],at:new Date().toISOString()};
     const lp0=client.landingPage||{}, ppl=sePeopleClean(draft.people), pTitle=leNoDash(draft.peopleTitle||"").trim();
@@ -13940,7 +13940,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
   preview.landingPage={...(client.landingPage||{}),people:sePeopleClean(draft.people),peopleTitle:draft.peopleTitle||""};
   if(pitch&&pc&&pc.content){ const had=new Set((client.mediaLibrary||[]).map(m=>m&&String(m.url||"").split("?")[0]));
     preview.mediaLibrary=[...(client.mediaLibrary||[]),...demoPhotosToLibrary(pc.media).filter(m=>!had.has(String(m.url).split("?")[0]))];
-    preview.website={...preview.website,content:pc.content,stock:pc.stock||[],theme:pc.theme||"showcase",...(pc.mode?{mode:pc.mode}:{}),layout:{},blocks:[],photoPick:{}}; }
+    preview.website={...preview.website,content:pc.content,stock:pc.stock||[],theme:pc.theme||"showcase",...(pc.mode?{mode:pc.mode}:{}),layout:{},blocks:[],photoPick:draft.photoPick||{}}; }
   const siteTheme=pitch?((pc&&pc.theme)||"showcase"):(w.theme||"aurora");
   previewRef.current=preview;
   const allOwn=(client.mediaLibrary||[]).filter(m=>m&&(m.category==="photo"||(m.category==="logo"&&m.both))&&/^https:/.test(m.url||""));
@@ -14007,7 +14007,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
       {open==="photos"&&<div>
         <div style={{padding:11,borderRadius:10,border:`1px solid ${C.borderAccent}`,marginBottom:14}}>
           <div style={{fontSize:12.5,fontWeight:800,color:C.text,marginBottom:3}}>Their photos ({allOwn.length})</div>
-          <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:9}}>Every photo here is on the website, and each one says where. What it shows decides where it goes: their work at the top and in the services, the team in About and Meet the doctor, the building in About and Contact. Upload more right here (they go into Assets too), or tap Hide to keep one off the website.</div>
+          <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:9}}>Every photo here is on the website, and each one says where. What it shows decides where it goes: their work at the top and in the services, the team in About and Meet the doctor, the building in About. Upload more right here (they go into Assets too), or tap Hide to keep one off the website.</div>
           <div style={{display:"flex",gap:7,flexWrap:"wrap",alignItems:"center",marginBottom:8}}>
             <select value={upSub} onChange={e=>setUpSub(e.target.value)} aria-label="What the photos show" style={{...inp,width:"auto",marginBottom:0,fontSize:12}}>{OS_PHOTO_SUBJECTS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>
             <label style={{...small(true),cursor:"pointer",padding:"8px 13px"}}>Upload photos<input type="file" accept="image/*" multiple onChange={e=>{ addPhotos(e.target.files); e.target.value=""; }} style={{display:"none"}}/></label>
@@ -14027,14 +14027,14 @@ function SiteEditorCard({client,onUpdate,pitch}){
               </div>); })}
           </div>}
         </div>
-        {!pitch&&<><div style={{fontSize:12.5,fontWeight:800,color:C.text,marginBottom:6}}>Choose the photo for each spot (optional)</div>
+        {<><div style={{fontSize:12.5,fontWeight:800,color:C.text,marginBottom:6}}>Choose the photo for each spot (optional)</div>
         {SE_SPOTS.map(([k,l])=>(<div key={k} style={{marginBottom:12}}>
           <div style={lbl}>{l}</div>
           <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:4}}>
             <button onClick={()=>setDraft(d=>({...d,photoPick:{...d.photoPick,[k]:""}}))} style={{...small(!draft.photoPick[k]),width:64,height:64,flexShrink:0,whiteSpace:"normal",lineHeight:1.2}}>Auto</button>
             {photos.map(p=><img key={p.url} src={(typeof osThumb==="function"?osThumb(p.url,160):p.url)} loading="lazy" alt="" onClick={()=>setDraft(d=>({...d,photoPick:{...d.photoPick,[k]:p.url}}))} style={{width:64,height:64,objectFit:"cover",borderRadius:8,cursor:"pointer",flexShrink:0,outline:draft.photoPick[k]===p.url?`3px solid ${C.gold}`:"none"}} title={p.own?"Your photo":"Background photo"}/>)}
           </div></div>))}
-        <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6}}>Auto uses your own photos first, then the background photos picked for the site.</div></>}
+        <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6}}>In each row their own photos come first, then free background photos that are fine to use anywhere. Auto uses their own photos first.</div></>}
         {(()=>{ const own=photos.filter(p=>p.own), gp=draft.galleryPick, setGp=(a)=>setDraft(d=>({...d,galleryPick:a}));
           const mv=(i,dir)=>{ const a=gp.slice(), j=i+dir; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; setGp(a); };
           const th=(u,on)=><img src={(typeof osThumb==="function"?osThumb(u,160):u)} loading="lazy" alt="" style={{width:64,height:64,objectFit:"cover",borderRadius:8,display:"block",flexShrink:0,outline:on?`2px solid ${C.gold}`:"none",outlineOffset:2}}/>;
