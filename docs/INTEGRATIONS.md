@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 289 task-keyed entries under `knowledge/`. They surface automatically via the
+> 290 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**289 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**290 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -1044,6 +1044,9 @@
 
 ## Websites
 
+- **[ai-photo-editing](../knowledge/ai-photo-editing.md)** &mdash; &#9989; verified &middot; 2026-12-17  
+  2026-12-17 evening. Bryson asked for AI editing of client photos/videos from examples or written instructions, "even if the company doesnt give us the best photos". Options given - Google image AI (~4c/photo), OpenAI image, Photoroom/Claid cleanup services, Replicate, or a free automatic touch-up with no AI. He picked the free touch-up, then said "i am starting to think we shouldnt do it". My advice was to skip it - a touch-up can't make a small dark room look good, and AI edits risk showing a place that isn't real (bad for a health business). Bad photos are handled by picking a stock photo per spot, hiding weak photos, and asking the client for better ones. NOT BUILT. Revisit only if he asks.  
+  <sub>*task:* decide whether the OS should edit or touch up a client's photos (AI or automatic) before they go on a website &nbsp;|&nbsp; *keywords:* ai photo editing, edit pictures, enhance photos, touch up, photoroom, claid, gemini image, openai image, replicate, bad client photos, video editing ai</sub>
 - **[demo-sites](../knowledge/demo-sites.md)** &mdash; &#9989; verified &middot; 2026-10-20  
   Built 2026-10-20 (Bryson, "i want to build it for the full website for the company im cold calling when i hop on a meeting with them that way if they like it we just need to link their payment method"; pricing "$2500 ... if they want to include the $100/month for us to host it and do everything then itll be $1500 then the monthly"). On any Lead Scout or Outreach company labelled Website or Both, "Build their demo website" writes their full 5-page site with the real builder from public research facts (stock photos), served at os.boldlinemedia.com/demo/<random token>/ with a "Preview for <name>. Not live yet." strip, a guard that stops every send, noindex + no-store, no visit count, a 3-design switcher, and a 30-day expiry (rebuild keeps the same link). "They want it" picks Monthly plan ($1,500 + $100/mo) or Buy it outright ($2,500) and creates an unsigned website-only client with the demo as their website; the agreement and payment then go out from the Website tab as usual. Outright is a fifth agreement version (WA-8, "Website Design and Purchase Agreement": no monthly, handover of files, nothing after handover is ours); once fully paid the Website tab downloads the whole site as a zip made for THEIR domain (form opens the visitor's email app, booking off, photos copied in, read-me inside).  
   <sub>*task:* build a demo website for a company before a sales meeting, show it, turn it into a client, or sell / hand over a website bought outright ($2,500, no monthly) &nbsp;|&nbsp; *keywords:* their photos, their videos, add photos or videos, demo photos, instagram photos, DemoMediaRow, mediaSign, mediaAdd, mediaRemove, demoSite.media, demo host, boldline-sites demo, demo link address, exit demo, back to the os, DemoViewer, openDemoView, demo-page.mjs, serveDemoPage, demoRedirect, BrandFixSheet, brandFromPicked, screenshot colours, cloudflare challenge, springbok colours, no website, no social media, just starting out, new business, social media link, facebook page, tiktok, normSocial, social.mjs, noContactYet, waitingForContact, mergeContact, action=contact, demoOnly, newBusiness, website demos screen, demos screen, opened signal, they opened it, recordOpen, __seen, demoOpenJS, me=1, listDemos, demo website, demo site, spec site, website before the meeting, show them their site, private link, they want it, buy it outright, bought outright, own it, buyout, $2500, handover, site files, download site files, zip, export site, mgmt own, WA-8, Purchase Agreement, demo-site.mjs, demo-site-background, DemoSiteBox, clientFromDemo, SiteFilesHandover, site-export.mjs, __mailto, researchFacts</sub>
