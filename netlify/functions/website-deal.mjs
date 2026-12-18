@@ -27,6 +27,7 @@ import { stripe, ensureCustomer, resolvePaymentMethod } from "../lib/stripe-shar
 import { WEBSITE_OFFER, GOOGLE_PROFILE } from "../lib/pricing-shared.mjs";
 import { addOnsOf } from "../lib/contract-shared.cjs";
 import { autoSendClientEmail } from "../lib/client-email-auto.mjs";
+import { siteMissing } from "../lib/site-render.mjs";
 import { promises as dnsp } from "node:dns";
 import { cleanDomain, altHost, isApex, dnsRecords, checkDomain, addNetlifyAlias, addressTaken, netlifyStatus, sitesTarget } from "../lib/site-domain.mjs";
 import {
@@ -216,6 +217,10 @@ export default async (req) => {
         if (lock) return json({ ok: false, error: lock }, 409);
         // 🔴 Bought outright is never hosted by us: the agreement says they get the files instead (WA-8, KB demo-sites).
         if (termsOf(cl).mgmt === "own") return json({ ok: false, error: "They bought it outright, so we don't host it. Download their site files on the Website tab and send them over." }, 409);
+        // 🔴 Nothing goes live with something missing (Bryson, 2026-12-17). Every page is rendered and read back first;
+        // a service, review, story paragraph, person or the phone number that should show and doesn't stops the launch.
+        { let miss = []; try { miss = siteMissing(cl, { theme: (cl.website || {}).theme }); } catch (e) { miss = [`The site couldn't be checked (${e.message}).`]; }
+          if (miss.length) return json({ ok: false, error: `Not put live, because something is missing from the site:\n${miss.map((m) => "- " + m).join("\n")}\nTell Claude what this says and it gets fixed.`, missing: miss }, 409); }
         if (exempt(cl)) { const next = await save({ launchedAt: deal.launchedAt || new Date().toISOString() }); return json({ ok: true, deal: next }); }
         // 🔴 Complete (KB complete-plan): hosting and care are inside the $500, so no care plan starts here.
         const r = completeCovered(cl) ? null : await startCarePlan(cl, api);

@@ -246,6 +246,11 @@
 [functions."site-reviews-refresh"]
   schedule = "51 15 * * *"
 
+# Every morning 9:01am Phoenix (16:01 UTC): every live client website is read back; an alert if anything is missing.
+# KB site-everything-shown.
+[functions."site-health"]
+  schedule = "1 16 * * *"
+
 # Monday 8am Phoenix (15:00 UTC, no daylight saving): this week's Google post goes up, unless Bryson held it. Every 15
 # minutes through the morning so a Google hiccup retries. Same clock as the blog and newsletter. KB google-listing.
 [functions."gbp-post-run"]
