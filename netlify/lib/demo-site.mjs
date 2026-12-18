@@ -143,6 +143,7 @@ export function pitchClientOf(row, pitch = {}) {
         ...(c.mediaLibrary || []).filter((m) => isPhotoImg(m) && /^https:\/\//.test(String(m.url || "")) && !((c.website || {}).photoOff || []).some((u) => String(u).split("?")[0] === String(m.url).split("?")[0]))
           .map((m) => ({ url: m.url, path: String(m.path || ""), category: "photo", ...(m.subject ? { subject: m.subject } : {}), label: s(m.label, 80) })),
         ...demoMediaLibrary(pitch, (c.website || {}).brandName || c.reviewSenderName || c.name)], null, new Set()),
+    ...(c.googleReviews && Array.isArray(c.googleReviews.list) ? { googleReviews: { list: c.googleReviews.list.slice(0, 12).map((r) => ({ name: s(r && r.name, 50), text: String((r && r.text) || "").slice(0, 600), stars: Number(r && r.stars) || 5, at: s(r && r.at, 40) })) } } : {}),
     reviews: String(c.reviews || "").slice(0, 6000), websiteIntake: { reviews: String((c.websiteIntake || {}).reviews || "").slice(0, 6000) },
     landingPage: { ...(c.landingPage && c.landingPage.brandColor && !pitch.brand ? { brandColor: c.landingPage.brandColor } : {}),
       people: Array.isArray((c.landingPage || {}).people) ? c.landingPage.people.slice(0, 4) : [], peopleTitle: s((c.landingPage || {}).peopleTitle, 60) },
@@ -150,7 +151,7 @@ export function pitchClientOf(row, pitch = {}) {
     website: { content: pitch.content || null, stock: pitch.stock || [], theme: pitch.theme || DEMO_THEME_DEFAULT, published: false,
       blocks: demoVideoBlocks(pitch, (c.website || {}).brandName || c.reviewSenderName || c.name), ...((c.website || {}).rating ? { rating: c.website.rating } : {}),
       ...(pitch.mode === "light" || pitch.mode === "dark" ? { mode: pitch.mode } : {}),
-      reviews: Array.isArray((c.website || {}).reviews) ? c.website.reviews.slice(0, 60) : [], ...(Array.isArray((c.website || {}).reviewsHidden) ? { reviewsHidden: c.website.reviewsHidden } : {}),
+      reviews: Array.isArray((c.website || {}).reviews) ? c.website.reviews.slice(0, 60) : [], ...((c.website || {}).reviewMode === "recent" ? { reviewMode: "recent" } : {}), ...(Array.isArray((c.website || {}).reviewsHidden) ? { reviewsHidden: c.website.reviewsHidden } : {}),
       ...(Array.isArray((c.website || {}).galleryPick) ? { galleryPick: c.website.galleryPick, galleryTitle: s(c.website.galleryTitle, 60) } : {}),
       ...(c.website && typeof c.website === "object" && c.website.brandColor && !pitch.brand ? { brandColor: c.website.brandColor } : {}) },
   };

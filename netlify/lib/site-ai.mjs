@@ -10,6 +10,7 @@
 // 🔴 So a confused or over-eager answer can, at worst, produce a draft he throws away.
 
 import { likesFact, LIKES_RULE } from "./site-likes.mjs";
+import { NO_NAMES_RULE } from "./no-names.mjs";
 
 export const SITE_AI_MODEL = "claude-opus-5-5";
 export const MAX_OPS = 20;
@@ -79,6 +80,7 @@ What you can change: the words on the site, the order of the home page sections,
 Rules for every word a customer will read:
 NEVER use a dash of any kind between words, write two sentences or use a comma. No emojis. Use contractions and write how a person talks. Avoid the phrases that make writing sound machine made: it's not just X, it's Y; in today's world; unlock, elevate, leverage, seamless, robust, game changer. Never invent facts: no years in business, awards, certifications, guarantees, numbers of customers, prices or reviews he has not given you. Keep headlines short and specific to this business. Every button says something specific to this business. Phones come first: short paragraphs.
 Never mention BoldLine anywhere on the site.
+${NO_NAMES_RULE} The one exception: a name he types to you himself, or one already in the team section, stays as it is.
 ${likesFact(cl) ? `${LIKES_RULE} When he asks for something like one of those sites, use what you know about it.\n` : ""}
 What you know about the business:
 ${[["Services they offer", ((ctx.draft.content || {}).services || []).map((s) => s && s.name).filter(Boolean).join(", ")], ["Booking packages", pk.join("; ")], ["How customers book", ((cl.intake || {}).how) || "quote form"], ["Phone", cl.businessPhone], ["Brand colours", [k.primary, k.secondary, k.accent].filter(Boolean).join(", ")], ["Fonts", [k.headingFont, k.bodyFont].filter(Boolean).join(", ")], ["Their own photos uploaded", String(ctx.photos.filter((p) => p.own).length)], ["Before and after pairs", String((cl.beforeAfter || []).length)], ["Real reviews typed in", String(((cl.website || {}).reviews || []).length)], ["Notes", String(cl.notes || "").slice(0, 600)], ["Websites he likes (direction for the feel only)", likesFact(cl) ? `\n${likesFact(cl)}` : ""]].filter(([, v]) => v && v !== "0").map(([a, b]) => `${a}: ${b}`).join("\n")}

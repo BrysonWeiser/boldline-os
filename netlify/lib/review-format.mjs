@@ -122,6 +122,16 @@ function sourceReviews(cl) {
   const pasted = pastedReviews(((c.websiteIntake && typeof c.websiteIntake === "object") ? c.websiteIntake : {}).reviews);
   return typed.concat(pasted).filter((r) => r.text).map((r) => ({ ...r, from: reviewKey(r.text) }));
 }
+// 🔴 "MOST RECENT" (Bryson, 2026-12-17: "show either specific ones the client wants shown or just the most recent ones and
+// they continuously update to the most recent ones"). website.reviewMode "recent" shows their newest Google reviews, which
+// the server refreshes every morning into cl.googleReviews (server-owned, 4 and 5 stars with words only). Until the first
+// refresh has found any, the website keeps showing the ones he picked, so the page is never left empty. KB website-reviews-mode.
+function recentReviews(cl) {
+  const g = cl && cl.googleReviews && Array.isArray(cl.googleReviews.list) ? cl.googleReviews.list : [];
+  return g.filter((r) => r && r.text).slice().sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")))
+    .map((r) => { const t = tidyReview(r.text, r.name); return { text: t.text, name: t.name, stars: Math.max(1, Math.min(5, Math.round(Number(r.stars) || 5))), at: String(r.at || "") }; })
+    .filter((r) => r.text);
+}
 function reviewsOf(cl, max = 12, opts) {
   const c = cl || {}, w = c.website || {}, site = !!(opts && opts.site), out = [], seen = new Set();
   const add = (r) => { if (!r.text) return; const k = reviewKey(r.text); if (!k || seen.has(k)) return; seen.add(k); out.push(r); };
@@ -129,6 +139,10 @@ function reviewsOf(cl, max = 12, opts) {
   const own = (Array.isArray(w.reviews) ? w.reviews : []).filter(Boolean).map((r) => { const t = tidyReview(r.text, r.name);
     return { text: t.text, name: t.name, stars: Math.max(1, Math.min(5, Math.round(Number(r.stars) || 5))), from: String(r.from || "") }; });
   const ownFrom = new Set(own.map((r) => r.from).filter(Boolean));
+  if (site && w.reviewMode === "recent") {
+    const rec = recentReviews(c);
+    if (rec.length) { rec.forEach(add); return out.slice(0, max).map((r) => ({ text: r.text, name: r.name, stars: r.stars, ...(r.at ? { at: r.at } : {}) })); }
+  }
   if (site) {
     // Before he saves the list in the website editor, Assets comes first (the order he chose for the landing page); after,
     // his saved list leads in his order. A save always writes `reviewsHidden`, even empty, which is how the two are told apart.
@@ -142,4 +156,4 @@ function reviewsOf(cl, max = 12, opts) {
   return out.slice(0, max).map((r) => ({ text: r.text, name: r.name, stars: r.stars, ...(site && r.from ? { from: r.from } : {}) }));
 }
 // REVIEW-FORMAT-MIRROR-END
-export { looksLikeName, tidyReview, parseReviewLine, reviewKey, reviewsOf, pastedReviews, sourceReviews };
+export { looksLikeName, tidyReview, parseReviewLine, reviewKey, reviewsOf, pastedReviews, sourceReviews, recentReviews };

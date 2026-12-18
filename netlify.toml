@@ -241,6 +241,11 @@
 [functions."gbp-watch"]
   schedule = "41 15 * * *"
 
+# Every morning 8:51am Phoenix (15:51 UTC, no daylight saving): websites set to show the most recent reviews get their
+# newest Google reviews. KB website-reviews-mode.
+[functions."site-reviews-refresh"]
+  schedule = "51 15 * * *"
+
 # Monday 8am Phoenix (15:00 UTC, no daylight saving): this week's Google post goes up, unless Bryson held it. Every 15
 # minutes through the morning so a Google hiccup retries. Same clock as the blog and newsletter. KB google-listing.
 [functions."gbp-post-run"]

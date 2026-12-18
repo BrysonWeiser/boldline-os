@@ -12823,8 +12823,8 @@ function ExtraPagesCard({client,onUpdate}){
 // 🔴 EDIT REQUESTS FROM THEIR PORTAL (Bryson, 2026-12-07; KB edit-requests). What kind it is, the photos, and for new
 // hours or contact details an "Apply it" that puts the change on their site and marks it done in one tap. Marking
 // goes through the server because the list is server-owned: the portal adds to it while this screen is open.
-const osSiteCall=async(body)=>{ const { data:{ session } }=await supabaseClient.auth.getSession();
-  const r=await fetch("/.netlify/functions/site",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+((session&&session.access_token)||"")},body:JSON.stringify(body)});
+const osSiteCall=async(body,fn)=>{ const { data:{ session } }=await supabaseClient.auth.getSession();
+  const r=await fetch("/.netlify/functions/"+(fn||"site"),{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+((session&&session.access_token)||"")},body:JSON.stringify(body)});
   const d=await r.json().catch(()=>({})); if(!r.ok||!d.ok) throw new Error(d.error||"That didn't work. Try again."); return d; };
 const hasWebsiteOS=(cl)=>!!(cl&&(wdAgreementLive(cl)||isWebsiteOnly(cl)||(cl.website&&cl.website.content)));
 function WebsiteRequestsCard({client,onUpdate}){
@@ -12935,7 +12935,7 @@ function BlogCard({client}){
 
 // ─── Website deal (mirror of netlify/lib/website-deal.mjs; pinned by tests/verify-website-deal.mjs) ───
 // The OS only READS cl.websiteDeal; the server owns it (SERVER_OWNED_KEYS). WD-MIRROR-START
-const SERVER_OWNED_KEYS=["websiteDeal","emailSenderStatus","customerEmailLog","emailOptOut","siteAiJob","websiteIntake","payConnect","payLog","googleLinkRequest","metaAccess","gbp","gbpDrafts","gbpLog","addOnBilling","pitchSite","siteBrand","completePrepay","siteBrandTried","portalUse","logoClean","websiteRequests"];   // emails: KB business-emails; siteAiJob: KB site-editor; websiteIntake: KB website-needs (the client writes it in the portal); pay*: KB payments-connect
+const SERVER_OWNED_KEYS=["websiteDeal","emailSenderStatus","customerEmailLog","emailOptOut","siteAiJob","websiteIntake","payConnect","payLog","googleLinkRequest","metaAccess","gbp","gbpDrafts","gbpLog","addOnBilling","pitchSite","siteBrand","completePrepay","siteBrandTried","portalUse","logoClean","websiteRequests","googleReviews"];   // emails: KB business-emails; siteAiJob: KB site-editor; websiteIntake: KB website-needs (the client writes it in the portal); pay*: KB payments-connect
 // Mirror of WEBSITE_OFFER in netlify/lib/pricing-shared.mjs (pinned by tests/verify-website-deal.mjs).
 const WEBSITE_OFFER={build:1500,care:100,pages:5,carePlanEdits:2,revisionRounds:2,extraPage:200,blogSetup:300,blogMonthly:150,blogPostsPerMonth:4,emailSetup:99,hosting:25,buyout:2500};
 const WD_DEFAULTS={price:WEBSITE_OFFER.build,plan:"full",care:WEBSITE_OFFER.care};
@@ -13662,6 +13662,16 @@ function sourceReviews(cl) {
   const pasted = pastedReviews(((c.websiteIntake && typeof c.websiteIntake === "object") ? c.websiteIntake : {}).reviews);
   return typed.concat(pasted).filter((r) => r.text).map((r) => ({ ...r, from: reviewKey(r.text) }));
 }
+// 🔴 "MOST RECENT" (Bryson, 2026-12-17: "show either specific ones the client wants shown or just the most recent ones and
+// they continuously update to the most recent ones"). website.reviewMode "recent" shows their newest Google reviews, which
+// the server refreshes every morning into cl.googleReviews (server-owned, 4 and 5 stars with words only). Until the first
+// refresh has found any, the website keeps showing the ones he picked, so the page is never left empty. KB website-reviews-mode.
+function recentReviews(cl) {
+  const g = cl && cl.googleReviews && Array.isArray(cl.googleReviews.list) ? cl.googleReviews.list : [];
+  return g.filter((r) => r && r.text).slice().sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")))
+    .map((r) => { const t = tidyReview(r.text, r.name); return { text: t.text, name: t.name, stars: Math.max(1, Math.min(5, Math.round(Number(r.stars) || 5))), at: String(r.at || "") }; })
+    .filter((r) => r.text);
+}
 function reviewsOf(cl, max = 12, opts) {
   const c = cl || {}, w = c.website || {}, site = !!(opts && opts.site), out = [], seen = new Set();
   const add = (r) => { if (!r.text) return; const k = reviewKey(r.text); if (!k || seen.has(k)) return; seen.add(k); out.push(r); };
@@ -13669,6 +13679,10 @@ function reviewsOf(cl, max = 12, opts) {
   const own = (Array.isArray(w.reviews) ? w.reviews : []).filter(Boolean).map((r) => { const t = tidyReview(r.text, r.name);
     return { text: t.text, name: t.name, stars: Math.max(1, Math.min(5, Math.round(Number(r.stars) || 5))), from: String(r.from || "") }; });
   const ownFrom = new Set(own.map((r) => r.from).filter(Boolean));
+  if (site && w.reviewMode === "recent") {
+    const rec = recentReviews(c);
+    if (rec.length) { rec.forEach(add); return out.slice(0, max).map((r) => ({ text: r.text, name: r.name, stars: r.stars, ...(r.at ? { at: r.at } : {}) })); }
+  }
   if (site) {
     // Before he saves the list in the website editor, Assets comes first (the order he chose for the landing page); after,
     // his saved list leads in his order. A save always writes `reviewsHidden`, even empty, which is how the two are told apart.
@@ -13697,7 +13711,7 @@ const seLinkBtn={padding:0,border:"none",background:"none",color:C.gold,fontSize
 // What to call the person customers will work with, from the kind of business: health gets "doctor", otherwise "owner".
 const sePeopleWord=(cl)=>/chiro|doctor|dental|dentist|clinic|medical|physio|therap|wellness|health|med ?spa|optom|vet\b|veterin|orthodon|dermat|acupunct|massage/i.test(`${(cl&&cl.niche)||""} ${(cl&&cl.name)||""}`)?"doctor":"owner";
 const seDraftOf=(w,cl)=>({content:JSON.parse(JSON.stringify(w.content||{})),layout:{home:seLayout(w)},blocks:JSON.parse(JSON.stringify(w.blocks||[])),photoPick:{...(w.photoPick||{})},
-  galleryPick:Array.isArray(w.galleryPick)?[...w.galleryPick]:null,galleryTitle:w.galleryTitle||"",reviews:seReviewsOf({...(cl||{}),website:w}),photoOff:Array.isArray(w.photoOff)?[...w.photoOff]:[],
+  galleryPick:Array.isArray(w.galleryPick)?[...w.galleryPick]:null,galleryTitle:w.galleryTitle||"",reviews:seReviewsOf({...(cl||{}),website:w}),photoOff:Array.isArray(w.photoOff)?[...w.photoOff]:[],reviewMode:w.reviewMode==="recent"?"recent":"picked",
   people:((((cl||{}).landingPage||{}).people)||[]).map(x=>({photoPath:x.photoPath||"",name:x.name||"",role:x.role||"",bio:x.bio||""})),peopleTitle:(((cl||{}).landingPage||{}).peopleTitle)||""});
 // The text fields, in the order they appear on the site.
 const SE_TEXT=[
@@ -13706,6 +13720,8 @@ const SE_TEXT=[
   ["About",[["about.headline","About page headline"]]],
   ["Search listing",[["seo.title","Title in Google"],["seo.description","Description in Google",1]]],
 ];
+// How long "Write it for me" may make each Words field, so it fits the spot it fills.
+const SE_MAX={"hero.eyebrow":50,"hero.headline":70,"hero.lineA":40,"hero.lineB":40,"hero.sub":180,"cta.button":26,"cta.explore":26,"cta.headline":70,"cta.sub":180,"cta.send":24,"about.headline":60,"seo.title":60,"seo.description":158};
 const seGet=(o,path)=>path.split(".").reduce((a,k)=>a&&a[k],o)||"";
 const seSet=(o,path,v)=>{ const [a,b]=path.split("."); return {...o,[a]:{...(o[a]||{}),[b]:v}}; };
 
@@ -13812,13 +13828,33 @@ function SiteEditorCard({client,onUpdate,pitch}){
   const [chk,setChk]=useState(null);
   const [upMsg,setUpMsg]=useState("");
   const [upSub,setUpSub]=useState("results");
-  const chkKey=JSON.stringify([draft.photoPick,draft.galleryPick,draft.photoOff,draft.layout,draft.reviews,client.mediaLibrary,client.reviews,(client.websiteIntake||{}).reviews,client.landingPage&&client.landingPage.people,client.landingPage&&client.landingPage.peopleTitle,w.theme,pc&&pc.builtAt,!!(pc&&pc.content)]);
+  const chkKey=JSON.stringify([draft.photoPick,draft.galleryPick,draft.photoOff,draft.layout,draft.reviews,draft.reviewMode,client.googleReviews,client.mediaLibrary,client.reviews,(client.websiteIntake||{}).reviews,client.landingPage&&client.landingPage.people,client.landingPage&&client.landingPage.peopleTitle,w.theme,pc&&pc.builtAt,!!(pc&&pc.content)]);
   const previewRef=useRef(null);
   useEffect(()=>{ let gone=false; const t=setTimeout(async()=>{ try{ const d=await (pitch&&!(previewRef.current&&previewRef.current.website&&previewRef.current.website.content)?Promise.resolve(null):osSiteCall({action:"check",client:previewRef.current,theme:previewRef.current.website.theme||"aurora"})); if(!gone&&d) setChk(d); }catch(e){ if(!gone) setChk({err:e.message}); } },700);
     return ()=>{ gone=true; clearTimeout(t); }; },[chkKey]); // eslint-disable-line
   const addPhotos=async(files)=>{ const list=[...(files||[])].filter(f=>/^image\//.test(f.type||"")); if(!list.length) return; let lib=null, n=0;
     for(const f of list){ setUpMsg(`Uploading ${n+1} of ${list.length}…`); try{ const r=await bkUpload(latest.current,f,"photo",{subject:upSub}); lib=r.mediaLibrary||lib; n++; }catch(e){ setUpMsg(`${f.name}: ${e.message}`); } }
     if(lib){ onUpdate&&onUpdate({...latest.current,mediaLibrary:lib}); setUpMsg(`✓ ${n} photo${n===1?"":"s"} added. They're in Assets too, and on the website now.`); } };
+  // What a photo shows decides where it goes (work in the top and the services tiles, the team in About and Meet the
+  // doctor, the building in About and Contact), so he can fix it right here. Same save as the Assets tab's "Shows:".
+  const setSubject=async(m,subject)=>{ if(!m.path||!latest.current.portalToken) return; setUpMsg("Saving…");
+    try{ const r=await fetch(`/.netlify/functions/media?action=use&token=${encodeURIComponent(latest.current.portalToken)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:m.path,use:m.both?"both":"photo",subject})});
+      const d=await r.json().catch(()=>({})); if(!r.ok||!d.ok) throw new Error(d.error||"That did not save. Try again.");
+      onUpdate&&onUpdate({...latest.current,mediaLibrary:d.mediaLibrary||latest.current.mediaLibrary}); setUpMsg("✓ Saved. The photo moves to where it fits."); }catch(e){ setUpMsg(e.message||"That did not save. Try again."); } };
+  // "Write it for me" (KB site-write): the AI writes one spot, it lands in the DRAFT and the preview, and Save is still his.
+  // Same rules as the website builder: his facts only, no dashes, and no staff names. Never reviews.
+  const [wb,setWb]=useState(""); const [wErr,setWErr]=useState({});
+  const aiRun=async(key,fn)=>{ if(wb) return; setWb(key); setWErr(e=>({...e,[key]:""}));
+    try{ await fn(); }catch(e){ setWErr(x=>({...x,[key]:e.message||"That didn't work. Try again."})); } finally{ setWb(""); } };
+  // "Most recent" reviews (KB website-reviews-mode): the server reads Google now and keeps the list on the record.
+  const [revBusy,setRevBusy]=useState(false); const [revErr,setRevErr]=useState("");
+  const checkGoogle=async()=>{ setRevBusy(true); setRevErr("");
+    try{ const d=await osSiteCall({action:"recent-reviews",clientId:client.id},"site-tools"); onUpdate&&onUpdate({...latest.current,googleReviews:d.googleReviews}); if(!((d.googleReviews||{}).list||[]).length) setRevErr("Google has no 4 or 5 star reviews with words for them yet."); }
+    catch(e){ setRevErr(e.message); } finally{ setRevBusy(false); } };
+  const aiText=async(req)=>(await osSiteCall({action:"write",clientId:client.id,...req},"site-tools")).text;
+  const wBtn=(key,run,label)=>(<span style={{display:"inline-flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
+    <button onClick={()=>aiRun(key,run)} disabled={!!wb} style={{...seLinkBtn,fontSize:11,opacity:wb&&wb!==key?.45:1}}>{wb===key?"Writing…":(label||"Write it for me")}</button>
+    {wErr[key]&&<span style={{fontSize:10.5,color:C.amber}}>{wErr[key]}</span>}</span>);
   const offSet=new Set((draft.photoOff||[]).map(u=>String(u).split("?")[0]));
   const togglePhotoOff=(u)=>{ const k=String(u).split("?")[0]; setDraft(d=>{ const cur=(d.photoOff||[]).filter(x=>String(x).split("?")[0]!==k); return {...d,photoOff:offSet.has(k)?cur:[...cur,u]}; }); };
   const C0=draft.content||{};
@@ -13847,12 +13883,12 @@ function SiteEditorCard({client,onUpdate,pitch}){
   const save=()=>{
     if(pitch){ const lp0=client.landingPage||{}, ppl=sePeopleClean(draft.people), pTitle=leNoDash(draft.peopleTitle||"").trim();
       const pplPatch=JSON.stringify(ppl)!==JSON.stringify(sePeopleClean(lp0.people||[]))||pTitle!==(lp0.peopleTitle||"")?{landingPage:{...lp0,people:ppl,peopleTitle:pTitle}}:{};
-      onUpdate&&onUpdate({...client,...pplPatch,website:{...w,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),photoOff:draft.photoOff||[],...revPatch()}});
+      onUpdate&&onUpdate({...client,...pplPatch,website:{...w,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),photoOff:draft.photoOff||[],reviewMode:draft.reviewMode,...revPatch()}});
       setMsg("✓ Saved. The preview link shows it now."); return; }
     const snap={content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsHidden:w.reviewsHidden||[],photoOff:w.photoOff||[],at:new Date().toISOString()};
     const lp0=client.landingPage||{}, ppl=sePeopleClean(draft.people), pTitle=leNoDash(draft.peopleTitle||"").trim();
     const pplPatch=JSON.stringify(ppl)!==JSON.stringify(sePeopleClean(lp0.people||[]))||pTitle!==(lp0.peopleTitle||"")?{landingPage:{...lp0,people:ppl,peopleTitle:pTitle}}:{};
-    onUpdate&&onUpdate({...client,...pplPatch,website:{...w,content:siteDeDash(draft.content),layout:draft.layout,blocks:seDeDashBlocks(draft.blocks),photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),photoOff:draft.photoOff||[],...revPatch(),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
+    onUpdate&&onUpdate({...client,...pplPatch,website:{...w,content:siteDeDash(draft.content),layout:draft.layout,blocks:seDeDashBlocks(draft.blocks),photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),reviewMode:draft.reviewMode,photoOff:draft.photoOff||[],...revPatch(),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
     setMsg(w.published?"✓ Saved. It's on the live site now.":"✓ Saved.");
   };
   const undo=()=>{ const h=(w.history||[])[0]; if(!h) return; if(!window.confirm("Put the website back the way it was before the last save?")) return;
@@ -13868,7 +13904,11 @@ function SiteEditorCard({client,onUpdate,pitch}){
           {fields.map(([f,ph,area])=>area
             ?<textarea key={f} value={(typeof it==="string"?it:it[f])||""} rows={3} placeholder={ph} onChange={e=>setDraft(d=>({...d,content:{...d.content,[key]:arr.map((x,j)=>j===i?(typeof x==="string"?e.target.value:{...x,[f]:e.target.value}):x)}}))} style={{...inp,resize:"vertical"}}/>
             :<input key={f} value={(typeof it==="string"?it:it[f])||""} placeholder={ph} onChange={e=>setDraft(d=>({...d,content:{...d.content,[key]:arr.map((x,j)=>j===i?(typeof x==="string"?e.target.value:{...x,[f]:e.target.value}):x)}}))} style={inp}/>)}
-          <button onClick={()=>setDraft(d=>({...d,content:{...d.content,[key]:arr.filter((_,j)=>j!==i)}}))} style={{...small(false),justifySelf:"start"}}>Remove</button>
+          <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
+          <button onClick={()=>setDraft(d=>({...d,content:{...d.content,[key]:arr.filter((_,j)=>j!==i)}}))} style={small(false)}>Remove</button>
+          {typeof it==="object"&&String(it[fields[0][0]]||"").trim()&&wBtn(`${key}.${i}`,async()=>{ for(const [f,ph,area] of fields.slice(1)){
+            const t=await aiText({spot:`${label}: ${ph}`,about:it[fields[0][0]],current:it[f]||"",max:area?320:130});
+            setDraft(d=>({...d,content:{...d.content,[key]:(d.content[key]||[]).map((x,j)=>j===i?{...x,[f]:t}:x)}})); } },"Write the rest for me")}</div>
         </div>))}
       {arr.length<max&&<button onClick={()=>setDraft(d=>({...d,content:{...d.content,[key]:[...arr,blank]}}))} style={small(true)}>+ Add</button>}
     </div>); };
@@ -13896,7 +13936,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
       {b.type==="team"&&<><div style={lbl}>People</div>{rows("people",[["name","Name"],["role","Role"]],{name:"",role:"",photo:""},8)}</>}
     </div>);
   };
-  const preview={...client,website:{...w,content:draft.content,layout:draft.layout,blocks:draft.blocks,photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:draft.galleryTitle,photoOff:draft.photoOff||[],...revPatch()}};
+  const preview={...client,website:{...w,content:draft.content,layout:draft.layout,blocks:draft.blocks,photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:draft.galleryTitle,photoOff:draft.photoOff||[],reviewMode:draft.reviewMode,...revPatch()}};
   preview.landingPage={...(client.landingPage||{}),people:sePeopleClean(draft.people),peopleTitle:draft.peopleTitle||""};
   if(pitch&&pc&&pc.content){ const had=new Set((client.mediaLibrary||[]).map(m=>m&&String(m.url||"").split("?")[0]));
     preview.mediaLibrary=[...(client.mediaLibrary||[]),...demoPhotosToLibrary(pc.media).filter(m=>!had.has(String(m.url).split("?")[0]))];
@@ -13948,13 +13988,15 @@ function SiteEditorCard({client,onUpdate,pitch}){
       {open==="text"&&<div>
         {SE_TEXT.map(([g,fields])=>(<div key={g} style={{marginBottom:12}}>
           <div style={{fontSize:10,fontWeight:800,textTransform:"uppercase",letterSpacing:".07em",color:C.gold,margin:"4px 0 8px"}}>{g}</div>
-          {fields.map(([path,l,area])=>(<div key={path} style={{marginBottom:8}}><div style={lbl}>{l}</div>
+          {fields.map(([path,l,area])=>(<div key={path} style={{marginBottom:8}}><div style={{display:"flex",alignItems:"baseline",gap:10,flexWrap:"wrap"}}><div style={lbl}>{l}</div>
+            {wBtn(path,async()=>{ const t=await aiText({spot:`${g}: ${l}`,current:seGet(draft.content||{},path),max:SE_MAX[path]||(area?260:90)}); setDraft(d=>({...d,content:seSet(d.content,path,t)})); })}</div>
             {area?<textarea value={seGet(C0,path)} rows={2} onChange={e=>setDraft(d=>({...d,content:seSet(d.content,path,e.target.value)}))} style={{...inp,resize:"vertical"}}/>
               :<input value={seGet(C0,path)} onChange={e=>setDraft(d=>({...d,content:seSet(d.content,path,e.target.value)}))} style={inp}/>}</div>))}
         </div>))}
         {listEd("services",[["name","Service name"],["blurb","One line"],["detail","More detail for the Services page",1]],{name:"",blurb:"",detail:""},8,"Services")}
         {listEd("why",[["title","Reason"],["text","One line"]],{title:"",text:""},4,"Why choose us")}
-        <div style={{marginBottom:12}}><div style={lbl}>About story (a blank line starts a new paragraph)</div>
+        <div style={{marginBottom:12}}><div style={{display:"flex",alignItems:"baseline",gap:10,flexWrap:"wrap"}}><div style={lbl}>About story (a blank line starts a new paragraph)</div>
+          {wBtn("about.story",async()=>{ const t=await aiText({spot:"About page: their story",current:((draft.content.about||{}).story||[]).join("\n\n"),max:1200,paragraphs:true}); setDraft(d=>({...d,content:{...d.content,about:{...(d.content.about||{}),story:t.split(/\n\s*\n/)}}})); })}</div>
           <textarea value={((C0.about||{}).story||[]).join("\n\n")} rows={6} onChange={e=>setDraft(d=>({...d,content:{...d.content,about:{...(d.content.about||{}),story:e.target.value.split(/\n\s*\n/)}}}))} style={{...inp,resize:"vertical"}}/></div>
         {listEd("process",[["title","Step"],["text","One line"]],{title:"",text:""},4,"How it works")}
         {listEd("faqs",[["q","Question"],["a","Answer",1]],{q:"",a:""},8,"Questions")}
@@ -13965,7 +14007,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
       {open==="photos"&&<div>
         <div style={{padding:11,borderRadius:10,border:`1px solid ${C.borderAccent}`,marginBottom:14}}>
           <div style={{fontSize:12.5,fontWeight:800,color:C.text,marginBottom:3}}>Their photos ({allOwn.length})</div>
-          <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:9}}>Every photo here is on the website, and each one says where. Upload more right here (they go into Assets too), or tap Hide to keep one off the website without deleting it.</div>
+          <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:9}}>Every photo here is on the website, and each one says where. What it shows decides where it goes: their work at the top and in the services, the team in About and Meet the doctor, the building in About and Contact. Upload more right here (they go into Assets too), or tap Hide to keep one off the website.</div>
           <div style={{display:"flex",gap:7,flexWrap:"wrap",alignItems:"center",marginBottom:8}}>
             <select value={upSub} onChange={e=>setUpSub(e.target.value)} aria-label="What the photos show" style={{...inp,width:"auto",marginBottom:0,fontSize:12}}>{OS_PHOTO_SUBJECTS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>
             <label style={{...small(true),cursor:"pointer",padding:"8px 13px"}}>Upload photos<input type="file" accept="image/*" multiple onChange={e=>{ addPhotos(e.target.files); e.target.value=""; }} style={{display:"none"}}/></label>
@@ -13979,6 +14021,8 @@ function SiteEditorCard({client,onUpdate,pitch}){
               return (<div key={m.url} style={{border:`1px solid ${bad?C.amber+"88":C.border}`,borderRadius:9,padding:6,opacity:off?.55:1,minWidth:0}}>
                 <img src={osThumb(m.url,240)} loading="lazy" alt="" style={{width:"100%",aspectRatio:"1/1",objectFit:"cover",borderRadius:6,display:"block"}}/>
                 <div style={{fontSize:10.5,lineHeight:1.4,color:bad?C.amber:C.textDim,margin:"5px 0",minHeight:29}}>{where}</div>
+                {m.path&&<select value={m.subject||""} onChange={e=>setSubject(m,e.target.value)} aria-label="What this photo shows" style={{width:"100%",padding:"4px 6px",fontSize:10.5,fontWeight:700,borderRadius:6,marginBottom:5,border:`1px solid ${m.subject?C.border:C.amber}`,backgroundColor:"transparent",color:m.subject?C.textDim:C.amber,fontFamily:"inherit"}}>
+                  {!m.subject&&<option value="">Shows: pick one</option>}{OS_PHOTO_SUBJECTS.map(([v,l])=><option key={v} value={v}>Shows: {l}</option>)}</select>}
                 <button onClick={()=>togglePhotoOff(m.url)} style={{...small(false),width:"100%",padding:"5px 6px",fontSize:11}}>{off?"Show on website":"Hide"}</button>
               </div>); })}
           </div>}
@@ -13997,7 +14041,8 @@ function SiteEditorCard({client,onUpdate,pitch}){
           return (<div style={{marginTop:14,paddingTop:12,borderTop:`1px solid ${C.border}`}}>
             <div style={{fontSize:12.5,fontWeight:800,color:C.text,marginBottom:4}}>Photo gallery on the home page</div>
             <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:8}}>Every photo added in Assets goes on the website. The ones not already used above show here, so nothing appears twice. Stock photos never do.</div>
-            <div style={lbl}>Gallery heading</div>
+            <div style={{display:"flex",alignItems:"baseline",gap:10,flexWrap:"wrap"}}><div style={lbl}>Gallery heading</div>
+              {wBtn("galleryTitle",async()=>{ const t=await aiText({spot:"Heading over the photo gallery on the home page, 2 to 5 words",current:draft.galleryTitle||"",max:50}); setDraft(d=>({...d,galleryTitle:t})); })}</div>
             <input value={draft.galleryTitle||""} placeholder="Take a look" onChange={e=>setDraft(d=>({...d,galleryTitle:e.target.value}))} style={inp}/>
             {!own.length?<div style={{fontSize:11,color:C.textMuted}}>No photos of their own yet. They show here as soon as some are added in Assets.</div>
             :!gp?<div><div style={{fontSize:11,color:C.textDim,margin:"4px 0 8px"}}>Showing all of them automatically ({own.length} photo{own.length===1?"":"s"}).</div>
@@ -14036,6 +14081,9 @@ function SiteEditorCard({client,onUpdate,pitch}){
             <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>{pics.map(m=><button key={m.path} onClick={()=>ed1(i,"photoPath",m.path)} aria-label={`Use ${m.label||"this photo"}`} style={{padding:0,border:`2px solid ${x.photoPath===m.path?C.gold:"transparent"}`,borderRadius:8,background:"none",cursor:"pointer",lineHeight:0}}><img src={osThumb(m.url,120)} loading="lazy" alt="" style={{width:52,height:52,objectFit:"cover",borderRadius:6}}/></button>)}
               {!pics.length&&<span style={{fontSize:11,color:C.textMuted}}>No photos yet. Upload one under Photos, just above.</span>}</div>
             <input value={x.name||""} onChange={e=>ed1(i,"name",e.target.value)} placeholder={word==="doctor"?"Name, like Dr. Brendon Gibb":"Name, like Mike Torres"} style={{...inp,marginBottom:6}}/>
+            <div style={{display:"flex",gap:12,flexWrap:"wrap",margin:"-2px 0 6px"}}>
+              {wBtn(`people.${i}.role`,async()=>{ const t=await aiText({spot:`Meet the ${word}: what this person does, 2 to 6 words, like "Chiropractor and owner"`,current:x.role||"",max:60,person:{name:x.name||"",role:""}}); setDraft(d=>({...d,people:(d.people||[]).map((y,j)=>j===i?{...y,role:t}:y)})); },"Write what they do")}
+              {wBtn(`people.${i}.bio`,async()=>{ const t=await aiText({spot:`Meet the ${word}: two or three sentences about this person`,current:x.bio||"",max:420,person:{name:x.name||"",role:x.role||""}}); setDraft(d=>({...d,people:(d.people||[]).map((y,j)=>j===i?{...y,bio:t}:y)})); },"Write a few lines about them")}</div>
             <input value={x.role||""} onChange={e=>ed1(i,"role",e.target.value)} placeholder={word==="doctor"?"What they do, like Chiropractor and owner":"What they do, like Owner"} style={{...inp,marginBottom:6}}/>
             <textarea value={x.bio||""} onChange={e=>ed1(i,"bio",e.target.value)} rows={3} placeholder="A line or two about them: experience, what they focus on, why people like working with them" style={{...inp,marginBottom:6,resize:"vertical"}}/>
             <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
@@ -14048,7 +14096,23 @@ function SiteEditorCard({client,onUpdate,pitch}){
       {open==="reviews"&&(()=>{ const rs=draft.reviews||[], setR=(a)=>setDraft(d=>({...d,reviews:a}));
         const ed=(i,k,v)=>setR(rs.map((x,j)=>j===i?{...x,[k]:v}:x));
         const mv=(i,dir)=>{ const a=rs.slice(), j=i+dir; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; setR(a); };
+        const recent=draft.reviewMode==="recent", g=client.googleReviews||{}, gl=Array.isArray(g.list)?g.list:[];
+        const setMode=(m)=>{ setDraft(d=>({...d,reviewMode:m})); if(m==="recent"&&!gl.length) checkGoogle(); };
         return (<div>
+          <div style={lbl}>Which reviews show</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
+            <button onClick={()=>setMode("picked")} style={small(!recent)}>The ones I pick</button>
+            <button onClick={()=>setMode("recent")} style={small(recent)}>The most recent, always up to date</button></div>
+          {recent?<div>
+            <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:10}}>The website shows their newest Google reviews, newest first, and checks Google for new ones every morning, so it keeps itself up to date. Only 4 and 5 star reviews with words in them are shown. {gl.length?"":"Until Google sends some, the website keeps showing the ones you picked."}</div>
+            <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",marginBottom:8}}>
+              <button onClick={checkGoogle} disabled={!!revBusy} style={small(true,!!revBusy)}>{revBusy?"Checking Google…":"Check Google now"}</button>
+              {g.at&&<span style={{fontSize:10.5,color:C.textMuted}}>Last checked {new Date(g.at).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"America/Phoenix"})}</span>}
+              {revErr&&<span style={{fontSize:10.5,color:C.amber}}>{revErr}</span>}</div>
+            {gl.map((r,i)=>(<div key={i} style={{padding:8,borderRadius:9,border:`1px solid ${C.border}`,marginBottom:6}}>
+              <div style={{fontSize:11.5,color:C.text,lineHeight:1.55}}>{r.text}</div>
+              <div style={{fontSize:10.5,color:C.textMuted,marginTop:4}}>{r.name||"A customer"} · {"★".repeat(Math.max(1,Math.min(5,r.stars||5)))}{r.at?` · ${new Date(r.at).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"America/Phoenix"})}`:""}</div></div>))}
+          </div>:<>
           <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:10}}>Every review shows on the Reviews page in this order, and the first one is also on the home page. New reviews added in Assets join the end by themselves. Changes here are for the website only; the landing page keeps its own list.</div>
           {!rs.length&&<div style={{fontSize:11.5,color:C.textMuted,marginBottom:8}}>No reviews yet. Add one below, or add them in Assets.</div>}
           {rs.map((r,i)=>(<div key={i} style={{padding:8,borderRadius:9,border:`1px solid ${C.border}`,marginBottom:6,display:"grid",gap:6}}>
@@ -14061,7 +14125,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
               <button onClick={()=>setR(rs.filter((_,j)=>j!==i))} style={small(false)}>Remove</button>
             </div></div>))}
           <button onClick={()=>setR([...rs,{text:"",name:"",stars:5}])} style={small(true)}>+ Add a review</button>
-        </div>); })()}
+        </>}</div>); })()}
 
       <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
         <button onClick={save} disabled={!dirty} style={{...small(true,!dirty),padding:"10px 16px",fontSize:12.5}}>{pitch?"Save":"Save to the website"}</button>
@@ -14079,7 +14143,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
 function SiteFrame({client,page,theme,height,scale,title}){
   const [html,setHtml]=useState("");
   const [err,setErr]=useState("");
-  const key=JSON.stringify([client.website,client.mediaLibrary,client.name,client.businessPhone,client.businessAddress,client.niche,client.reviews,(client.websiteIntake||{}).reviews,((client.landingPage||{}).people)||[],(client.landingPage||{}).peopleTitle||"",page,theme]);
+  const key=JSON.stringify([client.website,client.mediaLibrary,client.name,client.businessPhone,client.businessAddress,client.niche,client.reviews,(client.websiteIntake||{}).reviews,((client.landingPage||{}).people)||[],(client.landingPage||{}).peopleTitle||"",client.googleReviews,client.contactWays,page,theme]);
   useEffect(()=>{ let gone=false; setErr("");
     (async()=>{ try{
       const { data:{ session } }=await supabaseClient.auth.getSession();
