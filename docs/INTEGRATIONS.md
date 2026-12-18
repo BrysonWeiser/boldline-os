@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 290 task-keyed entries under `knowledge/`. They surface automatically via the
+> 291 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**290 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**291 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -213,6 +213,9 @@
 - **[portal-os-look](../knowledge/portal-os-look.md)** &mdash; &#9989; verified &middot; 2026-10-19  
   Built 2026-10-19 after Bryson opened Springbok's portal and said it looked like the old version ("didnt we update the client portals to be a bit more modern and more like the os with the 3d models?"). The 3D had only ever been built for the OS; the portal had the 7 Oct results refresh, and a client not yet live (Springbok) only sees the setup screen. v4 is a pure LAYER (netlify/lib/portal-look.mjs) over the same markup: the OS's fonts (Chakra Petch headings and numbers, IBM Plex Mono captions, Inter body), the blueprint grid, glass panels with gold corner ticks, gold glowing tabs, a header with a name chip, and a hand-written WebGL particle sphere inside the progress ring that fills with gold up to the client's stage (full once live). Numbers count up once, chart bars rise once. No library; skipped for Data Saver, 2G and low-memory phones; reduce-motion gets one still frame; no WebGL leaves the old ring.  
   <sub>*task:* change the client portal's look, its 3D progress core, fonts, header or animations, or bring the OS style to a client-facing page &nbsp;|&nbsp; *keywords:* portal look, portal 3d, progress core, particle sphere, webgl, os look, chakra petch, ibm plex mono, hud, corner ticks, blueprint grid, count up, bars rise, portal-look.mjs, PORTAL_LOOK_CSS, PORTAL_LOOK_JS, client portal modern, old portal</sub>
+- **[portal-photo-tips](../knowledge/portal-photo-tips.md)** &mdash; &#9989; verified &middot; 2026-12-17  
+  2026-12-17. After AI photo touch-ups were parked (KB ai-photo-editing), Bryson approved a client shot list and said "Add it to the portal". The portal's Account tab > Your Information > "Your Photos & Video" card now has a fold-out "How to take great photos (10 minutes with your phone)" above the upload box - before you start (daylight, clear clutter, sideways, no zoom, no filters), 6 shots to take, and consent (patients only with written agreement). Text is PHOTO_TIPS in netlify/functions/portal.mjs; client facing so no emojis or dashes. Pinned by tests/verify-portal-photo-tips.mjs. The same text works as an email to send a client.  
+  <sub>*task:* show clients how to take good photos of their business, right where they upload them in the portal &nbsp;|&nbsp; *keywords:* photo tips, shot list, how to take photos, client portal photos, Your Photos & Video, PHOTO_TIPS, better client photos</sub>
 - **[portal-redesign-2026-10](../knowledge/portal-redesign-2026-10.md)** &mdash; &#9989; verified &middot; 2026-10-07  
   Bryson, 2026-10-07, "now lets look at the client portal" then "yes start". Portal now opens on RESULTS for a live client (leads 30 days + qualified, leads this month vs the same point last month, ad spend 30 days labelled "paid by you straight to Google/Meta", cost per lead, a 30-day leads-per-day bar chart, newest 3 leads, latest report teaser), with campaign progress below. New look matching the site (Inter, bigger text, full 1112px width on a computer, 2x2 tiles on a phone). Reports tab keeps past reports (new reportHistory on the client, written by report-shared). Leads show where they came from and the client's local time. Two emojis removed. The OS's second copy of the portal was DELETED; the OS preview now fetches and shows the real page.  
   <sub>*task:* change the client portal's look, its Status/results screen, reports, leads list, or the OS's Live Client View preview of it &nbsp;|&nbsp; *keywords:* client portal, portal redesign, results first, kpi, cost per lead, leads per day, report history, reportHistory, portal preview, PortalPreview, live client view, one portal, makePortalHTML</sub>
