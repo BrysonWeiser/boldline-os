@@ -29,6 +29,7 @@ import { addOnsOf } from "../lib/contract-shared.cjs";
 import { autoSendClientEmail } from "../lib/client-email-auto.mjs";
 import { siteMissing } from "../lib/site-render.mjs";
 import { promises as dnsp } from "node:dns";
+import { randomBytes } from "node:crypto";
 import { cleanDomain, altHost, isApex, dnsRecords, checkDomain, addNetlifyAlias, addressTaken, netlifyStatus, sitesTarget } from "../lib/site-domain.mjs";
 import {
   dealOf, termsOf, agreementLive, websiteAgreementHTML, AGREEMENT_VERSION, createWebsiteInvoice, startCarePlan,
@@ -61,13 +62,20 @@ export default async (req) => {
   if (!row || !row.data) return json({ ok: false, error: "Client not found" }, 404);
   const cl = { ...row.data, id: clientId };
   const deal = (cl.websiteDeal) || {};
+  // 🔴 THE PRIVATE PREVIEW LINK (Bryson, 2026-12-20, Springbok: "i pressed email them the preview and it keep saying this
+  // even though its already built and i made it their website"). Only "Build the website" used to make the link's key, so
+  // a site that came from "Make it their website" (or a demo) had its words but no key and read as never built. Any site
+  // with words gets its key here; `save` keeps it on the record with whatever the action saves. KB site-words-in-os.
+  const newKey = cl.website && cl.website.content && cl.website.content.hero && !cl.website.previewKey ? randomBytes(12).toString("hex") : "";
+  if (newKey) cl.website = { ...cl.website, previewKey: newKey };
 
   // Re-read just before writing, so a webhook that landed while DocuSign or Stripe was answering is kept.
   // `sent` is an email that went out with this action: its log line is kept and its flag recorded.
   // `top(base)` returns other top-level fields to set from the fresh copy (launch publishes the site).
   const save = async (next, note, sent = null, flag = null, top = null) => {
     const { data: fresh } = await supabase.from("clients").select("data").eq("id", clientId).maybeSingle();
-    const base = (fresh && fresh.data) || cl;
+    const base0 = (fresh && fresh.data) || cl;
+    const base = newKey && base0.website && !base0.website.previewKey ? { ...base0, website: { ...base0.website, previewKey: newKey } } : base0;
     const merged = { ...(base.websiteDeal || {}), ...next };
     const logs = [...(sent && sent.sent ? [sent.logEntry] : []), ...(note ? [{ date: fmt(Date.now()), note, cat: "website", ts: Date.now() }] : [])];
     const data = { ...base, websiteDeal: merged, ...(logs.length ? { commLog: [...logs, ...(base.commLog || [])] } : {}),

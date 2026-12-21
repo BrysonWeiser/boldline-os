@@ -63,3 +63,12 @@ only the old stuff".
   stock) once `ownSite(c)` (website words with services) is true, so the link already texted to the client shows the real
   site. The pitch card then says "This is their website now..." and drops Make it their website, the design/colour pills
   and Rebuild (they only changed the old copy). verify-site-words-in-os now 21 checks (pitchClientOf without ownSite: 2 fail).
+
+## "Email them the preview" said "Build the site first" (2026-12-20, ~10:45pm Phoenix)
+Springbok's Website deal card: Build ticked "Built.", but "Email them the preview" kept answering "Build the site first, so
+there is something to look at." The server's built test is content + `website.previewKey` + landingSlug, and ONLY "Build
+the website" ever made `previewKey` (the private ?preview= link the email, portal and "Copy the 3 designs" use). "Make it
+their website" and a demo's "They want it" copied the words but never made a key. Fixed: both now set `previewKey`; the
+Website tab gives any site with words and no key one when it opens (heals Springbok); and website-deal.mjs makes one
+server-side for any action when the site has words but no key, kept on the record by `save` (base0 -> base). Checks in
+verify-site-words-in-os (25; heal off: 1 fails).

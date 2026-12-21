@@ -6958,7 +6958,7 @@ function clientFromDemo(p,demo,plan){
     // Their own photos and videos added to the demo come too (DemoMediaRow): photos into their media library, videos as
     // the same section on the home page.
     mediaLibrary:[...(cl.mediaLibrary||[]),...demoPhotosToLibrary(demo.media)],
-    website:{content:demo.content, stock:demo.stock||[], theme:demo.theme||"showcase", ...(demo.mode?{mode:demo.mode}:{}), published:false, fromDemo:{prospectId:p.id, builtAt:demo.builtAt||null},
+    website:{content:demo.content, stock:demo.stock||[], theme:demo.theme||"showcase", ...(demo.mode?{mode:demo.mode}:{}), published:false, fromDemo:{prospectId:p.id, builtAt:demo.builtAt||null}, previewKey:siteKey(),
       ...(demoVideoBlockOS(demo.media,d.dba||d.name||p.name)?{blocks:[demoVideoBlockOS(demo.media,d.dba||d.name||p.name)]}:{})},
     websitePlanChoice:plan==="own"?"own":"care",
     salesNotes:{...(cl.salesNotes||{}), demoSite:`Came from a demo website shown on the meeting (${plan==="own"?"buying it outright":"monthly plan"}).`},
@@ -7441,6 +7441,8 @@ function PitchPreviewCard({client,onUpdate}){
       const blocks=((client.website||{}).blocks||[]).filter(b=>b&&b.id!=="theirvideos");
       onUpdate&&onUpdate({...client,mediaLibrary:[...(client.mediaLibrary||[]),...demoPhotosToLibrary(full.media).filter(m=>!had.has(m.url))],
         website:{...(client.website||{}),content:full.content,stock:full.stock||[],theme:full.theme||"showcase",...(full.mode?{mode:full.mode}:{}),published:false,fromPitch:{builtAt:full.builtAt||null},
+          // Its private preview link, same as "Build the website" makes (without it, "Email them the preview" said build it first).
+          previewKey:(client.website||{}).previewKey||siteKey(),
           ...(vb||blocks.length?{blocks:vb?[...blocks,vb]:blocks}:{})}});
       pitchSet(id,{msg:"Done. The preview is now their website (not live yet). Finish and publish it below."});
     }catch(e){ pitchSet(id,{msg:e.message}); }
@@ -14257,6 +14259,9 @@ function WebsiteTab({client,onUpdate}){
   const slug=client.landingSlug||"";
   const live=wdLiveDomain(client)?`https://${wdLiveDomain(client)}/`:slug?`${window.location.origin}/site/${slug}/`:"";
   const save=(patch)=>onUpdate&&onUpdate({...client,website:{...w,...patch}});
+  // 🔴 A site that came from "Make it their website" before the fix has words but no private preview link; give it one
+  // (KB site-words-in-os). Once per client, and only when there is something to look at.
+  useEffect(()=>{ if(content&&content.hero&&!w.previewKey&&onUpdate) save({previewKey:siteKey()}); },[client.id,!!content,!!w.previewKey]); // eslint-disable-line
   useEffect(()=>{ const h=(e)=>{ const d=e&&e.data; if(d&&d.blSitePage&&siteTabsFor(client).some(t=>t[0]===d.blSitePage)) setPage(d.blSitePage); };
     window.addEventListener("message",h); return ()=>window.removeEventListener("message",h); },[client]);
   const authed=async()=>{ const { data:{ session } }=await supabaseClient.auth.getSession(); const t=session&&session.access_token; if(!t) throw new Error("Session expired. Refresh and log in again."); return t; };
