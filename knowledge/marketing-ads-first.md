@@ -1,0 +1,59 @@
+---
+name: marketing-ads-first
+topic: Marketing site
+task: change the boldlinemedia.com homepage hero, positioning or what the site leads with (ads vs websites)
+keywords: [homepage, hero, ads-first, positioning, serp, google-ad-mock, instagram-ad, h-visual, float-toast, websites-add-on, marketing-site]
+status: verified
+summary: The homepage leads with ADS; websites are the add-on. The hero shows a sample Google ad on top of a search, the same business as an Instagram ad and a "New call from your Google ad" bubble (all HTML/CSS, labelled as an example). Keep it that way.
+verified: 2026-12-21
+---
+
+## The decision (Bryson, 2026-12-20)
+"I want ads to be the main thing and right now when you go to my website it looks like its for websites unless you
+read it." Ads are what BoldLine sells, and websites are optional. Anything on the homepage that a visitor sees before
+reading has to say "ads".
+
+## What changed (homepage only, `HOME` in `scripts/build-marketing-site.mjs`)
+- **Hero picture:** it used to be a website on a laptop and a phone (`/img/site-hero.jpg`, `/img/site-phone.jpg`, still
+  on disk and used elsewhere). It is now:
+  - `.browser.serp`: a Google results page built in HTML. The bar reads google.com, the search is "car detailing
+    near me", and a gold-ringed **Sponsored** ad for a made-up sample business, *Desert Shine Detailing*, has Call /
+    Get a quote / Reviews chips. Greyed organic results sit below it.
+  - `.phone.ig-phone`: an Instagram-style sponsored post with the photo `/img/ig-detail.jpg` (560x700, cropped from
+    `img/sample/detail-3354648.jpg`) and a gold "Book now" bar.
+  - `.float-toast`: "New call from your Google ad, 3m 41s".
+  - `.h-cap`: "An example of your ads on Google and Instagram..." linking `/ads/`. Per the content principles it is
+    labelled as an example, with no fake client and no fake stats.
+- **Copy:**
+  - The eyebrow is "Google and Meta ads, run for you".
+  - The sub ends "Need a website for them to land on? We build those too."
+  - The strip order is Google Ads, Meta Ads, Call tracking, Landing pages, Lead follow-up, Websites.
+  - The What-we-do h2 is "Ads that make your phone ring. A website when you need one."
+  - The Websites card gets an **Add-on** tag (`.b-tag`) and "Need a new site for your ads to send people to?".
+  - The page title is "BoldLine Media | Google and Meta Ads, Managed For You".
+
+## Gotchas
+- **The class names were kept on purpose** (`.browser`, `.phone`, `.float-toast`, `.h-cap`) because the scroll
+  choreography (`html.mo-pin` rules in `marketing-src/new.css`) and `verify-marketing-motion` and `verify-short-screens`
+  drive those exact elements.
+- **Container units:** the mock scales with `cqw`, and the container is `.h-visual .serp`. It is not `.serp-body`
+  itself, because an element's own cqw padding resolves against its ANCESTOR container. With no ancestor container
+  it falls back to the viewport, so at 1600px the padding was 80px and the ad shrank to a small column. `.ig-phone`
+  is its own container, but only its children use cqw.
+- **Phone (640px and below):** `.h-visual` becomes a container and the toast is pinned at
+  `top:calc(62.5cqw + 20px)`, just under the Google frame. Pinned with `bottom:18%`, it overlapped the caption by
+  about 8px.
+- The serp column is capped at 66% so the tilted phone never covers the ad text.
+- **Ad-blocker-safe names:** never use a class, id or file name with `ad`, `ads`, `sponsor` or `banner` as a whole word
+  (`verify-adblock-safe`). Ad blockers hide those, so the mock would vanish for exactly the people who block ads. The
+  first draft used `serp-ad` / `ad-phone` / `ad-detail.jpg`, and they were renamed `serp-hit` / `ig-phone` /
+  `ig-detail.jpg`.
+- `verify-sample-sites` used to require the hero to link to `/examples/cinematic/`. That check now requires the
+  hero to link to `/ads/` and the Websites card to reach the samples via `/websites/`.
+- **Never put notes in HOME as an HTML comment.** The template ships verbatim to the public page. The note lives as
+  a JS comment above `const HOME`.
+
+## Verified
+- Headless at 390, 768, 1280 and 1600 wide. There is no sideways scroll, the ad fits its frame, and the toast never
+  overlaps the caption.
+- verify-marketing-pages 238, verify-marketing-motion 61, verify-short-screens 48, plus the full suite.
