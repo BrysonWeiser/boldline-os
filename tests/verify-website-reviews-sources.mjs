@@ -62,7 +62,7 @@ ok("🔴 the pitch preview shows their Assets photos (minus the hidden one)", pc
 ok("🔴 the pitch preview shows every review (typed and pasted)", reviewsOf(pcl, 60, { site: true }).length === 3);
 ok("🔴 the pitch preview has Meet the doctor", /Dr\. Brendon/.test(renderSite(pcl, "about", { base: "https://x/site/x", theme: "editorial" })) && /Meet your doctor/.test(renderSite(pcl, "about", { base: "https://x/site/x", theme: "editorial" })));
 ok("still nothing on it reaches a real lead path", pcl.leadToken === "demo" && pcl.landingSlug === "demo" && !pcl.email && !pcl.portalToken);
-ok("🔴 the Website tab shows the editor under the pitch preview card", /client\.pitchSite&&client\.pitchSite\.status==="done"&&!client\.internal&&<div id="site-editor-card"><SiteEditorCard client=\{client\} onUpdate=\{onUpdate\} pitch\/><\/div>/.test(UI));
+ok("🔴 the Website tab shows the editor under the pitch preview card", /client\.pitchSite&&client\.pitchSite\.status==="done"&&!client\.internal&&<div id="site-editor-card"><SiteEditorCard key="pitch" client=\{client\} onUpdate=\{onUpdate\} pitch\/><\/div>/.test(UI));
 // 🔴 Phone only means no form on the PREVIEW too (Bryson, 2026-12-18, Springbok: "phone only is selected but there is still a
 // form people can fill out"). The preview copied the phone, never the choice, so its contact page fell back to the form.
 const callRow = (extra) => ({ id: "c2", data: { name: "Springbok", niche: "chiropractor", businessPhone: "(480) 555-0100", businessAddress: "1 Main St", ...extra } });

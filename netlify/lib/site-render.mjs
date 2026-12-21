@@ -1215,7 +1215,7 @@ const moreSvc = (C, base, shown) => { const rest = C.services.slice(shown); if (
 // three photos stacked one per row in tall portrait frames. PHONE_CSS sits last in the page so it wins over every design.
 // Driven at phone, tablet, laptop and desktop widths by tests/verify-site-phone-format.mjs. KB phone-format.
 export const PHONE_CSS = `@media(max-width:900px){.edh-rt{display:inline-block;padding-block:11px;margin-block:-11px}.hero.page-hero{min-height:0}.hero.page-hero .copy{padding-top:128px;padding-bottom:36px}}@media(max-width:880px){.split:not(.ppl .split)>.ph,.ed-fig .ph{aspect-ratio:4/3!important}.ppl .split>.ph{max-width:440px;width:100%;margin-inline:auto}}@media(max-width:700px){.info dd a{display:inline-block;padding-block:10px;margin-block:-10px}.ft{margin-top:0;padding-top:48px}.hero.page-hero .copy{padding-top:112px;padding-bottom:28px}.gal.g3,.gal.g2{grid-template-columns:1fr 1fr;gap:10px}.gal>*{aspect-ratio:1/1!important}.gal.g3>:nth-child(3){grid-column:1/-1;aspect-ratio:16/9!important}}`;
-const SVM_CSS = `.svm{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin:28px auto 0;max-width:980px}.svm-l{font-size:13px;font-weight:600;opacity:.7;margin-right:4px}.svm a{display:inline-block;padding:9px 16px;border:1px solid currentColor;border-radius:999px;font-size:14px;line-height:1.3;color:inherit;text-decoration:none;opacity:.88;max-width:100%}.svm a:hover{opacity:1}`;
+const SVM_CSS = `.ab-txt{max-width:760px}.svm{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin:28px auto 0;max-width:980px}.svm-l{font-size:13px;font-weight:600;opacity:.7;margin-right:4px}.svm a{display:inline-block;padding:9px 16px;border:1px solid currentColor;border-radius:999px;font-size:14px;line-height:1.3;color:inherit;text-decoration:none;opacity:.88;max-width:100%}.svm a:hover{opacity:1}`;
 const svcCards = (C, base, n) => `<div class="grid ${n === 4 ? "g4" : "g3"}">${C.services.slice(0, n).map((s, i) =>
   `<a class="card rv d${i % 3}" href="${esc(href(base, "services"))}#s${i + 1}" data-page="services"><span class="tick"></span><h3>${esc(s.name)}</h3><p>${esc(s.blurb)}</p></a>`).join("")}</div>`;
 
@@ -1503,7 +1503,7 @@ function reviewsTeaser(cl, C, base) {
   const r = revs[0];
   return `<section class="sec rvt"><div class="wrap" style="max-width:980px;text-align:center"><div class="stars rv">${"&#9733;".repeat(r.stars)}</div>
 <p class="disp rv" style="font-size:clamp(26px,3.6vw,46px);line-height:1.2">"${esc(r.text)}"</p>${r.name ? `<p class="rv d1" style="margin-top:20px;color:var(--mute)">${esc(r.name)}</p>` : ""}
-<div class="rv d2" style="margin-top:26px">${linkTo(base, "reviews", bt(revs.length > 1 ? `Read all ${revs.length} reviews` : "See the review"), "btn ghost")}</div></div></section>`;
+<div class="rv d2" style="margin-top:26px">${linkTo(base, "reviews", bt(revs.length > 1 ? "Read more reviews" : "See the review"), "btn ghost")}</div></div></section>`;
 }
 
 function servicesBody(theme, C, base, photos) {
@@ -1547,11 +1547,19 @@ function aboutBody(theme, C, base, photos0, M, cl) {
   const pk = photoPicks(cl, photos0);
   const photos = pk.about ? [pk.about, ...photos0.filter((p) => p.url !== pk.about.url)] : photos0;
   const [first, ...rest] = C.about.story.length ? C.about.story : [C.hero.sub];
+  // 🔴 ONE FACE IS ENOUGH (Bryson, 2026-12-20, Springbok's About page, the doctor's photo and then a clinic photo beside
+  // the rest of the story: "there doesnt need to be pictures attatched to everything ... the doctor and his description
+  // is enough and then below we can add the other stuff but without a picture"). Once Meet the doctor / owner / team shows
+  // a photo, the rest of the story is words only, in a readable centred column. With no one pictured, the story keeps its
+  // photo so the page is not bare. Pinned by verify-site-phone-format.
+  const faceShown = P.people.some((x) => x.photo && x.photo.url);
   // The word-by-word light goes wherever the home page did not use it.
   return `${pageHero(theme, C.about.headline, "", "About us", C.pagePh)}
 <section class="sec"><div class="wrap">${storyText(!(M.fill && M.scene !== "portal"), first)}</div></section>
 ${peopleSection(P)}
-${rest.length || photos.length ? `<section class="sec" style="padding-top:0"><div class="wrap split">${photoBlock(pk.about ? markPh(C, pk.about) : takePh(C, photos, 0), "5/4")}<div>${rest.map((p) => `<p class="rv" style="font-size:19px;margin-bottom:18px">${esc(p)}</p>`).join("")}${C.area ? `<p class="rv" style="color:var(--mute)">Proudly serving ${esc(C.area)}.</p>` : ""}</div></div></section>` : ""}
+${((words) => faceShown
+    ? (rest.length || C.area ? `<section class="sec" style="padding-top:0"><div class="wrap ab-txt">${words}</div></section>` : "")
+    : rest.length || photos.length ? `<section class="sec" style="padding-top:0"><div class="wrap split">${photoBlock(pk.about ? markPh(C, pk.about) : takePh(C, photos, 0), "5/4")}<div>${words}</div></div></section>` : "")(`${rest.map((p) => `<p class="rv" style="font-size:19px;margin-bottom:18px">${esc(p)}</p>`).join("")}${C.area ? `<p class="rv" style="color:var(--mute)">Proudly serving ${esc(C.area)}.</p>` : ""}`)}
 ${C.why.length ? `<section class="sec"><div class="wrap grid ${C.why.length === 4 ? "g4" : "g3"}">${C.why.map((w, i) => `<div class="card rv d${i % 3}"><span class="tick"></span><h3>${esc(w.title)}</h3><p>${esc(w.text)}</p></div>`).join("")}</div></section>` : ""}
 ${ctaBand(C, base)}`;
 }
@@ -1709,6 +1717,10 @@ export function siteMissing(cl, opts = {}) {
   const pages = pagesFor(cl).filter((p) => p.id !== "blog"), txt = {};
   for (const p of pages) { try { txt[p.id] = pageText(renderSite(cl, p.id, { base, theme })); } catch (e) { txt[p.id] = null; out.push(`The ${p.label || p.id} page doesn't open (${String(e.message || e).slice(0, 80)}).`); } }
   const C = siteContent(cl), hidden = new Set(homeLayout(cl).filter((x) => x.hidden).map((x) => x.key));
+  // 🔴 A site whose words were blanked shows one stand-in service and no story; nothing above notices, because it compares
+  // the pages with the (empty) list. KB site-words-in-os.
+  const c0 = (cl && cl.website && cl.website.content) || {};
+  if (!(Array.isArray(c0.services) && c0.services.some((x) => x && String(x.name || "").trim()))) out.push("No services are written for the website. Open the Website tab, Words, and add them (or press \"Bring the words back\").");
   if (txt.services) for (const sv of C.services) {
     if (!has(txt.services, sv.name)) out.push(`"${sv.name}" is missing from the Services page.`);
     else if (!has(txt.services, sv.detail || sv.blurb)) out.push(`The words for "${sv.name}" are missing from the Services page.`);

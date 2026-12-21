@@ -73,6 +73,9 @@ const SIZES = [[390, 844], [768, 1024], [1280, 800], [1600, 900]];
 const ctxs = await Promise.all(SIZES.map(async ([w, h]) => { const c = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce", isMobile: w < 600, hasTouch: w < 600 });
   await c.route(/^https:.*/, (r) => /supabase|pexels|\.(jpe?g|png|webp)/.test(r.request().url()) ? r.fulfill({ contentType: "image/svg+xml", body: svgFor(r.request().url()) }) : r.abort()); return [w, await c.newPage()]; }));
 const check = async (label, html, kind, inner) => {
+  // A reviews button never counts (Bryson, 2026-12-20: "instead of saying a specific number of reviews just say read more reviews").
+  const counted = (html.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || []).map((x) => x.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).find((t) => /\b\d+\s+reviews?\b/i.test(t));
+  ok(`${label}: no reviews button names a number`, !counted, counted);
   await Promise.all(ctxs.map(async ([w, p]) => { await p.setContent(html, { waitUntil: "load" }); const bad = await p.evaluate(measure, { kind, inner });
     ok(`${label} @${w}`, bad.length === 0, bad.join("; ")); }));
 };
@@ -81,6 +84,18 @@ for (const th of ["showcase", "cinematic", "editorial", "aurora"]) { const cl = 
 for (const l of ["split", "centered", "overlay", "capture"]) await check(`landing ${l}`, renderLandingPage(landing({ layout: l })), "landing", false);
 for (const m of [1, 2, 3]) await check(`landing new design ${m}`, renderLandingPage(landing({}, m)), "landing", false);
 
+// About: once the doctor / owner is pictured, the rest of the story has no photo (Bryson, 2026-12-20: "the doctor and his
+// description is enough and then below we can add the other stuff but without a picture"). Nobody pictured: it keeps one.
+for (const th of ["showcase", "cinematic", "editorial", "aurora"]) {
+  const after = (h) => { const i = h.indexOf('class="sec ppl"'); const rest = i < 0 ? "" : h.slice(h.indexOf("</section>", i)).replace(/<section class="cn-end"[\s\S]*?<\/section>/, ""); return (rest.slice(0, rest.search(/<footer|class="ft"/) > 0 ? rest.search(/<footer|class="ft"/) : rest.length).match(/<img\b/g) || []).length; };
+  const withFace = renderSite(site(th), "about", { base: "https://x.example/site/pf", theme: th });
+  ok(`${th} About: the doctor is pictured`, /class="sec ppl"[\s\S]*?<img\b/.test(withFace));
+  ok(`🔴 ${th} About: nothing below the doctor carries a photo`, after(withFace) === 0, `${after(withFace)} photo(s) below`);
+  ok(`${th} About: the rest of the story is still there`, withFace.includes("Every visit starts with a conversation"));
+  const noFace = site(th); noFace.mediaLibrary = lib.filter((x) => x.subject !== "team");
+  const h2 = renderSite(noFace, "about", { base: "https://x.example/site/pf", theme: th });
+  ok(`${th} About with nobody pictured: the story keeps a photo`, !/class="sec ppl"/.test(h2) && /Every visit starts[\s\S]{0,40}|<img\b[^>]*>[\s\S]{0,1200}Every visit starts/.test(h2) && (h2.slice(0, h2.indexOf("Every visit starts")).match(/<img\b/g) || []).length >= 1);
+}
 // Mutation: without the phone rules, the checks must catch the empty headers and the tall photo stacks.
 ok("the phone rules are in every website page", PHONE_CSS.length > 100 && renderSite(site("showcase"), "about", { base: "https://x.example/site/pf", theme: "showcase" }).includes(PHONE_CSS));
 { const [, phone] = ctxs[0], [, tab] = ctxs[1]; let caught = 0;
