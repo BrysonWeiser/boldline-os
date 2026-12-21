@@ -148,9 +148,18 @@ export function pitchClientOf(row, pitch = {}) {
     landingPage: { ...(c.landingPage && c.landingPage.brandColor && !pitch.brand ? { brandColor: c.landingPage.brandColor } : {}),
       people: Array.isArray((c.landingPage || {}).people) ? c.landingPage.people.slice(0, 4) : [], peopleTitle: s((c.landingPage || {}).peopleTitle, 60) },
     ...(pitch.brand || c.siteBrand ? { siteBrand: pitch.brand || c.siteBrand } : {}),
-    website: { content: pitch.content || null, stock: pitch.stock || [], theme: pitch.theme || DEMO_THEME_DEFAULT, published: false,
-      blocks: demoVideoBlocks(pitch, (c.website || {}).brandName || c.reviewSenderName || c.name), ...((c.website || {}).rating ? { rating: c.website.rating } : {}),
-      ...(pitch.mode === "light" || pitch.mode === "dark" ? { mode: pitch.mode } : {}),
+    // 🔴 ONCE IT IS THEIR WEBSITE, THE LINK SHOWS THEIR WEBSITE (Bryson, 2026-12-20: "i also updated one of the services and
+    // pressed save and rebuild the website and it didnt show the saved things only the old stuff"). After "Make it their
+    // website" every edit is saved on the real website, but this link kept drawing the preview's own first copy, so it
+    // looked like nothing saved. With their own words on the record, the link draws those: words, sections, design,
+    // light or dark, background photos. KB site-words-in-os.
+    website: { ...(ownSite(c) ? { content: c.website.content, stock: (c.website.stock || []).length ? c.website.stock : pitch.stock || [], theme: c.website.theme || pitch.theme || DEMO_THEME_DEFAULT,
+        blocks: Array.isArray(c.website.blocks) ? c.website.blocks : [], ...(c.website.layout ? { layout: c.website.layout } : {}),
+        ...(c.website.mode === "light" || c.website.mode === "dark" ? { mode: c.website.mode } : {}) }
+      : { content: pitch.content || null, stock: pitch.stock || [], theme: pitch.theme || DEMO_THEME_DEFAULT,
+        blocks: demoVideoBlocks(pitch, (c.website || {}).brandName || c.reviewSenderName || c.name),
+        ...(pitch.mode === "light" || pitch.mode === "dark" ? { mode: pitch.mode } : {}) }),
+      published: false, ...((c.website || {}).rating ? { rating: c.website.rating } : {}),
       reviews: Array.isArray((c.website || {}).reviews) ? c.website.reviews.slice(0, 60) : [], ...((c.website || {}).reviewMode === "recent" ? { reviewMode: "recent" } : {}),
       // The photo he picked for a spot (top of the home page, next to the story, About), their own or a free stock one.
       photoPick: Object.fromEntries(["hero", "story", "about"].map((k) => [k, String(((c.website || {}).photoPick || {})[k] || "")]).filter(([, u]) => /^https:\/\/[^\s"<>]+$/.test(u))), ...(Array.isArray((c.website || {}).reviewsHidden) ? { reviewsHidden: c.website.reviewsHidden } : {}),
@@ -158,6 +167,9 @@ export function pitchClientOf(row, pitch = {}) {
       ...(c.website && typeof c.website === "object" && c.website.brandColor && !pitch.brand ? { brandColor: c.website.brandColor } : {}) },
   };
 }
+
+// Their own website words are on the record (after "Make it their website", or a site built from the Website tab).
+export const ownSite = (c) => !!(c && c.website && c.website.content && Array.isArray(c.website.content.services) && c.website.content.services.some((x) => x && String(x.name || "").trim()));
 
 export const demoExpiresAt = (demo) => {
   const t = Date.parse((demo && demo.builtAt) || "");

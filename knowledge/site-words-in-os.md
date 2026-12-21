@@ -47,3 +47,19 @@ live site in that state. Pinned in `verify-site-everything-shown` (rule off: 1 f
 headline, story, buttons, Save greyed), words saved elsewhere reach an open editor, his typing survives a refresh, the
 blanked-site recovery (all parts back, newer headline kept, Undo saved, notice gone), healthy site no notice. Old effect +
 no keys: 6 fail. No save guard: 1 fails. Skips the browser part if unpkg is unreachable.
+
+## Follow-up the same night (2026-12-20, ~10:30pm Phoenix)
+Bryson after pressing "Bring the words back": the red "No services are written" warning stayed although the services were
+there, and "i also updated one of the services and pressed save and rebuild the website and it didnt show the saved things
+only the old stuff".
+- **Stale warning:** the site check (`chk`) re-ran only when photos/reviews/people changed (`chkKey`), never the words. So
+  the check made while the words were blank kept saying "No services". `chkKey` now starts with draft.content, layout,
+  blocks.
+- **"Only the old stuff":** the "Preview to pitch" card stays on the Website tab after adoption, and its link (and Open the
+  preview) drew `pitchSite.content`, the preview's FIRST copy, never the real website he edits and saves. Its "Rebuild"
+  rewrote that old copy again. So his saves were real but every way he looked at them showed the old preview. This is very
+  likely also what he saw in the first report ("saved to the website" = the pitch link).
+- Fix: `pitchClientOf` (netlify/lib/demo-site.mjs) uses the client's own website (content, blocks, layout, theme, mode,
+  stock) once `ownSite(c)` (website words with services) is true, so the link already texted to the client shows the real
+  site. The pitch card then says "This is their website now..." and drops Make it their website, the design/colour pills
+  and Rebuild (they only changed the old copy). verify-site-words-in-os now 21 checks (pitchClientOf without ownSite: 2 fail).
