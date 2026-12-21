@@ -7,6 +7,7 @@ import { brandColorOf } from "./site-render.mjs";
 import { isHouse, isOwned } from "./owned.mjs";
 import { landingNumbers, pageFacts, landingBlock, LANDING_SECTION, verdictOf, landingSection, pageIsTheProblem } from "./landing-review.mjs";
 
+import { stageOf } from "./client-stage.mjs";   // the stage from what has happened (KB client-stage-auto)
 import { SUPABASE_URL } from "./supabase-url.mjs";
 
 export { SUPABASE_URL };
@@ -71,7 +72,7 @@ export const calcHealth = (cl) => {
     onboarding:0, research:0.5, building:1, review:1.5,
     active:2, optimizing:2, scaling:2, paused:0.5,
   };
-  score += stageScore[cl.stage]||0;
+  score += stageScore[stageOf(cl)]||0;
 
   // Live figures, not the stored ones. `cpl` on the record is never written by
   // anything, so these two points were unreachable for every real client.
@@ -92,7 +93,7 @@ export const calcHealth = (cl) => {
   // Effective statuses, so a client's health here matches the OS screen exactly.
   score += pipelineProgress(cl).fraction * 1;
 
-  if (!cl.intakeComplete && cl.stage!=="onboarding") score -= 0.5;
+  if (!cl.intakeComplete && stageOf(cl)!=="onboarding") score -= 0.5;
   if (cl.contractStatus==="expired") score -= 1;
 
   return Math.max(1, Math.min(10, Math.round(score * 10) / 10));
@@ -166,7 +167,7 @@ export const buildDataBlock = (client, pkg) => {
 Contact: ${client.contactName || "Not provided"}
 Niche: ${client.niche}
 Package: ${(pkg && pkg.name)} on ${(pkg && pkg.platform)}
-Campaign Stage: ${client.stage}
+Campaign Stage: ${stageOf(client)}
 Health Score: ${health.toFixed(1)}/10
 ${isSale ? "Sales Recorded" : "Leads Generated"}: ${live.leads}${live.leads30 !== live.leads ? ` (${live.leads30} in the last 30 days)` : ""}
 Average Cost Per ${Unit}: ${live.cpl > 0 ? "$" + live.cpl : `Not yet tracked (needs a ${unit} and some spend in the same 30 days)`}
@@ -933,7 +934,7 @@ export const buildOSDataBlock = (rows, now = new Date()) => {
   const incompleteIntake = active.filter((c) => !c.intakeComplete).map((c) => c.name);
 
   const stageBreakdown = {};
-  active.forEach((c) => { stageBreakdown[c.stage] = (stageBreakdown[c.stage] || 0) + 1; });
+  active.forEach((c) => { const st = stageOf(c); stageBreakdown[st] = (stageBreakdown[st] || 0) + 1; });
 
   const packageMix = {};
   active.forEach((c) => {

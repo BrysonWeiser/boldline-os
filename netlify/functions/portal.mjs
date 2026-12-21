@@ -1,4 +1,5 @@
 import { LOGO_CUTOUT_JS } from "../lib/logo-cutout.mjs";
+import { stageOf } from "../lib/client-stage.mjs";
 import { PORTAL_FONTS_HREF, PORTAL_LOOK_CSS, PORTAL_LOOK_JS } from "../lib/portal-look.mjs";
 import { exportSiteFiles, zipFiles } from "../lib/site-export.mjs";
 import { cleanSetup, checkLinks, setupWords, setupOf } from "../lib/own-site-setup.mjs";
@@ -335,7 +336,8 @@ const makePortalHTML = (cl, pkg, notice, site = null) => {
     ? '<div class="card" style="border-color:rgba(245,158,11,.3);background:rgba(245,158,11,.07)"><div style="font-size:14.5px;font-weight:700;color:#F59E0B;margin-bottom:4px">Nothing was saved</div><div style="font-size:13px;color:#9CA3AF;line-height:1.65">You closed the payment page before finishing. Nothing has been charged. Ask your account manager to resend the link whenever you are ready.</div></div>'
     : "";
 
-  const si = STAGES.findIndex((s) => s.id === cl.stage);
+  // From what has happened, not only what was picked by hand (KB client-stage-auto).
+  const si = STAGES.findIndex((s) => s.id === stageOf(cl));
   // 🔴 THE AGREED RATE BEATS THE NICHE DEFAULT, and the portal was ignoring it. Sebastian
   // signed at $50 a qualified lead, an override stored on his record, while the niche table
   // says something else entirely. His Status tab was quoting the table. A client reading a
