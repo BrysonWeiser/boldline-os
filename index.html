@@ -7454,7 +7454,8 @@ function PitchPreviewCard({client,onUpdate}){
         {ready&&<span style={{fontSize:10.5,color:C.textMuted}}>Private link, works until {expTxt}</span>}
         {ready&&<DemoOpened demo={demo}/>}
       </div>
-      <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:9}}>Their full website, built to show {client.name} before they buy. Only people with the link can see it. It isn't in their portal, can't be downloaded or put live, and becomes their real site once they sign the website agreement and pay.</div>
+      {hasSite&&<div style={{fontSize:11.5,color:C.green,lineHeight:1.55,marginBottom:9}}>This is their website now. The link shows their real site, with every change you save in "Edit the website" below.</div>}
+      <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:9,display:hasSite?"none":"block"}}>Their full website, built to show {client.name} before they buy. Only people with the link can see it. It isn't in their portal, can't be downloaded or put live, and becomes their real site once they sign the website agreement and pay.</div>
       {running
         ? <div style={{fontSize:12.5,color:C.textDim,lineHeight:1.5}}>Writing their five pages now. This takes about a minute.</div>
         : ready
@@ -7462,17 +7463,18 @@ function PitchPreviewCard({client,onUpdate}){
             <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
               <button onClick={()=>openDemoView({url:demo.url,name:(client&&(client.reviewSenderName||client.name))||"Their preview"})} style={btn(true)}>Open the preview</button>
               <button onClick={copy} style={btn(false)}>{copied?"Link copied":"Copy link to text them"}</button>
-              {unlocked&&<button onClick={adopt} style={{...btn(false),borderColor:C.green+"66",color:C.green}}>Make it their website</button>}
+              {unlocked&&!hasSite&&<button onClick={adopt} style={{...btn(false),borderColor:C.green+"66",color:C.green}}>Make it their website</button>}
             </div>
             {!unlocked&&<div style={{fontSize:11,color:C.textMuted,marginTop:8,lineHeight:1.5}}>Once they sign and pay, a button here turns it into their website.</div>}
-            <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginTop:9}}>
+            {/* Design, colours and Rebuild only change the preview's own first copy, so they go once it is their website. */}
+            {!hasSite&&<div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginTop:9}}>
               <span style={{fontSize:10.5,color:C.textMuted}}>Opens in</span>
               {demoThemesFor(demo.theme).map(([t,l])=>{ const on=demo.theme===t; return <button key={t} onClick={()=>!on&&setTheme(t)} aria-pressed={on}
                 style={{padding:"3px 10px",fontSize:11,fontWeight:700,borderRadius:999,border:`1px solid ${on?C.gold:C.border}`,background:on?C.goldDim:"transparent",color:on?C.gold:C.textDim,cursor:on?"default":"pointer"}}>{l}</button>; })}
               <ModePills theme={demo.theme} mode={demo.mode} onPick={setMode} size="sm"/>
               <button onClick={()=>useSiteColours({clientId:id},m=>pitchSet(id,{msg:m}))} style={{marginLeft:"auto",background:"none",border:"none",color:C.textMuted,fontSize:11,textDecoration:"underline",cursor:"pointer",padding:0}}>Use their website's colours</button>
               <button onClick={build} style={{background:"none",border:"none",color:C.textMuted,fontSize:11,textDecoration:"underline",cursor:"pointer",padding:0}}>Rebuild</button>
-            </div>
+            </div>}
           </>
         : <button onClick={build} style={btn(true)}>{demo&&demo.expired?"Build a fresh preview":"Build a preview to pitch"}</button>}
       {st.msg&&<div style={{fontSize:11.5,color:/^Done/.test(st.msg)?C.green:C.red,marginTop:8,lineHeight:1.5}}>{st.msg}</div>}
@@ -13891,7 +13893,8 @@ function SiteEditorCard({client,onUpdate,pitch}){
   const [chk,setChk]=useState(null);
   const [upMsg,setUpMsg]=useState("");
   const [upSub,setUpSub]=useState("results");
-  const chkKey=JSON.stringify([draft.photoPick,draft.galleryPick,draft.photoOff,draft.layout,draft.reviews,draft.reviewMode,client.googleReviews,client.mediaLibrary,client.reviews,(client.websiteIntake||{}).reviews,client.landingPage&&client.landingPage.people,client.landingPage&&client.landingPage.peopleTitle,w.theme,pc&&pc.builtAt,!!(pc&&pc.content)]);
+  // 🔴 The words and sections too: a check made before "Bring the words back" said "No services" until a photo changed.
+  const chkKey=JSON.stringify([draft.content,draft.layout,draft.blocks,draft.photoPick,draft.galleryPick,draft.photoOff,draft.layout,draft.reviews,draft.reviewMode,client.googleReviews,client.mediaLibrary,client.reviews,(client.websiteIntake||{}).reviews,client.landingPage&&client.landingPage.people,client.landingPage&&client.landingPage.peopleTitle,w.theme,pc&&pc.builtAt,!!(pc&&pc.content)]);
   const previewRef=useRef(null);
   useEffect(()=>{ let gone=false; const t=setTimeout(async()=>{ try{ const d=await (pitch&&!(previewRef.current&&previewRef.current.website&&previewRef.current.website.content)?Promise.resolve(null):osSiteCall({action:"check",client:previewRef.current,theme:previewRef.current.website.theme||"aurora"})); if(!gone&&d) setChk(d); }catch(e){ if(!gone) setChk({err:e.message}); } },700);
     return ()=>{ gone=true; clearTimeout(t); }; },[chkKey]); // eslint-disable-line

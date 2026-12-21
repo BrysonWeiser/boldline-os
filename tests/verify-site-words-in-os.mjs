@@ -15,6 +15,18 @@ const UI = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 ok("the preview-stage editor and the real one are separate (never share one draft)", /<SiteEditorCard key="pitch"[^>]*pitch\/>/.test(UI) && /<SiteEditorCard key="site"/.test(UI));
 ok("a Save with no words never replaces a site that has them", /keepWords=!seHasWords\(draft\.content\)&&seHasWords\(w\.content\)/.test(UI) && /content:keepWords\?w\.content:/.test(UI));
 
+// The pitch link (Bryson, 2026-12-20: "pressed save and rebuild the website and it didnt show the saved things only the old
+// stuff"): once it is their website, the link draws their saved website, not the preview's first copy.
+{ const { pitchClientOf } = await import("../netlify/lib/demo-site.mjs");
+  const pitch = { content: { services: [{ name: "Old pitch service" }], hero: { headline: "Old" } }, theme: "editorial", stock: [] };
+  const before = pitchClientOf({ id: "p", data: { name: "Clinic" } }, pitch);
+  ok("before it is their website, the link shows the preview", before.website.content.services[0].name === "Old pitch service");
+  const after = pitchClientOf({ id: "p", data: { name: "Clinic", website: { content: { services: [{ name: "Edited service" }], hero: { headline: "New" } }, theme: "showcase", layout: { home: [{ key: "hero" }] }, blocks: [{ id: "b1", type: "text", body: "Hi" }] } } }, pitch);
+  ok("🔴 once it is their website, the link shows the saved words (his edits)", after.website.content.services[0].name === "Edited service" && after.website.content.hero.headline === "New");
+  ok("🔴 ...and his design and sections, not the preview's", after.website.theme === "showcase" && after.website.blocks.length === 1 && !!after.website.layout); }
+ok("the pitch card drops Rebuild and the design pills once it is their website (they only changed the old copy)", /\{!hasSite&&<div style=\{\{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginTop:9\}\}>/.test(UI) && /This is their website now\. The link shows their real site/.test(UI));
+ok("🔴 the site check reruns when the words change (no stale \"No services\" after Bring the words back)", /const chkKey=JSON\.stringify\(\[draft\.content,draft\.layout,draft\.blocks,/.test(UI));
+
 const services = ["Table massage", "Chiropractic adjustments", "Cupping therapy", "Prenatal massage", "Sports recovery", "Posture coaching", "Kinesiology taping"]
   .map((name) => ({ name, blurb: `${name}, done well.`, detail: `More about ${name.toLowerCase()} on the Services page.` }));
 const WORDS = { ...DEMO.website.content, services,
