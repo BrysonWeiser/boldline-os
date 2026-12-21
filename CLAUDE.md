@@ -58,7 +58,9 @@ automated.
   narrow column on big screens, no oversized empty gutters, nothing cut off or "missing".
   Before merging any UI change, verify it headlessly at those four widths (Playwright recipe
   + current coverage map in KB `responsive-standards`). Cards/sections that share a container
-  should share a width — no mixed-width stacks.
+  should share a width — no mixed-width stacks. Client websites and landing pages are driven at all four widths by
+  `verify-site-phone-format` (Bryson, 2026-12-20: "not only is it good on pc but also for mobile"; KB `phone-format`);
+  a new section or layout goes into it.
 - **No emojis in anything a CLIENT sees — standing rule (Bryson, 2026-08-03).** Emojis read
   unprofessional. Keep every client-facing surface emoji-free: all client/lead/subscriber emails,
   the AI performance reports, the client portal, the marketing site, and any future client-facing
