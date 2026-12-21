@@ -841,7 +841,7 @@ a{color:inherit}
 .wrap{max-width:1200px}
 .headline{font-size:clamp(34px,5.4vw,66px);line-height:1.04;letter-spacing:-.025em}
 .subhead{font-size:clamp(16px,1.55vw,20px);line-height:1.55}
-.sec{padding:clamp(64px,8vw,104px) 0}
+.sec{padding:clamp(48px,8vw,104px) 0}
 .sec-head{margin-bottom:clamp(30px,4vw,48px)}
 .sec-t{font-size:clamp(28px,3.8vw,46px);line-height:1.1;letter-spacing:-.02em}
 .sec-k{display:inline-flex;align-items:center;gap:10px}

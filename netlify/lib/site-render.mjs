@@ -452,7 +452,7 @@ ${theme === "editorial" ? ".btn{border-radius:2px;letter-spacing:.02em}" : ""}
 .mk{background:linear-gradient(var(--ac),var(--ac)) no-repeat 0 94%/100% .07em;padding-bottom:.04em}
 /* sections */
 section{position:relative}
-.sec{padding:clamp(80px,11vw,150px) 0}
+.sec{padding:clamp(60px,11vw,150px) 0}
 .sec-h{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:clamp(36px,5vw,64px)}
 .sec-h h2{font-size:clamp(34px,5.4vw,76px);max-width:900px}
 .sec-h p{max-width:420px;color:var(--mute)}
@@ -500,7 +500,7 @@ html.js .fill .w.lit{opacity:1}
 .svc p{color:var(--mute)}
 @media(max-width:760px){.svc{grid-template-columns:1fr;gap:10px}}
 /* rail of service panels */
-.track{width:min(1240px,100% - 40px);margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:18px}@media(max-width:700px){.track{grid-template-columns:1fr}}
+.track{width:min(1240px,100% - 40px);margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:18px}@media(max-width:700px){.track{grid-template-columns:1fr}.rc{aspect-ratio:4/3}}
 .rc{position:relative;display:block;aspect-ratio:4/5;overflow:hidden;border-radius:var(--r);background:radial-gradient(80% 70% at 30% 20%,color-mix(in srgb,var(--ac) 40%,transparent),transparent),var(--deep);color:#fff}
 .rc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 1.2s var(--ease)}
 .rc:hover img{transform:scale(1.06)}
@@ -530,7 +530,7 @@ html.js .fill .w.lit{opacity:1}
 .step{padding:28px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:120px 1fr;gap:20px}
 .step h3{font-size:22px}
 .step p{color:var(--mute)}
-@media(max-width:640px){.step{grid-template-columns:1fr}}
+@media(max-width:640px){.step{grid-template-columns:1fr;gap:6px;padding:22px 0}.step .num{margin-bottom:0}}
 /* faq */
 details.faq{border-top:1px solid var(--line);padding:22px 0}
 details.faq:last-child{border-bottom:1px solid var(--line)}
@@ -1209,6 +1209,12 @@ const marquee = (C) => {
 export const SERVICES_MAX = 12;
 const moreSvc = (C, base, shown) => { const rest = C.services.slice(shown); if (!rest.length) return "";
   return `<div class="svm rv"><span class="svm-l">${shown ? "Also" : "Our services"}</span>${rest.map((s, j) => `<a href="${esc(href(base, "services"))}#s${shown + j + 1}" data-page="services">${esc(s.name)}</a>`).join("")}</div>`; };
+// 🔴 PHONES GET A PAGE BUILT FOR THEM (Bryson, 2026-12-20, Springbok on his phone: "make sure for all website related
+// things landing pages included not only is it good on pc but also for mobile and everything is properly formatted").
+// On a phone an inner page's header kept its desktop height (62% of the screen, mostly empty), and the Services page's
+// three photos stacked one per row in tall portrait frames. PHONE_CSS sits last in the page so it wins over every design.
+// Driven at phone, tablet, laptop and desktop widths by tests/verify-site-phone-format.mjs. KB phone-format.
+export const PHONE_CSS = `@media(max-width:900px){.edh-rt{display:inline-block;padding-block:11px;margin-block:-11px}.hero.page-hero{min-height:0}.hero.page-hero .copy{padding-top:128px;padding-bottom:36px}}@media(max-width:880px){.split:not(.ppl .split)>.ph,.ed-fig .ph{aspect-ratio:4/3!important}.ppl .split>.ph{max-width:440px;width:100%;margin-inline:auto}}@media(max-width:700px){.info dd a{display:inline-block;padding-block:10px;margin-block:-10px}.ft{margin-top:0;padding-top:48px}.hero.page-hero .copy{padding-top:112px;padding-bottom:28px}.gal.g3,.gal.g2{grid-template-columns:1fr 1fr;gap:10px}.gal>*{aspect-ratio:1/1!important}.gal.g3>:nth-child(3){grid-column:1/-1;aspect-ratio:16/9!important}}`;
 const SVM_CSS = `.svm{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin:28px auto 0;max-width:980px}.svm-l{font-size:13px;font-weight:600;opacity:.7;margin-right:4px}.svm a{display:inline-block;padding:9px 16px;border:1px solid currentColor;border-radius:999px;font-size:14px;line-height:1.3;color:inherit;text-decoration:none;opacity:.88;max-width:100%}.svm a:hover{opacity:1}`;
 const svcCards = (C, base, n) => `<div class="grid ${n === 4 ? "g4" : "g3"}">${C.services.slice(0, n).map((s, i) =>
   `<a class="card rv d${i % 3}" href="${esc(href(base, "services"))}#s${i + 1}" data-page="services"><span class="tick"></span><h3>${esc(s.name)}</h3><p>${esc(s.blurb)}</p></a>`).join("")}</div>`;
@@ -1489,7 +1495,7 @@ function workGallery(cl, C, photos0) {
   return `<section class="sec"><div class="wrap"><div class="sec-h"><h2 class="disp rv">${esc(title)}</h2></div>
 <div class="wg wg${n === 1 ? 1 : n === 2 || n === 4 ? 2 : 3}">${list.map((p) => photoBlock(p, "4/3")).join("")}</div></div></section>`;
 }
-const WG_CSS = `.wg{display:flex;flex-wrap:wrap;justify-content:center;gap:18px}.wg>*{flex:0 1 calc((100% - 36px)/3);min-width:0}.wg2>*{flex-basis:calc((100% - 18px)/2)}.wg1>*{flex-basis:min(100%,760px)}@media(max-width:980px){.wg3>*{flex-basis:calc((100% - 18px)/2)}}@media(max-width:560px){.wg>*{flex-basis:100%}}`;
+const WG_CSS = `.wg{display:flex;flex-wrap:wrap;justify-content:center;gap:18px}.wg>*{flex:0 1 calc((100% - 36px)/3);min-width:0}.wg2>*{flex-basis:calc((100% - 18px)/2)}.wg1>*{flex-basis:min(100%,760px)}@media(max-width:980px){.wg3>*{flex-basis:calc((100% - 18px)/2)}}@media(max-width:560px){.wg{gap:10px}.wg>*{flex-basis:calc((100% - 10px)/2)}.wg>:first-child:nth-last-child(odd){flex-basis:100%}}`;
 
 function reviewsTeaser(cl, C, base) {
   const revs = realReviews(cl);
@@ -1529,7 +1535,7 @@ function peopleSection(P) {
   const pic = (x, r) => (x.photo ? `<div class="ph rv" style="aspect-ratio:${r}"><img src="${esc(x.photo.url)}" alt="${esc(x.name || x.photo.alt)}" loading="lazy" decoding="async"></div>` : "");
   const words = (x, big) => `${x.name ? `<h${big ? 2 : 3} class="${big ? "disp " : ""}rv"${big ? "" : ' style="margin-top:16px"'}>${esc(x.name)}</h${big ? 2 : 3}>` : ""}${x.role ? `<p class="rv ppl-role">${esc(x.role)}</p>` : ""}${x.bio ? `<p class="rv"${big ? ' style="font-size:18px"' : ""}>${esc(x.bio)}</p>` : ""}`;
   if (P.people.length === 1) { const x = P.people[0];
-    return `<section class="sec ppl"><div class="wrap split" style="align-items:center">${pic(x, "4/5")}<div><p class="eyebrow rv">${esc(P.title)}</p>${words(x, true) || `<h2 class="disp rv">${esc(P.title)}</h2>`}</div></div></section>`; }
+    return `<section class="sec ppl"><div class="wrap split" style="align-items:center">${pic(x, "4/5")}<div>${((w) => w ? `<p class="eyebrow rv">${esc(P.title)}</p>${w}` : `<h2 class="disp rv">${esc(P.title)}</h2>`)(words(x, true))}</div></div></section>`; }
   return `<section class="sec ppl"><div class="wrap"><div class="sec-h"><h2 class="disp rv">${esc(P.title)}</h2></div><div class="grid ${P.people.length === 4 ? "g4" : "g3"}">${P.people.map((x) => `<div class="ppl-card">${pic(x, "4/5")}${words(x, false)}</div>`).join("")}</div></div></section>`;
 }
 
@@ -1765,7 +1771,7 @@ export function renderSite(cl, pageId = "home", opts = {}) {
 <meta name="theme-color" content="${P.bg}">${opts.noindex ? '<meta name="robots" content="noindex">' : ""}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTS[theme]}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="${FONTS[theme]}"></noscript>
 ${fontLinks(typeOf(theme, cl).fontHrefs)}
-<style>${css(theme, P, cl, alt)}${IOS_NO_ZOOM}</style><style>${HPH_CSS}${WG_CSS}${SVM_CSS}${C.bookOn ? BOOK_CSS : ""}${ba.length && page === "home" ? `.ba-sec{--ba-r:var(--r);--ba-mute:var(--mute)}${BEFORE_AFTER_CSS}` : ""}</style><script type="application/ld+json">${jsonLd(cl, C, base)}</script>${post ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: clean(post.title, 110), datePublished: post.publishAt, author: { "@type": "Organization", name: C.name }, mainEntityOfPage: canonical }).replace(/</g, "\\u003c")}</script>` : ""}</head>
+<style>${css(theme, P, cl, alt)}${IOS_NO_ZOOM}</style><style>${HPH_CSS}${WG_CSS}${SVM_CSS}${PHONE_CSS}${C.bookOn ? BOOK_CSS : ""}${ba.length && page === "home" ? `.ba-sec{--ba-r:var(--r);--ba-mute:var(--mute)}${BEFORE_AFTER_CSS}` : ""}</style><script type="application/ld+json">${jsonLd(cl, C, base)}</script>${post ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: clean(post.title, 110), datePublished: post.publishAt, author: { "@type": "Organization", name: C.name }, mainEntityOfPage: canonical }).replace(/</g, "\\u003c")}</script>` : ""}</head>
 <body data-theme="${theme}" data-page="${page}" data-in="${M.entrance}" data-rv="${M.reveal}" data-tx="${M.transition}">
 ${header(cl, base, page, C, pages)}
 <main>${body}</main>

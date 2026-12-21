@@ -24,7 +24,7 @@ ok("the headline's words are escaped when rebuilt", /w\.replace\(\/&\/g,'&amp;'\
 ok("the hero photo settles in and drifts with the scroll (transform and translate only)", /\.js \.heroimg,\.js \.heroband img\{translate:0 var\(--py,0px\);animation:settle/.test(H) && /@keyframes settle\{from\{transform:scale\(1\.16\)\}to\{transform:scale\(1\.07\)\}\}/.test(H) && /hi\.style\.setProperty\('--py'/.test(script));
 ok("photos open as they arrive, steps draw their top edge, section labels draw their line", /\.js \.gitem\.reveal\{scale:\.94;/.test(H) && /\.js \.step\.reveal:not\(\.in\)::after\{transform:scaleX\(0\)\}/.test(H) && /\.js \.sec-head\.reveal:not\(\.in\) \.sec-k::before\{transform:scaleX\(0\)\}/.test(H));
 ok("the main hero button glints now and then (phones never hover, so they never saw the sheen)", /\.hero \.cta:not\(\.ghost\)::before\{animation:glint 7s/.test(H));
-ok("bigger, more confident type and room", /\.headline\{font-size:clamp\(34px,5\.4vw,66px\)/.test(H) && /\.sec\{padding:clamp\(64px,8vw,104px\) 0\}/.test(H));
+ok("bigger, more confident type and room", /\.headline\{font-size:clamp\(34px,5\.4vw,66px\)/.test(H) && /\.sec\{padding:clamp\(48px,8vw,104px\) 0\}/.test(H)); // 48 on a phone since 2026-12-20 (KB phone-format); desktop room unchanged
 ok("🔴 the script shipped to a client's own domain has no comments and no modern syntax", !/\/\/ |=>|\blet |\bconst /.test(script.replace(/https?:\/\//g, "")));
 
 // The rating: real or nothing.
