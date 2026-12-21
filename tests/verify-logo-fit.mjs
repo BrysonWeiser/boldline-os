@@ -23,6 +23,15 @@ const png = (w, h, px) => { const rows = []; for (let y = 0; y < h; y++) { const
 const ink = (x, y) => (y > 8 && y < 32 && x % 20 < 12);
 const CLEAR = png(160, 40, (x, y) => (ink(x, y) ? [10, 10, 10, 255] : [0, 0, 0, 0]));
 const BOXED = png(160, 40, (x, y) => (ink(x, y) ? [10, 10, 10, 255] : [255, 255, 255, 255]));
+// A two-colour logo (black and gold stripes): both colours must survive on every header (Bryson, 2026-12-20).
+const TWO = png(160, 40, (x, y) => (y > 8 && y < 32 ? (x % 40 < 12 ? [10, 10, 10, 255] : x % 40 >= 20 && x % 40 < 32 ? [200, 150, 30, 255] : [0, 0, 0, 0]) : [0, 0, 0, 0]));
+// The colour the visitor actually sees at a spot inside the logo (fraction of its width/height), read off a screenshot.
+const seen = async (p, sel, fx, fy) => { const r = await p.evaluate((sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; }, sel);
+  const shot = (await p.screenshot({ clip: { x: r.x + r.w * fx - 1, y: r.y + r.h * fy - 1, width: 3, height: 3 } })).toString("base64");
+  return p.evaluate(async (b64) => { const im = new Image(); im.src = "data:image/png;base64," + b64; await im.decode(); const c = document.createElement("canvas"); c.width = 3; c.height = 3;
+    const x = c.getContext("2d"); x.drawImage(im, 0, 0); return [...x.getImageData(1, 1, 1, 1).data.slice(0, 3)]; }, shot); };
+const near = (c, want, tol = 40) => c.every((v, i) => Math.abs(v - want[i]) <= tol);
+const COLOUR_CHANGERS = /brightness|invert|grayscale|sepia|saturate|hue-rotate|contrast/;
 const ORIG = "https://x.supabase.co/storage/v1/object/public/m/c1/logo/Springbok Logo.png";
 const CLEAN = "https://x.supabase.co/storage/v1/object/public/m/c1/logo-clean/a.png";
 
@@ -53,12 +62,31 @@ for (const th of ["showcase", "cinematic", "editorial", "aurora"]) {
     const r = await p.evaluate(() => { const im = document.querySelector(".hd .brand img"); const a = im.closest("a"); const span = a.querySelector("span");
       const m = String(getComputedStyle(a).color).match(/\d+/g).map(Number); const textLight = (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 > 0.6;
       return { w: im.classList.contains("lg-w"), k: im.classList.contains("lg-k"), filter: getComputedStyle(im).filter, textLight, nameHidden: !span || getComputedStyle(span).display === "none", sideways: document.documentElement.scrollWidth - innerWidth }; });
-    ok(`🔴 ${th}/${mode}: a black logo on a dark header turns white, on a light one stays as it is`, r.textLight ? (r.w && /invert/.test(r.filter)) : (!r.w && !r.k), JSON.stringify(r));
+    ok(`🔴 ${th}/${mode}: a black logo keeps its colour: a soft light glow on a dark header, untouched on a light one`, (r.textLight ? (r.w && /drop-shadow/.test(r.filter)) : (!r.w && !r.k)) && !COLOUR_CHANGERS.test(r.filter), JSON.stringify(r));
     ok(`${th}/${mode}: a wide logo already says the name, so the typed name beside it is hidden`, r.nameHidden, JSON.stringify(r));
     ok(`${th}/${mode}: no sideways scroll`, r.sideways <= 0);
     await p.close();
   }
 }
+// 🔴 THE LOGO'S COLOURS NEVER CHANGE (Bryson, 2026-12-20, Springbok's logo painted white on Showcase's photo header:
+// "make sure that no matter what type of website we are on the colors for their logo always stays the same"). Read off
+// the screen: the black stays black and the gold stays gold, on every design, light and dark, phone and desktop.
+for (const th of ["showcase", "cinematic", "editorial", "aurora"]) for (const mode of ["dark", "light"]) for (const w of [390, 1280]) {
+  const html = renderSite(withLogo({ website: { ...d.website, theme: th, mode } }), "home", { base: "https://boldlinemedia.netlify.app/site/x", theme: th });
+  const p = await open(html, w, CLEAN, TWO);
+  const black = await seen(p, ".hd .brand img", 6 / 160, 0.5), gold = await seen(p, ".hd .brand img", 26 / 160, 0.5);
+  ok(`🔴 ${th}/${mode} @${w}: the logo's black and gold look exactly as uploaded`, near(black, [10, 10, 10]) && near(gold, [200, 150, 30]), `black ${black} gold ${gold}`);
+  await p.close();
+}
+for (const dark of [false, true]) {
+  const html = renderLandingPage(withLogo({ landingPage: { ...(d.landingPage || {}), logo: ORIG, headline: "H", subheadline: "S", design: { ...((d.landingPage || {}).design || {}), background: dark ? "dark" : "clean" } } }));
+  const p = await open(html, 390, CLEAN, TWO);
+  const black = await seen(p, ".hdr .blogo", 6 / 160, 0.5), gold = await seen(p, ".hdr .blogo", 26 / 160, 0.5);
+  ok(`🔴 landing (${dark ? "dark" : "light"}): the logo's black and gold look exactly as uploaded`, near(black, [10, 10, 10]) && near(gold, [200, 150, 30]), `black ${black} gold ${gold}`);
+  await p.close();
+}
+{ const { LOGO_FIT_CSS } = await import("../netlify/lib/logo-cutout.mjs");
+  ok("🔴 the logo styles never change a colour (glow only)", !COLOUR_CHANGERS.test(LOGO_FIT_CSS) && /\.lg-w\{filter:drop-shadow/.test(LOGO_FIT_CSS) && /\.lg-k\{filter:drop-shadow/.test(LOGO_FIT_CSS)); }
 // 🔴 THE BOX NEVER REACHES A VISITOR (Bryson, 2026-12-14, Springbok's website, the white box AGAIN after several fixes:
 // "ive had you fix this mulitple times so make sure now you make a note of it and check it"). A logo the OS never got to
 // clean (no saved see-through copy at all) is cleaned by the page itself, on every design, light and dark headers.
@@ -122,7 +150,7 @@ for (const dark of [false, true]) {
   const p = await open(html, 390);
   const r = await p.evaluate(() => { const im = document.querySelector(".hdr .blogo"); const m = String(getComputedStyle(im.parentNode).color).match(/\d+/g).map(Number);
     return { w: im.classList.contains("lg-w"), textLight: (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 > 0.6 }; });
-  ok(`landing (${dark ? "dark" : "light"}): a black logo is white on a dark header, untouched on a light one`, r.textLight === r.w, JSON.stringify(r));
+  ok(`landing (${dark ? "dark" : "light"}): a black logo gets the light glow on a dark header, nothing on a light one`, r.textLight === r.w, JSON.stringify(r));
   await p.close();
 }
 await b.close();

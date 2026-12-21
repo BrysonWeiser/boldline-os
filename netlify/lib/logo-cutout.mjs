@@ -206,7 +206,13 @@ if(cut.changed){x.putImageData(d,0,0);var o=document.createElement('canvas');o.w
 im.removeAttribute('srcset');im.src=o.toDataURL('image/png');im.setAttribute('data-lg','cut');measure(o);}}
 watch();}catch(e){if(!KEEP){blend=true;watch();}}};
 p.src=im.currentSrc||im.src;})();`;
-export const LOGO_FIT_CSS = `.lg-w{filter:brightness(0) invert(1)}.lg-k{filter:brightness(0) opacity(.86)}.lg-wide>span{display:none}`;
+// 🔴 A LOGO KEEPS ITS OWN COLOURS ON EVERY DESIGN (Bryson, 2026-12-20, Springbok's black logo painted white on the
+// Showcase photo header: "make sure that no matter what type of website we are on the colors for their logo always stays
+// the same"). It used to be repainted (flat white on a dark header, near black on a light one). Now a logo that would
+// vanish keeps every colour and gets a soft glow that follows its own outline (no box, no edge): light behind dark ink
+// (lg-w), dark behind light ink (lg-k). Only drop-shadow is allowed here: verify-logo-fit fails on any filter that
+// changes a colour (brightness, invert, grayscale, sepia, saturate, hue-rotate, contrast).
+export const LOGO_FIT_CSS = `.lg-w{filter:drop-shadow(0 0 1px rgba(255,255,255,.95)) drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 0 10px rgba(255,255,255,.55))}.lg-k{filter:drop-shadow(0 0 1px rgba(0,0,0,.5)) drop-shadow(0 0 9px rgba(0,0,0,.35))}.lg-wide>span{display:none}`;
 
 // What the server records. `rowId` is the client's row (their storage folder). Returns { next, dropped } or { error }.
 export function applyLogoClean(cl, rowId, body, urlOf, now = new Date()) {

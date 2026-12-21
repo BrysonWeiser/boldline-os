@@ -133,6 +133,10 @@ ok("Website tab has a Full screen button", /onClick=\{\(\)=>setFull\(true\)\} st
 ok("Full screen view exists and uses the safe preview frame", /function SiteFullView\([\s\S]{0,2200}<SiteFrame client=\{client\}/.test(html));
 ok("Full screen has a way back (button + Escape)", /function SiteFullView[\s\S]{0,1600}e\.key==="Escape"[\s\S]{0,1600}Back to the OS/.test(html));
 ok("the editor shows what's missing", /Missing from the site \(it can't go live like this\)/.test(html));
+// A site whose words were blanked (KB site-words-in-os) shows one stand-in service; the check must not call that complete.
+{ const cl = client("showcase", 4); const blank = { ...cl, website: { ...cl.website, content: { hero: (cl.website.content || {}).hero } } };
+  ok("🔴 a site with no services written can't pass the check (blanked words are caught)", siteMissing(blank, { theme: "showcase" }).some((m) => /No services are written/.test(m)));
+  ok("a site with its services passes that line", !siteMissing(cl, { theme: "showcase" }).some((m) => /No services are written/.test(m))); }
 
 if (fails.length) { console.log(`✗ ${fails.length} failed, ${pass} passed`); for (const f of fails) console.log("  - " + f); process.exit(1); }
 console.log(`✓ site-everything-shown: ${pass} checks passed`);

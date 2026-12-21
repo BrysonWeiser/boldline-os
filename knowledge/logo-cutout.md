@@ -74,3 +74,17 @@ boxed original. The classifier itself was fine: run on the logo cut from his scr
   light; the copy service refuses SVG, web pages and http; the shipped script parses and carries no `//` comment.
 - Testing gotcha: Playwright's `route.fulfill` satisfies CORS even with no allow header, so to simulate a blocking host
   abort the request that carries an `origin` header (that is the crossOrigin read).
+
+## 🔴 The logo keeps its own colours on every design (2026-12-20)
+**Ask (Bryson, Springbok's website, Showcase split hero, its logo shown WHITE over the dark photo):** "make sure that no
+matter what type of website we are on the colors for their logo always stays the same".
+- **Cause:** the fit script's `lg-w` was `brightness(0) invert(1)` (flat white on a dark header) and `lg-k` was
+  `brightness(0) opacity(.86)` (near black on a light one). So the same logo was white on one design and black on another.
+- **Now (`LOGO_FIT_CSS`):** both classes are drop-shadow glows only. `lg-w` = a tight white outline + soft white glow
+  behind dark ink, `lg-k` = a soft dark glow behind light ink. The glow follows the logo's own shape, so there is no box
+  and no edge, and every colour in the logo is exactly as uploaded. Which class applies is unchanged (`fit()`).
+- Still there and still colour-safe enough: the `multiply` fallback, used only when a boxed logo's host blocks reading it
+  AND the header is light (it melts the white box into the header).
+- **Test (verify-logo-fit, 83):** a black-and-gold logo is read OFF THE SCREEN on all four designs x light/dark x 390/1280
+  and on landing light/dark; both colours must match the upload within 40/255. The styles may not contain brightness,
+  invert, grayscale, sepia, saturate, hue-rotate or contrast. Putting the old repaint back fails 23 checks.

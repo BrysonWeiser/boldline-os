@@ -39,3 +39,18 @@ mixes at 390/768/1280/1600. Fails on sideways scroll, off-side text, a photo tal
 heading, a step number more than 24px above its title, a gallery or Services photo set one per row on a phone, section
 padding over 64 (site) / 52 (landing) on a phone, an inner-page header taller than half the screen up to 900px. Mutation:
 the page with `PHONE_CSS` stripped must fail on 3 of 3 samples.
+
+## Reviews button never counts (2026-12-20)
+Bryson: "for all websites and landing pages instead of saying a specific number of reviews just say read more reviews".
+The website home reviews teaser said "Read all 9 reviews"; it now says "Read more reviews" ("See the review" when there is
+only one). Landing pages had no counted button. The star rating badge ("4.9 from 120 Google reviews") is a different
+thing, a trust line, and was left as is. `verify-site-phone-format` fails on any link whose visible text has a number
+followed by "review(s)" on any design or landing layout (the old wording fails 4 checks).
+
+## About page: one face is enough (2026-12-20)
+Bryson, on Springbok's About page: "the doctor and his description is enough and then below we can add the other stuff but
+without a picture." When "Meet the doctor/owner" has a photo, the rest of the story (and "Proudly serving ...") sits below as
+a centred text column (`.ab-txt`, max 760px), no second photo. With no team photo the story keeps its photo beside it.
+`aboutBody` in site-render (`faceShown`). `verify-site-phone-format` checks every design: the doctor is pictured, no `<img>`
+below the people section (cinematic's closing `cn-end` band excluded, it's design furniture), the story text still there.
+`faceShown = false` fails 4 checks.

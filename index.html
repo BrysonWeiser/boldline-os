@@ -13048,6 +13048,7 @@ function WebsiteNeedsCard({client,onUpdate}){
   const [msg,setMsg]=useState(""); const [open,setOpen]=useState(null);
   const [look,setLook]=useState(""); const [ed,setEd]=useState(null); const [nr,setNr]=useState(null);
   const [sv,setSv]=useState(""); const [svUndo,setSvUndo]=useState(null);
+  const needsLatest=useRef(client); needsLatest.current=client;
   const shown=!client.internal&&(wdAgreementLive(client)||isWebsiteOnly(client))&&!(client.website&&client.website.published&&wdDeal(client).launchedAt);
   const fill=async()=>{ setLook("busy");
     try{ const w=client.website||{};
@@ -13085,12 +13086,13 @@ function WebsiteNeedsCard({client,onUpdate}){
     try{ const d=await osSiteCall({action:"polish-services",services:typed,name:client.name||"",niche:client.niche||""});
       const list=Array.isArray(d.services)?d.services:[];
       const lines=list.map(x=>x.price?`${x.name}, ${x.price}`:x.name).join("\n")||typed;
-      const w0=client.website||{}, c0=w0.content;
+      // The record as it is NOW, not as it was before the few seconds of rewording (a change made meanwhile stays).
+      const cl1=needsLatest.current||client, w0=cl1.website||{}, c0=w0.content;
       const onSite=!!(d.reworded&&c0&&Array.isArray(c0.services)&&list.length);
-      onUpdate({...client,services:lines,...(onSite?{website:{...w0,content:{...c0,services:list.map(x=>({name:x.name,blurb:x.blurb,detail:x.detail}))}}}:{})});
+      onUpdate({...cl1,services:lines,...(onSite?{website:{...w0,content:{...c0,services:list.map(x=>({name:x.name,blurb:x.blurb,detail:x.detail}))}}}:{})});
       setSvUndo({typed,siteBefore:onSite?c0.services:null});
       setSv(d.reworded?`✓ Reworded so they read well${onSite?", and updated on their website":""}.`:"✓ Saved and tidied. The rewording wasn't available just now, so the website build will word them.");
-    }catch(e){ onUpdate({...client,services:typed}); setSv("Saved as you typed it. "+e.message); }
+    }catch(e){ onUpdate({...(needsLatest.current||client),services:typed}); setSv("Saved as you typed it. "+e.message); }
   };
   const undoServices=()=>{ if(!svUndo) return; const w0=client.website||{}, c0=w0.content;
     onUpdate({...client,services:svUndo.typed,...(svUndo.siteBefore&&c0?{website:{...w0,content:{...c0,services:svUndo.siteBefore}}}:{})});
@@ -13713,6 +13715,22 @@ const sePeopleWord=(cl)=>/chiro|doctor|dental|dentist|clinic|medical|physio|ther
 const seDraftOf=(w,cl)=>({content:JSON.parse(JSON.stringify(w.content||{})),layout:{home:seLayout(w)},blocks:JSON.parse(JSON.stringify(w.blocks||[])),photoPick:{...(w.photoPick||{})},
   galleryPick:Array.isArray(w.galleryPick)?[...w.galleryPick]:null,galleryTitle:w.galleryTitle||"",reviews:seReviewsOf({...(cl||{}),website:w}),photoOff:Array.isArray(w.photoOff)?[...w.photoOff]:[],reviewMode:w.reviewMode==="recent"?"recent":"picked",
   people:((((cl||{}).landingPage||{}).people)||[]).map(x=>({photoPath:x.photoPath||"",name:x.name||"",role:x.role||"",bio:x.bio||""})),peopleTitle:(((cl||{}).landingPage||{}).peopleTitle)||""});
+// 🔴 Words on a website (KB site-words-in-os): a written site always has services and a story.
+const seList=(a,k)=>Array.isArray(a)&&a.some(x=>x&&(k?String(x[k]||"").trim():String(x||"").trim()));
+const seHasWords=(c)=>!!(c&&(seList(c.services,"name")||seList(c.about&&c.about.story)));
+// What a stale draft blanked: every part the saved site lacks, taken from the newest earlier save that has it (or the
+// preview it came from), with anything written since kept. Null when nothing is missing.
+const SE_PARTS=[["services","services","name"],["why","why choose us","title"],["process","how it works","title"],["faqs","questions","q"],["marquee","the moving strip",""]];
+const seWordsBack=(cl)=>{
+  const w=(cl&&cl.website)||{}, cur=w.content||{};
+  const srcs=[...(w.history||[]).map(h=>({from:"save",at:h&&h.at,content:h&&h.content})),...((cl.pitchSite&&cl.pitchSite.content)?[{from:"pitch",at:cl.pitchSite.builtAt,content:cl.pitchSite.content}]:[])].filter(x=>seHasWords(x.content));
+  if(seHasWords(cur)||!srcs.length) return null;
+  const src=srcs[0], c=src.content, out=JSON.parse(JSON.stringify(cur)), has=[];
+  for(const [k,label,f] of SE_PARTS) if(!seList(cur[k],f||undefined)&&seList(c[k],f||undefined)){ out[k]=JSON.parse(JSON.stringify(c[k])); has.push(label); }
+  if(!seList(cur.about&&cur.about.story)&&seList(c.about&&c.about.story)){ out.about={...(c.about||{}),...Object.fromEntries(Object.entries(cur.about||{}).filter(([,v])=>v&&String(v).trim()))}; out.about.story=[...c.about.story]; has.push("your story"); }
+  for(const g of ["hero","cta","seo","about"]) for(const [k,v] of Object.entries(c[g]||{})) if(typeof v==="string"&&v.trim()&&!String((cur[g]||{})[k]||"").trim()){ out[g]={...(out[g]||{}),[k]:v}; if(!has.includes("headlines and buttons")) has.push("headlines and buttons"); }
+  const when=src.at?new Date(src.at).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"America/Phoenix"}):"before";
+  return has.length?{from:src.from,when:src.at?`on ${when}`:"before",has,content:out}:null; };
 // The text fields, in the order they appear on the site.
 const SE_TEXT=[
   ["Top of the home page",[["hero.eyebrow","Small line above the headline"],["hero.headline","Headline"],["hero.lineA","Headline, first half (some designs)"],["hero.lineB","Headline, second half (some designs)"],["hero.sub","Line under the headline",1]]],
@@ -13813,7 +13831,13 @@ function SiteEditorCard({client,onUpdate,pitch}){
   const [msg,setMsg]=useState("");
   const savedJson=JSON.stringify(seDraftOf(w,client));
   const dirty=JSON.stringify(draft)!==savedJson;
-  useEffect(()=>{ if(!dirty) setDraft(seDraftOf(w,client)); },[savedJson]); // eslint-disable-line
+  // 🔴 THE EDITOR SHOWS WHAT IS SAVED (Bryson, 2026-12-20: "the services and some previous things ive done have been saved
+  // to the website but they arent saved in the os for me to see and or change"). The draft used to refresh only when it
+  // matched the NEW saved version, so a draft he never touched, started before the record changed (the preview stage
+  // before "Make it their website", another device, the 15 second refresh), stayed blank and counted as "his changes".
+  // Now it follows the record whenever it still equals what it started from, and only his own edits hold it back.
+  const baseJson=useRef(savedJson);
+  useEffect(()=>{ if(JSON.stringify(draft)===baseJson.current||!dirty){ setDraft(seDraftOf(w,client)); } baseJson.current=savedJson; },[savedJson]); // eslint-disable-line
   // 🔴 Older sites were built with four stock photos, so a page ran out and showed one twice. Once per site, fetch more
   // and add the different ones (KB website-builder, no photo twice). Nothing is replaced, only added.
   const latest=useRef(client); latest.current=client;
@@ -13885,12 +13909,20 @@ function SiteEditorCard({client,onUpdate,pitch}){
       const pplPatch=JSON.stringify(ppl)!==JSON.stringify(sePeopleClean(lp0.people||[]))||pTitle!==(lp0.peopleTitle||"")?{landingPage:{...lp0,people:ppl,peopleTitle:pTitle}}:{};
       onUpdate&&onUpdate({...client,...pplPatch,website:{...w,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),photoOff:draft.photoOff||[],reviewMode:draft.reviewMode,photoPick:draft.photoPick,...revPatch()}});
       setMsg("✓ Saved. The preview link shows it now."); return; }
+    // 🔴 A draft with no words at all never replaces a site that has them (the stale-draft bug above, KB site-words-in-os).
+    const keepWords=!seHasWords(draft.content)&&seHasWords(w.content);
     const snap={content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsHidden:w.reviewsHidden||[],photoOff:w.photoOff||[],at:new Date().toISOString()};
     const lp0=client.landingPage||{}, ppl=sePeopleClean(draft.people), pTitle=leNoDash(draft.peopleTitle||"").trim();
     const pplPatch=JSON.stringify(ppl)!==JSON.stringify(sePeopleClean(lp0.people||[]))||pTitle!==(lp0.peopleTitle||"")?{landingPage:{...lp0,people:ppl,peopleTitle:pTitle}}:{};
-    onUpdate&&onUpdate({...client,...pplPatch,website:{...w,content:siteDeDash(draft.content),layout:draft.layout,blocks:seDeDashBlocks(draft.blocks),photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),reviewMode:draft.reviewMode,photoOff:draft.photoOff||[],...revPatch(),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
-    setMsg(w.published?"✓ Saved. It's on the live site now.":"✓ Saved.");
+    onUpdate&&onUpdate({...client,...pplPatch,website:{...w,content:keepWords?w.content:siteDeDash(draft.content),layout:draft.layout,blocks:seDeDashBlocks(draft.blocks),photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),reviewMode:draft.reviewMode,photoOff:draft.photoOff||[],...revPatch(),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
+    setMsg((w.published?"✓ Saved. It's on the live site now.":"✓ Saved.")+(keepWords?" The words were blank here, so the saved ones were kept.":""));
   };
+  // The words a stale draft blanked out, from the last save that still had them (or the preview they came from).
+  const back=!dirty&&!pitch?seWordsBack(client):null;
+  const bringBack=()=>{ if(!back) return;
+    const snap={content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsHidden:w.reviewsHidden||[],photoOff:w.photoOff||[],at:new Date().toISOString()};
+    onUpdate&&onUpdate({...client,website:{...w,content:siteDeDash(back.content),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
+    setMsg("✓ The words are back, here and on the website. Undo puts it back the way it was."); };
   const undo=()=>{ const h=(w.history||[])[0]; if(!h) return; if(!window.confirm("Put the website back the way it was before the last save?")) return;
     onUpdate&&onUpdate({...client,website:{...w,content:h.content,layout:h.layout,blocks:h.blocks,photoPick:h.photoPick,...("galleryPick" in h?{galleryPick:h.galleryPick,galleryTitle:h.galleryTitle||""}:{}),...("reviews" in h?{reviews:h.reviews,reviewsHidden:h.reviewsHidden||[]}:{}),...("photoOff" in h?{photoOff:h.photoOff}:{}),history:(w.history||[]).slice(1)}}); setMsg("✓ Put back."); };
   const lbl={fontSize:9,fontWeight:700,textTransform:"uppercase",letterSpacing:".06em",color:C.textMuted,marginBottom:4};
@@ -13954,6 +13986,11 @@ function SiteEditorCard({client,onUpdate,pitch}){
       </div>
       {pitch?<div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.6,marginBottom:10}}>For the preview to pitch above. Their Assets photos, reviews and "Meet the {sePeopleWord(client)}" show on it, and you can change them here. The words and sections can be edited once the preview becomes their website.{pc&&pc.err?<span style={{color:C.amber}}> {pc.err}</span>:null}</div>:
       <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.6,marginBottom:10}}>Change anything{custom?", or just tell the AI what you want":""}. Changes show in the preview first. Nothing reaches the live site until you press Save, and Undo always puts the last version back.{isClient?" For a client, changes they ask for count toward their rounds of changes (or their care plan edits once it's live), except how customers book.":""}</div>}
+      {back&&<div style={{padding:"11px 13px",borderRadius:10,border:`1px solid ${C.amber}66`,background:"rgba(245,158,11,.07)",marginBottom:12}}>
+        <div style={{fontSize:12.5,fontWeight:800,color:C.text,marginBottom:3}}>Some of the website's words are missing here</div>
+        <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:9}}>A bug (now fixed) left these boxes blank. The words you had {back.from==="pitch"?"in the preview":`saved ${back.when}`} are kept: {back.has.join(", ")}. Anything you wrote since stays as it is.</div>
+        <button onClick={bringBack} style={{...small(true),padding:"9px 14px",fontSize:12}}>Bring the words back</button>
+      </div>}
       <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>{!pitch&&<>{tab("ai","Ask the AI")}{tab("sections","Sections")}{tab("text","Words")}</>}{tab("photos","Photos")}{tab("reviews","Reviews")}{tab("people","Meet the "+sePeopleWord(client))}</div>
       <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,padding:"8px 11px",borderRadius:9,background:C.bg3,border:`1px solid ${C.border}`,marginBottom:12}}>
         <b style={{color:C.text}}>{pitch?"On the preview now: ":"On the website now: "}</b>
@@ -14219,7 +14256,7 @@ function WebsiteTab({client,onUpdate}){
     <WebsiteNeedsCard client={client} onUpdate={onUpdate}/>
     <WebsiteRequestsCard client={client} onUpdate={onUpdate}/>
     <PitchPreviewCard client={client} onUpdate={onUpdate}/>
-    {client.pitchSite&&client.pitchSite.status==="done"&&!client.internal&&<div id="site-editor-card"><SiteEditorCard client={client} onUpdate={onUpdate} pitch/></div>}
+    {client.pitchSite&&client.pitchSite.status==="done"&&!client.internal&&<div id="site-editor-card"><SiteEditorCard key="pitch" client={client} onUpdate={onUpdate} pitch/></div>}
     <div style={card}>
       <div style={{fontSize:15,fontWeight:800,color:C.text,marginBottom:6}}>Website</div>
       <div style={{fontSize:12,color:C.textMuted,lineHeight:1.65,marginBottom:14}}>Build {client.name} a 5-page website (Home, Services, About, Reviews, Contact) from what's already on their record. It writes the words, picks background photos, and gives you three designs for the client to choose from. Nothing goes live until you say so.</div>
@@ -14307,7 +14344,7 @@ function WebsiteTab({client,onUpdate}){
         {!ownPhotos&&<div style={{fontSize:11.5,color:C.amber,marginTop:10,lineHeight:1.55}}>Using background photos for now. Ask {client.name} for real photos of their work and their team. They can upload them in their portal under Assets, and they'll replace these automatically.</div>}
         {msg&&<div style={{fontSize:11.5,color:msg[0]==="✓"?C.green:C.amber,marginTop:10,lineHeight:1.5}}>{msg}</div>}
       </div>
-      <div id="site-editor-card"><SiteEditorCard client={client} onUpdate={onUpdate}/></div>
+      <div id="site-editor-card"><SiteEditorCard key="site" client={client} onUpdate={onUpdate}/></div>
       <SiteDomainCard client={client} onUpdate={onUpdate}/>
 
       <div style={card}>
