@@ -26,6 +26,7 @@ import { leadMirrorState, STALE_HOURS } from "../lib/heartbeats.mjs";
 import { autoSendClientEmail } from "../lib/client-email-auto.mjs";
 import { isHouse } from "../lib/owned.mjs";
 import { askRetired } from "../lib/live-copies.mjs";
+import { stageOf } from "../lib/client-stage.mjs";
 
 const ACTIVE_STAGES = ["active", "optimizing", "scaling"];
 // How long a signed client may go without their ads ever starting before it is raised.
@@ -65,7 +66,7 @@ const daysSince = (s) => (s ? Math.floor((Date.now() - new Date(s).getTime()) / 
 
 // Returns the set of currently-tripped conditions for a client (stored data only).
 export const evalConditions = (cl) => {
-  if (cl.internal || cl.contractStatus !== "active" || !ACTIVE_STAGES.includes(cl.stage)) return {};
+  if (cl.internal || cl.contractStatus !== "active" || !ACTIVE_STAGES.includes(stageOf(cl))) return {};
   const health = calcHealth(cl);
   const target = PER_LEAD[cl.niche] || 50;
   // 🔴 `cl.cpl` is never written by anything, so this alarm could never fire — a warning

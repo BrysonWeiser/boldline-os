@@ -1319,6 +1319,45 @@ const flagLead = (lead, all) => {
   const level = (strongFlags.length>0 || reasons.length>=2) ? "junk" : "suspicious";
   return { level, reasons };
 };
+// The campaign stage from what has happened (Bryson, 2026-12-20: "Make stages automatic"). Mirror of
+// netlify/lib/client-stage.mjs, pinned by tests/verify-client-stage.mjs. KB client-stage-auto.
+// CLIENT-STAGE-MIRROR-START
+const STAGE_ORDER = ["onboarding", "research", "building", "review", "active", "optimizing", "scaling"];
+const STAGE_RUN_DAYS = 30;   // ads that have spent for this long are being optimised, not just launched
+function autoStage(cl, now) {
+  cl = cl || {};
+  const t = now ? new Date(now).getTime() : Date.now();
+  const perf = cl.adPerf || {}, tot = perf.totals || {}, g = perf.google || {}, m = perf.meta || {};
+  const live = Number(tot.liveCampaigns != null ? tot.liveCampaigns : (Number(g.live || 0) + Number(m.live || 0))) > 0;
+  const built = Number(g.campaigns || 0) + Number(m.campaigns || 0) > 0 || live;
+  const spend = Number(tot.spend30d || 0) > 0;
+  // When we first saw a campaign spending: a floor on how long the ads have run (campaign-runtime.mjs).
+  const since = Object.values(perf.runtime || {}).map((e) => (e && e.since ? new Date(e.since).getTime() : NaN)).filter((x) => isFinite(x));
+  const days = since.length ? Math.floor((t - Math.min(...since)) / 864e5) : 0;
+  const w = cl.website || {}, wc = w.content || {};
+  const siteWords = Array.isArray(wc.services) && wc.services.some((x) => x && x.name);
+  const siteOnly = !built && !(cl.landingPage && cl.landingPage.headline) && (siteWords || !!w.published);
+  const asks = (Array.isArray(cl.approvals) ? cl.approvals : []).filter((a) => a && a.status === "pending" && ["landing_page", "campaign", "website"].includes(a.kind));
+  const mr = cl.marketResearch || {}, bv = cl.brandVoice || {};
+  const r = (id, why) => ({ id, why });
+  if (live && spend && days >= STAGE_RUN_DAYS) return r("optimizing", `Ads have been running for ${days} days`);
+  if (live) return r("active", spend ? "Ads are live and spending" : "Ads are switched on");
+  if (siteOnly && w.published) return r("active", "Their website is live");
+  if (asks.length) return r("review", asks.some((a) => a.kind === "campaign") ? "Ads are waiting on approval" : asks.some((a) => a.kind === "website") ? "Their website is waiting on approval" : "The landing page is waiting on approval");
+  if (built) return r("review", "Ads are built and ready to switch on");
+  if (siteWords) return r("building", "Their website is written");
+  if (cl.landingPage && cl.landingPage.headline) return r("building", "The landing page is drafted");
+  if (cl.intakeComplete || mr.status === "running" || mr.status === "done" || (bv.competitors && bv.differentiator)) return r("research", cl.intakeComplete ? "Intake is complete" : "Competitor research has started");
+  return r("onboarding", "Getting their details in");
+}
+// The stage to show: "Paused" picked by hand wins; otherwise the later of his pick and the facts.
+function stageOf(cl, now) {
+  const set = String((cl && cl.stage) || "onboarding");
+  if (set === "paused") return "paused";
+  const a = autoStage(cl, now).id, i = STAGE_ORDER.indexOf(set);
+  return i > STAGE_ORDER.indexOf(a) ? set : a;
+}
+// CLIENT-STAGE-MIRROR-END
 const PLATFORMS = ["Google Ads","Meta Ads","Google + Meta","TikTok Ads","YouTube Ads","Other"];
 const STAGES    = [
   { id:"onboarding", label:"Onboarding",   color:"#6366F1" },
@@ -1854,7 +1893,7 @@ const getAlerts = (cl) => {
   }
   // ── Major-issue watch (mirrors the alerts-watch push job; SMS+email fire once
   //    per transition there, these show live in-app). Active clients only.
-  if (!cl.internal && cl.contractStatus==="active" && ["active","optimizing","scaling"].includes(cl.stage)) {
+  if (!cl.internal && cl.contractStatus==="active" && ["active","optimizing","scaling"].includes(stageOf(cl))) {
     const health = calcHealth(cl);
     const target = PER_LEAD[cl.niche]||50;
     const leads = leadCount(cl);
@@ -2528,7 +2567,7 @@ const calcHealth = (cl) => {
     onboarding:0, research:0.5, building:1, review:1.5,
     active:2, optimizing:2, scaling:2, paused:0.5,
   };
-  score += stageScore[cl.stage]||0;
+  score += stageScore[stageOf(cl)]||0;
 
   // ── Lead performance (max 2 pts) ──────────────────────────────────────────
   const _lc = leadCount(cl);
@@ -2554,7 +2593,7 @@ const calcHealth = (cl) => {
 
   // ── Deductions ────────────────────────────────────────────────────────────
   if (cl.upgradeRequest) score -= 0;  // upgrade request is positive signal, no penalty
-  if (!cl.intakeComplete && cl.stage!=="onboarding") score -= 0.5; // overdue intake
+  if (!cl.intakeComplete && stageOf(cl)!=="onboarding") score -= 0.5; // overdue intake
   if (cl.contractStatus==="expired") score -= 1;
 
   return Math.max(1, Math.min(10, Math.round(score * 10) / 10));
@@ -9546,7 +9585,7 @@ function HomeScreen({clients,onSelect,onAdd,onAddDemo,onLogout,onRevenue,onSegme
   // a founding client on no monthly minimum still added his package's $400 to the total and
   // the dashboard reported money that will never be invoiced.
   const MRR       = clients.reduce((s,c)=>{ const t=contractTerms(c,findPkg(c.packageId)); return s+t.monthly+(t.planMonthly||0); },0);
-  const active    = clients.filter(c=>c.stage==="active").length;
+  const active    = clients.filter(c=>stageOf(c)==="active").length;
   const allAlerts = clients.flatMap(c=>getAlerts(c));
   const expiring  = clients.filter(c=>{ const d=daysToRenewal(c); return d>=0&&d<=30; });
 
@@ -9559,7 +9598,7 @@ function HomeScreen({clients,onSelect,onAdd,onAddDemo,onLogout,onRevenue,onSegme
         const haystack = [cl.name,cl.contactName,cl.niche,cl.email,(pkg && pkg.name),(pkg && pkg.platform)].join(" ").toLowerCase();
         if (!haystack.includes(q)) return false;
       }
-      if (stageFilter!=="all" && cl.stage!==stageFilter) return false;
+      if (stageFilter!=="all" && stageOf(cl)!==stageFilter) return false;
       if (nicheFilter!=="all" && cl.niche!==nicheFilter)  return false;
       return true;
     })
@@ -9803,7 +9842,7 @@ function HomeScreen({clients,onSelect,onAdd,onAddDemo,onLogout,onRevenue,onSegme
         {filtered.map(cl=>{
           const pkg=findPkg(cl.packageId);
           const alerts=getAlerts(cl);
-          const stage=stageInfo(cl.stage);
+          const stage=stageInfo(stageOf(cl));
           const days=daysToRenewal(cl);
           const health=calcHealth(cl);
           return (
@@ -10732,7 +10771,7 @@ function SegmentScreen({mode,clients,onSelect,onBack,isDesktop}) {
           ? <EmptyState icon="segment" text={EMPTY.msg}/>
           : <div style={isDesktop?{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(360px,1fr))",gap:10,alignItems:"start"}:{display:"flex",flexDirection:"column",gap:8}}>
             {rows.map((r)=>{
-              const cl=r.cl, pkg=findPkg(cl.packageId), stage=stageInfo(cl.stage), health=calcHealth(cl);
+              const cl=r.cl, pkg=findPkg(cl.packageId), stage=stageInfo(stageOf(cl)), health=calcHealth(cl);
               return (
                 <button key={cl.id} onClick={()=>onSelect(cl)} className="os-card" style={{textAlign:"left",width:"100%",height:isDesktop?"100%":undefined,cursor:"pointer",
                   backgroundColor:C.bg2,border:`1px solid ${mode==="alerts"&&r.alerts.some(a=>a.severity==="red")?"rgba(248,113,113,0.25)":mode==="expiring"&&r.days<=7?"rgba(248,113,113,0.25)":C.border}`,
@@ -15851,7 +15890,7 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
   const derivedBots = deriveBotStatuses(client);
   const bots   = botsFor(client,pkg).map(b=>{ const e=effectiveBotStatus(client,b.id,derivedBots); return {...b,status:e.status,why:e.why,auto:!!e.auto,manual:!!e.manual}; });
   const alerts = getAlerts(client);
-  const stage  = stageInfo(client.stage);
+  const stage  = stageInfo(stageOf(client));
   const days   = daysUntil(client.contractEnd);
   // Internal "My Ads" account (BoldLine's own): it's not a client, so drop the
   // tabs that need a counterparty (Contract, Emails, and the communication Log).
@@ -16265,7 +16304,7 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
               const factors = [
                 {l:"Contract signed",       ok:client.contractSigned,        pts:"1.0"},
                 {l:"Intake complete",        ok:client.intakeComplete,        pts:"1.0"},
-                {l:"Campaign stage",         ok:["active","optimizing","scaling"].includes(client.stage), pts:"2.0"},
+                {l:"Campaign stage",         ok:["active","optimizing","scaling"].includes(stageOf(client)), pts:"2.0"},
                 // Live figures. `client.cpl` is never written, so this row could
                 // never tick and the leads row read a counter the log can outrun.
                 // 🔴 The target for a store client is THEIR OWN agreed per-sale rate. The niche
@@ -18277,7 +18316,7 @@ CLIENT DATA:
 Business: ${client.name}
 Niche: ${client.niche}
 Package: ${(pkg && pkg.name)} on ${(pkg && pkg.platform)}
-Campaign Stage: ${client.stage}
+Campaign Stage: ${stageOf(client)}
 Health Score: ${health.toFixed(1)}/10
 ${isSale?"Sales Recorded":"Leads Generated"}: ${st.leadsTotal}${st.leads30!==st.leadsTotal?` (${st.leads30} in the last 30 days)`:""}
 Average Cost Per ${Unit}: ${st.cpl!=null?"$"+Math.round(st.cpl):`Not yet tracked (needs a ${unit} and some spend in the same 30 days)`}
@@ -18317,7 +18356,7 @@ Keep it concise. Bryson will read this on a call — it should sound natural, no
             {l:isSale?"Cost/sale":"CPL", v:st.cpl!=null?`$${Math.round(st.cpl)}`:"—", color:onTarget?C.green:st.cpl!=null?C.amber:C.textMuted},
             {l:"Spent 30d", v:st.hasSnapshot?`$${Math.round(st.spend30).toLocaleString()}`:"—", color:C.textDim},
             {l:"Health",    v:`${health.toFixed(1)}/10`,  color:healthColor(health)},
-            {l:"Stage",     v:stageInfo(client.stage).label, color:stageInfo(client.stage).color},
+            {l:"Stage",     v:stageInfo(stageOf(client)).label, color:stageInfo(stageOf(client)).color},
             {l:"Pipeline",  v:`${botsComplete}/${botsTotal}`, color:C.textDim},
             {l:"Days Left", v:daysLeft>0?`${daysLeft}d`:"Expired", color:daysLeft<=7?C.red:daysLeft<=30?C.amber:C.textDim},
           ].map(({l,v,color})=>(
@@ -18799,9 +18838,9 @@ function ARIAPanel({clients,onClose,onDelete,onUpdate,initialAsk,speakReplies}) 
   const MRR=realClients.reduce((s,c)=>s+((findPkg(c.packageId) && findPkg(c.packageId).price)||0),0);
   const upgradeRequests=realClients.filter(c=>c.upgradeRequest);
   const SYSTEM=`You are ARIA, BoldLine Media's agency AI. Full system access. Bryson runs a pay-per-lead agency (roofing, med spas, auto detailing).
-STATE: ${realClients.length} clients | ${realClients.filter(c=>c.stage==="active").length} active | guaranteed monthly $${MRR.toLocaleString()} (old-terms minimums plus Complete plan fees; new ad clients have no minimum and pay per lead on top) | ${realClients.flatMap(c=>getAlerts(c)).length} alerts | ${upgradeRequests.length} upgrade requests
+STATE: ${realClients.length} clients | ${realClients.filter(c=>stageOf(c)==="active").length} active | guaranteed monthly $${MRR.toLocaleString()} (old-terms minimums plus Complete plan fees; new ad clients have no minimum and pay per lead on top) | ${realClients.flatMap(c=>getAlerts(c)).length} alerts | ${upgradeRequests.length} upgrade requests
 CLIENTS:
-${clients.map(c=>{ const p=findPkg(c.packageId); return `${c.name}: ${(p && p.name)}(${(p && p.platform)}) stage=${c.stage} leads=${c.leads} CPL=$${c.cpl} health=${calcHealth(c).toFixed(1)} contract=${c.contractEnd}${c.upgradeRequest?" UPGRADE:"+c.upgradeRequest:""}${isOwned(c)?" [OWNED: a business Bryson owns himself, run from the OS. Not BoldLine and not a client — help run/optimize its ads, website and landing pages for its own customers, but never propose upgrades, billing, or contract actions on it, and don't count it as client revenue]":c.internal?" [INTERNAL: BoldLine's OWN house ad account, not a paying client — help run/optimize its ads, but never propose upgrades, billing, or contract actions on it, and don't count it as client revenue]":""}`; }).join("\n")}
+${clients.map(c=>{ const p=findPkg(c.packageId); return `${c.name}: ${(p && p.name)}(${(p && p.platform)}) stage=${stageOf(c)} leads=${c.leads} CPL=$${c.cpl} health=${calcHealth(c).toFixed(1)} contract=${c.contractEnd}${c.upgradeRequest?" UPGRADE:"+c.upgradeRequest:""}${isOwned(c)?" [OWNED: a business Bryson owns himself, run from the OS. Not BoldLine and not a client — help run/optimize its ads, website and landing pages for its own customers, but never propose upgrades, billing, or contract actions on it, and don't count it as client revenue]":c.internal?" [INTERNAL: BoldLine's OWN house ad account, not a paying client — help run/optimize its ads, but never propose upgrades, billing, or contract actions on it, and don't count it as client revenue]":""}`; }).join("\n")}
 Be direct, opinionated. Flag problems Bryson hasn't noticed.
 If Bryson clearly asks you to delete a specific client, call the delete_client tool with that client's exact name. He'll see an on-screen confirm button before anything is actually deleted, so just call the tool — no need to double-check in chat first.
 If you identify a specific, concrete action worth taking on a client's campaign — a budget change, pausing something underperforming, a creative refresh, anything with real-world or financial impact — call the propose_action tool instead of just suggesting it in chat. It lands in Bryson's approval queue (Notifications) for him to approve or reject; nothing executes without his approval. Propose it any time you'd otherwise just tell him "you should..." about a specific client.
@@ -23765,20 +23804,31 @@ function EditClientSheet({client,onSave,onClose,onDelete}) {
           <>
             <Card>
               <Label>Campaign Stage</Label>
-              <div style={{display:"flex",flexDirection:"column",gap:6}}>
-                {STAGES.map(s=>(
-                  <button key={s.id} onClick={()=>set("stage",s.id)} style={{
+              {/* 🔴 AUTOMATIC (Bryson, 2026-12-20: "Make stages automatic"). The facts move it forward; a later stage or Paused
+                  picked here still wins; picking the automatic one (or anything before it) hands it back to the facts.
+                  KB client-stage-auto. */}
+              {(()=>{ const au=autoStage(form), eff=stageOf(form), ai=STAGE_ORDER.indexOf(au.id), auL=stageInfo(au.id).label, manual=eff!==au.id;
+                return (<>
+                <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.6,marginBottom:10}}>
+                  Moves forward on its own. Right now the facts say <strong style={{color:C.text}}>{auL}</strong>: {au.why}.
+                  {manual?<> You set it to <strong style={{color:C.text}}>{stageInfo(eff).label}</strong>. Tap {auL} to go back to automatic.</>:" Pick a later stage or Paused only if you want to set it yourself."}
+                </div>
+                <div style={{display:"flex",flexDirection:"column",gap:6}}>
+                {STAGES.map(s=>{ const idx=STAGE_ORDER.indexOf(s.id), on=eff===s.id, past=s.id!=="paused"&&idx<ai;
+                  return (
+                  <button key={s.id} onClick={()=>set("stage",s.id==="paused"?"paused":idx<=ai?"onboarding":s.id)} style={{
                     padding:"10px 13px",borderRadius:10,textAlign:"left",
-                    border:`1px solid ${form.stage===s.id?s.color+"66":C.border}`,
-                    backgroundColor:form.stage===s.id?s.color+"12":"rgba(255,255,255,.02)",
-                    cursor:"pointer",display:"flex",alignItems:"center",gap:10
+                    border:`1px solid ${on?s.color+"66":C.border}`,
+                    backgroundColor:on?s.color+"12":"rgba(255,255,255,.02)",
+                    cursor:"pointer",display:"flex",alignItems:"center",gap:10,opacity:past?.55:1
                   }}>
-                    <span style={{width:8,height:8,borderRadius:"50%",backgroundColor:form.stage===s.id?s.color:"#374151",display:"inline-block",flexShrink:0,boxShadow:form.stage===s.id?`0 0 6px ${s.color}`:"none"}}/>
-                    <span style={{fontSize:13,fontWeight:600,color:form.stage===s.id?C.text:C.textMuted}}>{s.label}</span>
-                    {form.stage===s.id&&<span style={{marginLeft:"auto",fontSize:10,color:s.color,fontWeight:700}}>Current</span>}
-                  </button>
-                ))}
-              </div>
+                    <span style={{width:8,height:8,borderRadius:"50%",backgroundColor:on||past?s.color:"#374151",display:"inline-block",flexShrink:0,boxShadow:on?`0 0 6px ${s.color}`:"none"}}/>
+                    <span style={{fontSize:13,fontWeight:600,color:on?C.text:C.textMuted}}>{s.label}</span>
+                    {on?<span style={{marginLeft:"auto",fontSize:10,color:s.color,fontWeight:700}}>{manual?"Current (set by you)":"Current (automatic)"}</span>
+                      :past?<span style={{marginLeft:"auto",fontSize:10,color:C.textMuted,fontWeight:700}}>Done</span>
+                      :idx===ai?<span style={{marginLeft:"auto",fontSize:10,color:s.color,fontWeight:700}}>Automatic</span>:null}
+                  </button>); })}
+                </div></>); })()}
             </Card>
             <Card>
               <Label>Contract and Intake</Label>
@@ -24387,7 +24437,7 @@ function NotificationsPanel({clients,onUpdate,onClose,onNavigate}) {
   const upgradeClients = clients.filter(c=>c.upgradeRequest);
   const urgentClients  = clients.filter(c=>{ const d=daysToRenewal(c); return d>=0&&d<=7 && !isDismissed(c,`c7:${c.contractEnd}`); });
   const expiringSoon   = clients.filter(c=>{ const d=daysToRenewal(c); return d>7&&d<=30 && !isDismissed(c,`c30:${c.contractEnd}`); });
-  const intakeClients  = clients.filter(c=>!c.intakeComplete&&c.stage==="onboarding"&&!isDismissed(c,"intake"));
+  const intakeClients  = clients.filter(c=>!c.intakeComplete&&stageOf(c)==="onboarding"&&!isDismissed(c,"intake"));
   const pendingApprovals = clients.flatMap(c=>(c.pendingActions||[]).map(a=>({...a,client:c})));
   const [confirming,setConfirming]=useState(null);
   const [declining,setDeclining]=useState(null);
@@ -25832,7 +25882,7 @@ function App({onLogout}) {
   const notifCount = clients.filter(c=>c.upgradeRequest).length
     + clients.filter(c=>{ const d=daysToRenewal(c); return d>=0&&d<=7 && !_dism(c,`c7:${c.contractEnd}`); }).length
     + clients.filter(c=>{ const d=daysToRenewal(c); return d>7&&d<=30 && !_dism(c,`c30:${c.contractEnd}`); }).length
-    + clients.filter(c=>!c.intakeComplete&&c.stage==="onboarding"&&!_dism(c,"intake")).length
+    + clients.filter(c=>!c.intakeComplete&&stageOf(c)==="onboarding"&&!_dism(c,"intake")).length
     + clients.reduce((s,c)=>s+(c.pendingActions||[]).length,0);
   const newLeadsCount = leads.filter(l => l.status === "new").length;
 
