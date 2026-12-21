@@ -27,6 +27,11 @@ ok("a Save with no words never replaces a site that has them", /keepWords=!seHas
 ok("the pitch card drops Rebuild and the design pills once it is their website (they only changed the old copy)", /\{!hasSite&&<div style=\{\{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginTop:9\}\}>/.test(UI) && /This is their website now\. The link shows their real site/.test(UI));
 ok("🔴 the site check reruns when the words change (no stale \"No services\" after Bring the words back)", /const chkKey=JSON\.stringify\(\[draft\.content,draft\.layout,draft\.blocks,/.test(UI));
 
+const DEAL = readFileSync(new URL("../netlify/functions/website-deal.mjs", import.meta.url), "utf8");
+ok("🔴 the server makes the preview link if a site with words has none, before deciding it isn't built", /const newKey = cl\.website && cl\.website\.content && cl\.website\.content\.hero && !cl\.website\.previewKey \? randomBytes/.test(DEAL)
+  && DEAL.indexOf("if (newKey) cl.website") < DEAL.indexOf('case "send-review"') && /website: \{ \.\.\.base0\.website, previewKey: newKey \}/.test(DEAL));
+ok("a demo that becomes a client comes with its preview link", /fromDemo:\{prospectId:p\.id, builtAt:demo\.builtAt\|\|null\}, previewKey:siteKey\(\)/.test(UI));
+
 const services = ["Table massage", "Chiropractic adjustments", "Cupping therapy", "Prenatal massage", "Sports recovery", "Posture coaching", "Kinesiology taping"]
   .map((name) => ({ name, blurb: `${name}, done well.`, detail: `More about ${name.toLowerCase()} on the Services page.` }));
 const WORDS = { ...DEMO.website.content, services,
@@ -82,6 +87,7 @@ else {
     const v = await words(p);
     ok("🔴 after \"Make it their website\" every service shows in the Words tab", services.every((s) => v.includes(s.name)), JSON.stringify(v.slice(0, 8)));
     ok("🔴 ...and the headline, story, buttons and search listing", ["Feel better, move better.", "Ready to feel better?", "See our services", "Massage and chiropractic in Mesa.", "It started with a simple idea.\n\nEvery visit starts with a conversation."].every((x) => v.includes(x)));
+    ok("🔴 adopting gives the site its private preview link (\"Email them the preview\" needs it)", /^[0-9a-f]{24}$/.test(String((await db(p)).previewKey || "")));
     ok("🔴 nothing reads as unsaved, so there is no blank draft waiting to be saved over the words", await saveBtn(p).isDisabled() && !(await p.getByText("Throw away changes").count()));
     await p.close();
   }
@@ -116,6 +122,13 @@ else {
     ok("🔴 anything written since the bug is kept", w.content.hero.headline === "Written since");
     ok("Undo can take it back (the version before is saved)", (w.history || []).length === 3 && w.history[0].content.hero.headline === "Written since");
     ok("the notice goes away once the words are back", (await p.getByText("Some of the website's words are missing here").count()) === 0);
+    await p.close();
+  }
+  // 5. Springbok as adopted before the fix: words, no preview link. Opening the Website tab gives it one.
+  {
+    const p = await open({ ...base, website: { theme: "showcase", content: WORDS } });
+    await p.waitForTimeout(1500);
+    ok("🔴 a site adopted before the fix gets its preview link when the Website tab opens", /^[0-9a-f]{24}$/.test(String((await db(p)).previewKey || "")));
     await p.close();
   }
   // 4. A site whose words are all there never shows the notice.
