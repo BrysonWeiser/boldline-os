@@ -66,10 +66,14 @@ for (const f of SAMPLE_FILES) {
   const web = readFileSync(join(MK, "websites/index.html"), "utf8");
   for (const t of PICK_THEMES) ok(`the Websites page opens the ${t} sample`, web.includes(`href="/examples/${t}/"`));
   ok("the retired Aurora is no longer offered on the Websites page", !web.includes('href="/examples/aurora/"'));
-  // The homepage leads with ADS (Bryson, 2026-12-20, KB marketing-ads-first): its hero is a sample Google + Instagram ad and
-  // links to /ads/. Samples are reached through the Websites add-on card, which opens /websites/ (checked just above).
+  // The homepage gives ads and websites equal billing (Bryson, 2026-12-22, KB marketing-ads-first): its hero shows one sample
+  // business's website, the same site on a phone with a call from its Google ad, and the ad, each labelled. Samples are also
+  // reached through the Websites card, which opens /websites/ (checked just above).
   const home = readFileSync(join(MK, "index.html"), "utf8");
-  ok("the homepage hero shows the ads example and links to the Ads page", /class="h-cap"[^]*?href="\/ads\/"/.test(home) && home.includes('class="browser serp"'));
+  const hero = home.slice(home.indexOf('class="h-visual"'), home.indexOf('class="h-strip"'));
+  ok("🔴 the homepage hero shows the website AND the ad, each with its own label", /class="browser"/.test(hero) && /class="h-goog"/.test(hero) && /Website, built by us/.test(hero) && /Ads, run by us/.test(hero));
+  ok("the hero's website, ad and call are one sample business", (hero.match(/Northline Auto Detailing/g) || []).length >= 1 && /northlinedetailing\.com/.test(hero) && !/Desert Shine|saguaro/i.test(hero));
+  ok("the hero is labelled as an example", /class="h-cap">An example business/.test(hero));
   ok("and the homepage still reaches the samples through the Websites card", /class="b-card b-web[^]*?href="\/websites\/"/.test(home));
   for (const [slug, page] of Object.entries(TRADE_SAMPLES)) ok(`the ${slug} trade page opens its own sample`, readFileSync(join(MK, page.slice(1), "index.html"), "utf8").includes(`href="/examples/${slug}/"`));
 }
