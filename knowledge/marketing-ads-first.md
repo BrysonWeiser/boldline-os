@@ -78,3 +78,28 @@ reading has to say "ads".
   6. **Ads / Websites switch:** a toggle (Ads picked by default) showing an example "23 calls this week, up from 17"
      panel, or the website.
 - Waiting on Bryson to pick one (or mix headlines and layouts) before anything changes on the live homepage.
+
+## 2026-12-22: direction changed to ADS AND WEBSITES AS EQUALS (supersedes "ads first" once he picks)
+- Bryson liked option 5 ("The phone rings") best, then asked for "website and ads up front", without making it seem like
+  one or the other, or like one has less value. So the live "Need a website? We build those too." framing is now
+  WRONG for him, and the copy has to treat both equally.
+- **Four preview-only options were built from option 5 and sent as screenshots** (scratchpad `var/build2.mjs`):
+  - **A, Both sides, one phone:** centred. "Ads bring them in. Your website makes them call." Ad chips on the left
+    ("Your ads, run by us"), the site on the right ("Your website, built by us"), and a ringing phone between them.
+  - **B, Working as one:** "Your ads and your website, working as one." The site on a laptop, the same site on a phone
+    with an incoming-call banner over it, and the Google ad in front. On phones it simplifies to the phone plus the ad.
+  - **C, Equation:** "One team for your ads and your website." Three equal cards: We run (ads) + We build
+    (website) = You get (a phone that rings).
+  - **D, Typographic:** a giant "Ads & Websites", both words the same size, with "Built together, judged on your
+    phone ringing." Below that, the ad and the site side by side with the call between them.
+- **Shared copy:**
+  - Eyebrow "Ads and websites, built together".
+  - Sub: "BoldLine runs your Google and Meta ads and builds the website they land on, so every click has somewhere
+    good to go. Every call and form is traced back to where it came from."
+  - The strip moves Websites up to third place.
+- **One business in every picture:** the ad, the site and the call all use Northline Auto Detailing (the
+  `examples/car-detailing` sample, (480) 555-0172). The first draft paired a detailing ad with the POOL sample site
+  (`img/site-hero.jpg`), which reads as two businesses. The site screenshots come from the sample with its
+  `.bl-sample` bar hidden. If one of these goes live, those screenshots need to be saved into `marketing-site/img/`.
+- Waiting on his pick. When it goes live, also revisit the What-we-do heading, the Websites "Add-on" tag, the page
+  title and `verify-sample-sites`, all of which still say "ads first".
