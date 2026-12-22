@@ -57,3 +57,24 @@ reading has to say "ads".
 - Headless at 390, 768, 1280 and 1600 wide. There is no sideways scroll, the ad fits its frame, and the toast never
   overlaps the caption.
 - verify-marketing-pages 238, verify-marketing-motion 61, verify-short-screens 48, plus the full suite.
+
+## Follow-up, 2026-12-21: overlap while scrolling, plus six options waiting on Bryson's pick
+- **Bug Bryson spotted:** on a wide screen the hero is held in place while the picture grows (`html.mo-pin`, `--e` 0 to
+  1). The old phone transform `translate3d(e*10%, e*-14%)` pushes the taller Instagram phone down over the
+  Google-ad strip ("Lead follow-up" hidden).
+  - The fix, tried in a preview and not live yet: `translate3d(calc(var(--e,0) * -20%),calc(var(--e,0) * -56%),0)`.
+    It tucks the phone inside the Google frame to the right of the ad. Measured at 1440 and 1800 wide, it is clear of
+    the ad text and the strip.
+  - Measure in the HELD state, not at the top of the page. Scroll about 85% of one screen height to reach e=1.
+- **Six preview-only options sent as screenshots** (none live). The script that builds them lived in the session
+  scratchpad (`var/build.mjs`). It swaps the hero section of the built `marketing-site/index.html` for each option:
+  1. Current design with the fix above.
+  2. **Two doors:** a big ads card ("Where most clients start", sample ad plus lead feed) next to a smaller website card
+     ("Optional add-on").
+  3. **Search first:** a centred "When they search, you're the first call." A search bar types "emergency plumber near
+     me", then a "Your ad" result appears.
+  4. **Ad, page, call:** three steps ("We run it / We build it / You answer it"), linked by a travelling gold dot.
+  5. **The phone rings:** an incoming-call phone with Google, Instagram, Facebook and website chips floating around it.
+  6. **Ads / Websites switch:** a toggle (Ads picked by default) showing an example "23 calls this week, up from 17"
+     panel, or the website.
+- Waiting on Bryson to pick one (or mix headlines and layouts) before anything changes on the live homepage.
