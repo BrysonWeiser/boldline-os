@@ -20,7 +20,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, retryQuery, calcHealth, PER_LEAD, daysUntil, liveStats, hasAdActivity } from "../lib/report-shared.mjs";
-import { countFoundingClients, FOUNDING_CLIENT_COUNT } from "../lib/founding.mjs";
+import { countFoundingClients, FOUNDING_CLIENT_COUNT, FOUNDING_OFFER_ENDED } from "../lib/founding.mjs";
 import { dispatchAlert, withFailureAlert } from "../lib/alerts-shared.mjs";
 import { leadMirrorState, STALE_HOURS } from "../lib/heartbeats.mjs";
 import { autoSendClientEmail } from "../lib/client-email-auto.mjs";
@@ -149,7 +149,8 @@ export default withFailureAlert("alerts-watch", async () => {
     const alertedFor = Number(hd.foundingOfferSpentAt || 0)
       || (hd.foundingOfferSpentAlerted ? 3 : 0);   // legacy flag predates the limit being movable
     const flagged = alertedFor >= FOUNDING_CLIENT_COUNT;
-    if (signed >= FOUNDING_CLIENT_COUNT && !flagged && houseRow) {
+    // Ended by hand on 2026-12-22, so there is nothing to tell him: he ended it himself.
+    if (!FOUNDING_OFFER_ENDED && signed >= FOUNDING_CLIENT_COUNT && !flagged && houseRow) {
       await dispatchAlert({
         title: "Founding offer is now spent",
         body: `You have ${signed} signed clients, so the founding offer has been fully taken up.\n\nThe website banner and the pricing shown in Deal Prep have already switched themselves off, so nothing is still advertising a free build. From here, new prospects get the standard pricing: the setup fee applies and the monthly minimum is back.\n\nWorth deciding whether you want a new offer in its place.`,

@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { FOUNDING_CLIENT_COUNT, foundingTermsBlock, packagesPromptBlock } from "../netlify/lib/pricing-shared.mjs";
-import { foundingOfferActive, foundingSlotsLeft, countFoundingClients, isFoundingClient } from "../netlify/lib/founding.mjs";
+import { foundingOfferActive, foundingSlotsLeft, countFoundingClients, isFoundingClient, FOUNDING_OFFER_ENDED } from "../netlify/lib/founding.mjs";
 import { readSite } from "./helpers/marketing-site.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -181,6 +181,17 @@ ok("the standard package prices are still there for when the offer ends",
   // so the BOUNDARY is still tested wherever it sits: open at every count below it, spent at
   // it, and spent above it.
   const N = FOUNDING_CLIENT_COUNT;
+  // 🔴 Bryson ended the offer by hand on 2026-12-22 ("End the offer fully"): closed at EVERY count, no places left.
+  if (FOUNDING_OFFER_ENDED) {
+    ok("🔴 ended: closed at every count, from no clients up", Array.from({ length: N + 3 }, (_, i) => i).every((n) => foundingOfferActive(signed(n)) === false));
+    ok("🔴 ended: no places left at any count", Array.from({ length: N + 3 }, (_, i) => i).every((n) => foundingSlotsLeft(signed(n)) === 0));
+    ok("🔴 ended: Deal Prep gets no founding terms to quote", foundingTermsBlock(foundingOfferActive([])) === "");
+    const UIX = readFileSync(join(ROOT, "index.html"), "utf8");
+    ok("🔴 ended in the OS too (the mirror agrees)", /const FOUNDING_OFFER_ENDED = true;/.test(UIX) && /const foundingOfferOpen = \(clients\) => !FOUNDING_OFFER_ENDED &&/.test(UIX) && /const foundingSlotsLeft = \(clients\) => FOUNDING_OFFER_ENDED \? 0/.test(UIX));
+    ok("nobody new can be given the free first month; one already ticked stays visible", /\{\(!FOUNDING_OFFER_ENDED\|\|client\.foundingFreeMonth\)&&<>/.test(UIX));
+    ok("🔴 a SIGNED agreement's free month is still honoured in billing", /function foundingFreeMonthOf\(cl\) \{[\s\S]{0,160}contractOut\(cl\) \? cl\.contractFoundingFreeMonth/.test(UIX) && !/function foundingFreeMonthOf\(cl\) \{[\s\S]{0,200}FOUNDING_OFFER_ENDED/.test(UIX));
+    ok("the 'offer is spent' alert stays quiet: he ended it himself", /!FOUNDING_OFFER_ENDED && signed >= FOUNDING_CLIENT_COUNT/.test(readFileSync(join(ROOT, "netlify/functions/alerts-watch.mjs"), "utf8")));
+  } else
   ok("open at every count below the limit",
     Array.from({ length: N }, (_, i) => i).every((n) => foundingOfferActive(signed(n))),
     `one of 0..${N - 1} signed clients reads as spent`);
@@ -188,7 +199,7 @@ ok("the standard package prices are still there for when the offer ends",
   ok("🔴 and it never re-opens if a client later churns",
     foundingOfferActive(signed(N + 1)) === false,
     "we gave our first clients a free build is a statement about history, not about headcount");
-  ok("places left counts down and stops at zero",
+  if (!FOUNDING_OFFER_ENDED) ok("places left counts down and stops at zero",
     foundingSlotsLeft(signed(1)) === N - 1 && foundingSlotsLeft(signed(N + 2)) === 0);
   ok("a client signed on paper counts, not just DocuSign",
     isFoundingClient({ contractStatus: "active" }) === true,

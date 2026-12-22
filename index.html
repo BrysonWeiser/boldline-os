@@ -1073,6 +1073,8 @@ const PER_LEAD  = { Roofing:75, "Med Spa":35, "Auto Detailing":15 };
 // the words above it. A price shown next to a recommendation IS the quote, whatever the prose
 // says. Anything that prints a price to Bryson before a client record exists has to know.
 const FOUNDING_CLIENT_COUNT = 5;
+// 🔴 ENDED 2026-12-22 (Bryson: "End the offer fully"). MIRRORS FOUNDING_OFFER_ENDED in netlify/lib/founding.mjs.
+const FOUNDING_OFFER_ENDED = true;
 // 🔴 MIRRORS netlify/lib/founding.mjs. Computed from the CLIENTS, never a constant somebody
 // has to remember to flip (Bryson, 2026-09-07: *"once I land a third client... that triggers
 // the copy and website banner to take down the offer"*). Monotonic on purpose: once three have
@@ -1080,8 +1082,8 @@ const FOUNDING_CLIENT_COUNT = 5;
 // a free build" is a statement about history.
 const foundingCountsFor = (c) => c && !c.internal && !c.demo && (!!c.contractSigned || c.contractStatus==="active" || !!(c.replacesAgreement && c.replacesAgreement.signedAt));
 const foundingSignedCount = (clients) => (clients||[]).filter(foundingCountsFor).length;
-const foundingOfferOpen = (clients) => foundingSignedCount(clients) < FOUNDING_CLIENT_COUNT;
-const foundingSlotsLeft = (clients) => Math.max(0, FOUNDING_CLIENT_COUNT - foundingSignedCount(clients));
+const foundingOfferOpen = (clients) => !FOUNDING_OFFER_ENDED && foundingSignedCount(clients) < FOUNDING_CLIENT_COUNT;
+const foundingSlotsLeft = (clients) => FOUNDING_OFFER_ENDED ? 0 : Math.max(0, FOUNDING_CLIENT_COUNT - foundingSignedCount(clients));
 
 // ─── TRADE PLAYBOOKS + LAUNCH CHECKLIST ───────────────────────────────────────
 // 🔴 MIRRORS netlify/lib/trade-playbooks.mjs AND netlify/lib/launch-checklist.mjs.
@@ -18316,11 +18318,16 @@ function PlanCard({client,pkg,onUpdate}){
         </label>
         <div style={{fontSize:10.5,color:C.textMuted,marginTop:3,marginLeft:24,lineHeight:1.5}}>One payment when they sign, and their card is saved. Lead fees are still billed monthly. If they leave early it isn't refunded and they owe nothing more for the website. After the first year it goes to {wdMoney(planFeeAfterTermOf({...client,plan:"complete"}))} a month by itself.</div>
       </>; })()}
+      {/* The founding offer ended 2026-12-22 (KB founding-offer): the box only shows for a client it was already ticked
+          on, so an earlier promise stays visible and can be taken off. Nobody new can be given it. */}
+      {(!FOUNDING_OFFER_ENDED||client.foundingFreeMonth)&&<>
       <label style={{display:"flex",alignItems:"center",gap:8,fontSize:12,color:C.text,cursor:"pointer",marginTop:12}}>
         <input type="checkbox" checked={!!client.foundingFreeMonth} onChange={e=>onUpdate&&onUpdate({...client,foundingFreeMonth:e.target.checked})}/>
         Free first month {store?"of fees on ad spend":"of lead fees"} (only if you offered it on the call)
       </label>
       <div style={{fontSize:10.5,color:C.textMuted,marginTop:3,marginLeft:24,lineHeight:1.5}}>Not on the website. Yours to offer to one of your first five clients if they're on the fence. Tick it only if you promised it, so it's in their agreement. {store?"No share of ad spend is charged for the first 30 days after the ads go live.":"Leads in the first 30 days after the ads go live aren't charged."} Their ad spend is still theirs.</div>
+      {FOUNDING_OFFER_ENDED&&<div style={{fontSize:10.5,color:C.gold,marginTop:3,marginLeft:24,lineHeight:1.5}}>The founding offer has ended. This was ticked before it ended, so it stays until you untick it.</div>}
+      </>}
     </Card>);
 }
 

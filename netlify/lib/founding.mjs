@@ -26,6 +26,13 @@
 // signed simply closes the offer, which is also correct.
 export const FOUNDING_CLIENT_COUNT = 5;
 
+// 🔴 THE OFFER HAS ENDED (Bryson, 2026-12-22: "End the offer fully", after taking it off the website the same day).
+// Closed for everyone new, whatever the count: Deal Prep quotes the standard setup fee, the free first month of
+// lead fees is no longer offered, and the "offer is spent" alert stays quiet (he ended it himself). Clients whose
+// SIGNED agreement already carries founding terms keep them: those are frozen on their record at send
+// (contractFoundingFreeMonth) and billing honours them. The OS mirror in index.html must match. KB founding-offer.
+export const FOUNDING_OFFER_ENDED = true;
+
 // Who counts. Real, signed, non-internal, non-demo. `contractSigned` OR an active contract,
 // because a client can be signed on paper (Stencil & Thread signed an emailed PDF) without
 // ever passing through DocuSign.
@@ -41,9 +48,9 @@ export const countFoundingClients = (clients) => (clients || []).filter(isFoundi
 // 🔴 MONOTONIC ON PURPOSE. Once the places are taken the offer is spent forever, even if one
 // later churns. "We gave our first clients a free build" is a statement about history, and
 // re-opening it because a client left would be re-advertising something already given away.
-export const foundingOfferActive = (clients) => countFoundingClients(clients) < FOUNDING_CLIENT_COUNT;
+export const foundingOfferActive = (clients) => !FOUNDING_OFFER_ENDED && countFoundingClients(clients) < FOUNDING_CLIENT_COUNT;
 
 // How many places are honestly left. Never negative, never used to invent urgency: the offer's
 // limit is a count, not a deadline (see the Deal Prep prompt).
 export const foundingSlotsLeft = (clients) =>
-  Math.max(0, FOUNDING_CLIENT_COUNT - countFoundingClients(clients));
+  FOUNDING_OFFER_ENDED ? 0 : Math.max(0, FOUNDING_CLIENT_COUNT - countFoundingClients(clients));
