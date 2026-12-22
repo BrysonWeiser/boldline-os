@@ -4,9 +4,24 @@ topic: Marketing site
 task: change or remove the founding-client setup-fee waiver on the website
 keywords: [founding client, setup fee waived, CS:FOUNDING, first three clients, free build, scarcity claim, FOUNDING-OFFER.md, waiver banner]
 status: verified
-summary: 2026-12-22: TAKEN OFF THE WEBSITE (Bryson: "on the website lets get rid of the founding offer"); both banners and their script removed, the offer itself in the OS untouched. The setup fee ($1,500 to $4,900) is waived for BoldLine's first three clients. Bryson decided this 2026-08-27 and asked for it to be advertised; it was on NO page until 2026-08-28. Now a banner on the homepage hero and on the ads landing page, sentinel-wrapped so both come out together when the third client signs.
+summary: 🔴 ENDED 2026-12-22 (Bryson: "End the offer fully"): FOUNDING_OFFER_ENDED = true in founding.mjs + OS mirror, closed for everyone new, existing signed founding terms honoured. Same day it was TAKEN OFF THE WEBSITE (Bryson: "on the website lets get rid of the founding offer"); both banners and their script removed, the offer itself in the OS untouched. The setup fee ($1,500 to $4,900) is waived for BoldLine's first three clients. Bryson decided this 2026-08-27 and asked for it to be advertised; it was on NO page until 2026-08-28. Now a banner on the homepage hero and on the ads landing page, sentinel-wrapped so both come out together when the third client signs.
 verified: 2026-08-28
 ---
+
+## 🔴 ENDED FULLY (2026-12-22)
+Asked "should Deal Prep stop offering it on calls too?", Bryson picked **"End the offer fully"**.
+- `FOUNDING_OFFER_ENDED = true` in `netlify/lib/founding.mjs` (and the mirror `const FOUNDING_OFFER_ENDED = true;` in
+  index.html). `foundingOfferActive` is false and `foundingSlotsLeft` is 0 at EVERY count, so: the Deal Prep AI briefing
+  gets no founding block (standard setup fee quoted), the Deal Prep screen shows standard prices with no founding note,
+  the marketing site's `founding-status` answers inactive, and the "offer is spent" alert never fires (he ended it).
+- **The free first month of lead fees:** the Contract tab checkbox now only appears for a client who ALREADY has it
+  ticked (with a gold note that the offer ended and it stays until unticked). Nobody new can be given it.
+- 🔴 **Existing promises are kept.** A signed/sent agreement freezes `contractFoundingFreeMonth`; `foundingFreeMonthOf`
+  still reads it and billing still bills those leads at $0. A client's agreed setup comes from their own contract
+  terms, never from the offer, so nothing already agreed changes.
+- To bring it back one day: set both flags to false (the count logic underneath is intact) and re-add a banner.
+- `verify-founding-in-deal-prep` checks the ended state: closed at every count, no places, empty prompt block, OS mirror
+  agrees, checkbox gated, signed free month still billed free, alert quiet.
 
 ## 🔴 OFF THE WEBSITE (2026-12-22)
 Bryson: *"on the website lets get rid of the founding offer"*. Removed the homepage banner (`marketing-src/founding-home.html`,
