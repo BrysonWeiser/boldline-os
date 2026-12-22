@@ -907,7 +907,6 @@ html.js-tabs .h-title>span{display:block;animation:painIn .7s var(--ease) both;a
 .h-sub strong{color:var(--ink);font-weight:600}
 .h-copy .hero-ctas{justify-content:flex-start}
 .h-copy .hero-trust{margin:22px 0 0;justify-content:flex-start;width:auto}
-.h-copy [data-founding]{margin:18px 0 0!important;text-align:left!important}
 .h-visual{position:relative;perspective:1600px;animation:visIn 1s var(--ease) .15s backwards}
 @keyframes visIn{from{opacity:0;transform:translate3d(0,30px,0)}}
 .h-visual .browser{border-radius:16px;border:1px solid rgba(255,255,255,.12);overflow:hidden;background:#0B0E15;box-shadow:0 60px 120px -50px rgba(0,0,0,.9),0 0 0 1px rgba(200,168,75,.08),0 0 90px -20px rgba(200,168,75,.2);width:76%;margin-top:34px;transform:rotate(-2deg);transform-origin:50% 50%;transition:transform .9s var(--ease)}

@@ -4,9 +4,17 @@ topic: Marketing site
 task: change or remove the founding-client setup-fee waiver on the website
 keywords: [founding client, setup fee waived, CS:FOUNDING, first three clients, free build, scarcity claim, FOUNDING-OFFER.md, waiver banner]
 status: verified
-summary: The setup fee ($1,500 to $4,900) is waived for BoldLine's first three clients. Bryson decided this 2026-08-27 and asked for it to be advertised; it was on NO page until 2026-08-28. Now a banner on the homepage hero and on the ads landing page, sentinel-wrapped so both come out together when the third client signs.
+summary: 2026-12-22: TAKEN OFF THE WEBSITE (Bryson: "on the website lets get rid of the founding offer"); both banners and their script removed, the offer itself in the OS untouched. The setup fee ($1,500 to $4,900) is waived for BoldLine's first three clients. Bryson decided this 2026-08-27 and asked for it to be advertised; it was on NO page until 2026-08-28. Now a banner on the homepage hero and on the ads landing page, sentinel-wrapped so both come out together when the third client signs.
 verified: 2026-08-28
 ---
+
+## 🔴 OFF THE WEBSITE (2026-12-22)
+Bryson: *"on the website lets get rid of the founding offer"*. Removed the homepage banner (`marketing-src/founding-home.html`,
+deleted, plus its CSS line) and the get-started banner and their show-if-still-open scripts. Nothing on the site mentions it now.
+**Not changed:** the offer in the OS (Deal Prep still quotes founding terms, the count, the "offer is spent" alert, the
+`founding-status` function, which nothing on the site calls any more). Asked Bryson whether the offer itself is over.
+`verify-founding-offer` (both or neither), `verify-founding-in-deal-prep` and `verify-complete-plan-site` now accept a
+silent site and check it is silent on BOTH pages; their banner checks only run while a banner exists.
 
 ## 🔴 WIDENED FROM 3 TO 5 (2026-09-20)
 

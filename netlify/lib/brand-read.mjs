@@ -74,7 +74,8 @@ export function cleanBrandKit(input) {
 // follow it: the main colour also becomes the brand colour everywhere one is read.
 export function applyBrandKit(cl, kit, at = new Date().toISOString()) {
   const c = cl || {}, br = c.brand || {};
-  const brandKit = { ...kit, updatedAt: at };
+  // Anything else on the kit (the uploaded font files) stays; the five typed fields are always replaced.
+  const brandKit = { ...(c.brandKit && typeof c.brandKit === "object" ? c.brandKit : {}), ...kit, updatedAt: at };
   const next = { ...c, brandKit, brand: { ...br, ...(kit.primary ? { color: kit.primary } : {}) }, ...(kit.primary ? { brandColor: kit.primary } : {}) };
   if (kit.primary && c.website && typeof c.website === "object") next.website = { ...c.website, brandColor: kit.primary };
   return next;

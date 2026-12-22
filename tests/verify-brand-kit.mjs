@@ -44,7 +44,7 @@ ok("🔴 the reader only opens a file in this business's own folder", /if \(!pat
 ok("only PDF and picture files go to the AI", K.BRAND_FILE_TYPES["application/pdf"] === "document" && K.BRAND_FILE_TYPES["image/png"] === "image" && !K.BRAND_FILE_TYPES["image/svg+xml"] && /const kind = BRAND_FILE_TYPES\[String\(type \|\| ""\)\];/.test(F));
 ok("🔴 only for a business he owns, signed in", F.indexOf('body.action === "read-brand"') > F.indexOf("!isOwned(row.data)") && /db\.auth\.getUser\(jwt\)/.test(F));
 ok("the file goes to the AI by its address, and a cheaper model reads it", /source: \{ type: "url", url: pub\.publicUrl \}/.test(F) && /for \(const model of \["claude-sonnet-5-5", "claude-sonnet-5"\]\)/.test(F));
-ok("a brand file is uploaded but never added to the photo library", /bkUpload\(client, file, "brand-file", \{ confirm:false \}\)/.test(UI) && /if \(!confirm\) return \{ path: sign\.path \};/.test(UI));
+ok("a brand file is uploaded but never added to the photo library", /bkUpload\(client, file, "brand-file", \{ confirm:false \}\)/.test(UI) && /if \(!confirm\) return \{ path: sign\.path, publicUrl: /.test(UI) && !/if \(!confirm\)[^\n]*mediaLibrary/.test(UI));
 
 // 3. The main colour wins everywhere
 {

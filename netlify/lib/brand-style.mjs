@@ -18,13 +18,25 @@ const fontName = (n) => { const t = String(n || "").replace(/\s+/g, " ").trim();
 const gfHref = (name, weights) => `https://fonts.googleapis.com/css2?family=${encodeURIComponent(name).replace(/%20/g, "+")}${weights ? `:wght@${weights}` : ""}&display=swap`;
 // Two stylesheets per font: the plain one always loads for any Google font, the one with bold weights may not
 // exist for a single-weight display face, and a missing one only costs that one request.
+// Font FILES uploaded with the brand (Bryson, 2026-12-22, the one-file brand upload; KB brand-kit): kept in their own
+// storage and drawn with @font-face, so a font that isn't on Google Fonts still shows. A kit font name with files
+// uses them and skips Google; a name without files loads from Google exactly as before. Only an https address ending
+// in a font extension, and a plain weight, ever reach the page.
+const fontUrl = (u) => { const t = https(u); return /\.(woff2|woff|ttf|otf)(\?[^\s"'<>()]*)?$/i.test(t) ? t : ""; };
+const FONT_FORMAT = { woff2: "woff2", woff: "woff", ttf: "truetype", otf: "opentype" };
+const fontWeight = (w) => { const t = String(w == null ? "" : w).trim(); return /^[1-9]00( [1-9]00)?$/.test(t) ? t : "400"; };
 export function brandFonts(cl) {
   // The kit's fonts, else the Google fonts their current website loads (siteBrand, KB brand-kit).
   const k = (cl && cl.brandKit) || {}, sb = (cl && cl.siteBrand) || {};
   const kh = fontName(k.headingFont), kb = fontName(k.bodyFont);
   const heading = kh || (kb ? "" : fontName(sb.headingFont)), body = kb || (kh ? "" : fontName(sb.bodyFont));
-  const hrefs = [...new Set([heading, body].filter(Boolean))].flatMap((n) => [gfHref(n, ""), gfHref(n, "400;600;700")]);
-  return { heading, body, hrefs };
+  const files = Array.isArray(k.fontFiles) ? k.fontFiles : [];
+  const own = (n) => files.filter((f) => f && fontName(f.family) === n && fontUrl(f.url)).slice(0, 6);
+  const names = [...new Set([heading, body].filter(Boolean))];
+  const faces = names.flatMap((n) => own(n).map((f) => { const u = fontUrl(f.url), ext = u.split("?")[0].split(".").pop().toLowerCase();
+    return `@font-face{font-family:'${n}';src:url("${u}") format("${FONT_FORMAT[ext]}");font-weight:${fontWeight(f.weight)};font-style:normal;font-display:swap}`; })).join("");
+  const hrefs = names.filter((n) => !own(n).length).flatMap((n) => [gfHref(n, ""), gfHref(n, "400;600;700")]);
+  return { heading, body, hrefs, faces };
 }
 // The kit's font first, the design's own font behind it in case the kit's cannot load.
 export const withFont = (name, stack) => (name ? `'${name}',${stack}` : stack);
