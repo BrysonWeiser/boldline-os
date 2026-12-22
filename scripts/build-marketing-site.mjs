@@ -401,50 +401,38 @@ const pageHero = (eyebrow, h1, sub, ctas = "", centred = false) => `
 </div></section>
 `;
 
-// ADS FIRST (Bryson, 2026-12-20: "I want ads to be the main thing and right now when you go to my website it looks like its
-// for websites unless you read it"). The hero used to be a website on a laptop and a phone, so the first thing anyone saw said
-// "websites". It now shows what we run: their ad at the top of Google, the same business as an Instagram ad, and the call it
-// brings in. A made-up sample business, labelled as an example. Websites are the add-on. KB marketing-ads-first.
+// ADS AND WEBSITES AS EQUALS (Bryson, 2026-12-22, picking option B of the previews: "website and ads up front and dont make
+// it seem like its one or the other and that one has less value than others"). The picture is one made-up business,
+// Northline Auto Detailing (the examples/car-detailing sample): its website on a laptop, the same site on a phone with a
+// call from its Google ad coming in over it, and the Google ad itself. Each half carries a label of equal weight ("Website,
+// built by us" / "Ads, run by us"). Superseded the 2026-12-20 ads-first hero. KB marketing-ads-first.
 const HOME = `
 <section class="h-hero"><div class="h-pin"><div class="wrap-x">
   <div class="h-grid">
     <div class="h-copy">
-      <div class="eyebrow">Google and Meta ads, run for you</div>
-      <h1 class="h-title pains"><span style="--i:0">We only earn</span> <span style="--i:1">more when your</span> <span class="g" style="--i:2">phone rings more.</span></h1>
-      <p class="h-sub"><strong>BoldLine builds and runs your Google and Meta ads</strong>, and traces every call and form back to the ad that caused it, so you always know what's working. Need a website for them to land on? We build those too.</p>
+      <div class="eyebrow">Ads and websites, built together</div>
+      <h1 class="h-title pains"><span style="--i:0">Your ads and</span> <span style="--i:1">your website,</span> <span class="g" style="--i:2">working as one.</span></h1>
+      <p class="h-sub"><strong>BoldLine runs your Google and Meta ads and builds the website they land on</strong>, so every click has somewhere good to go. Every call and form is traced back to where it came from.</p>
       <div class="hero-ctas">${book()}<a class="btn btn-ghost" href="/free-check/">Free Lead-Leak Check</a></div>
 ${part("founding-home.html")}${part("trust.html")}    </div>
     <div class="h-visual">
-      <div class="browser serp" role="img" aria-label="An example of a business's ad at the top of a Google search">
-        <div class="browser-bar"><span class="bdot"></span><span class="bdot"></span><span class="bdot"></span><span class="burl">google.com</span></div>
-        <div class="serp-body">
-          <div class="serp-q"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>car detailing near me</span></div>
-          <div class="serp-hit">
-            <div class="sa-sp">Sponsored</div>
-            <div class="sa-top"><span class="sa-fav">D</span><span class="sa-who"><b>Desert Shine Detailing</b><small>desertshinedetailing.com</small></span></div>
-            <div class="sa-h">Mobile Car Detailing | We Come to You</div>
-            <p class="sa-p">Inside and out, in your driveway. Free quote in minutes.</p>
-            <div class="sa-links"><span class="sa-call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="currentColor"/></svg>Call</span><span>Get a quote</span><span>Reviews</span></div>
-          </div>
-          <div class="serp-org" aria-hidden="true"><i style="width:46%"></i><i style="width:78%"></i><i style="width:64%"></i></div>
-          <div class="serp-org" aria-hidden="true"><i style="width:38%"></i><i style="width:72%"></i><i style="width:58%"></i></div>
-        </div>
+      <span class="h-tag t-site">Website, built by us</span>
+      <div class="browser">
+        <div class="browser-bar"><span class="bdot"></span><span class="bdot"></span><span class="bdot"></span><span class="burl">northlinedetailing.com</span></div>
+        <img class="stage-shot" src="/img/home-site.jpg" srcset="/img/home-site.jpg 1440w, /img/home-site-2x.jpg 2880w" sizes="(max-width:900px) 100vw, 1100px" width="1440" height="900" alt="An example business website built by BoldLine, on a computer" decoding="async" fetchpriority="high">
       </div>
-      <div class="phone ig-phone" aria-hidden="true">
-        <div class="ig-top"><span class="ig-av">D</span><span class="ig-who"><b>desertshinedetailing</b><small>Sponsored</small></span><span class="ig-dots">&middot;&middot;&middot;</span></div>
-        <img src="/img/ig-detail.jpg" width="560" height="700" alt="" decoding="async">
-        <div class="ig-cta"><span>Book now</span><i>&rsaquo;</i></div>
-      </div>
-      <div class="float-toast" aria-hidden="true"><span class="ft-ic">&#10003;</span> New call from your Google ad, 3m 41s</div>
-      <p class="h-cap">An example of your ads on Google and Instagram. Every call and form they bring in is tied back to the ad. <a href="/ads/">See how the ads work &rarr;</a></p>
+      <div class="phone" aria-hidden="true"><img src="/img/home-site-phone.jpg" width="780" height="1690" alt="" decoding="async"><div class="call-ban"><span class="cb-tx"><b>(480) 555-0172</b><small>Google ad, then your website</small></span><i class="cb-no"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="currentColor"/></svg></i><i class="cb-yes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="currentColor"/></svg></i></div></div>
+      <div class="float-toast" aria-hidden="true"><span class="ft-ig">IG</span><span class="ft-tx">Instagram ad<small>Book now tapped</small></span></div>
+      <div class="h-goog" aria-hidden="true"><span class="h-tag">Ads, run by us</span><div class="g-card"><div class="ga-sp">Sponsored</div><div class="ga-who"><span class="ga-fav">N</span><span><b>Northline Auto Detailing</b><small>northlinedetailing.com</small></span></div><div class="ga-h">Mobile Car Detailing | We Come to You</div><p class="ga-p">Inside and out, in your driveway. Book online in a minute.</p><div class="ga-links"><span class="ga-call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="currentColor"/></svg>Call</span><span>Get a quote</span><span>Reviews</span></div></div></div>
+      <p class="h-cap">An example business. Every call and form is traced back to the ad and the page that brought it in. <a href="/how-it-works/">See how it works &rarr;</a></p>
     </div>
   </div>
 </div></div><div class="wrap-x">
-  <div class="h-strip" aria-label="What we run"><span>Google Ads</span><span>Meta Ads</span><span>Call tracking</span><span>Landing pages</span><span>Lead follow-up</span><span>Websites</span></div>
+  <div class="h-strip" aria-label="What we do"><span>Google Ads</span><span>Meta Ads</span><span>Websites</span><span>Landing pages</span><span>Call tracking</span><span>Lead follow-up</span></div>
 </div></section>
 
 <section class="x-sec"><div class="wrap-x">
-  <div class="x-head reveal"><div><div class="eyebrow">What we do</div><h2>Ads that make your phone ring. A website when you need one.</h2></div></div>
+  <div class="x-head reveal"><div><div class="eyebrow">What we do</div><h2><span class="h2l">Ads that bring people in.</span> <span class="h2l">A website that makes them call.</span></h2></div></div>
   <div class="bento reveal">
     <a class="b-card b-paid" style="--k:0" href="/ads/">
       <div class="b-txt"><h3>Google and Meta ads</h3><p>Campaigns built to find buyers, every call and form tied back to the ad that caused it, and a plain-English report of what came in.</p><span class="b-go">How it works <i>&rarr;</i></span></div>
@@ -456,7 +444,7 @@ ${part("founding-home.html")}${part("trust.html")}    </div>
       </div>
     </a>
     <a class="b-card b-web" style="--k:1" href="/websites/">
-      <div class="b-tag">Add-on</div><h3>Websites</h3><p>Need a new site for your ads to send people to? Three modern designs, fast on a phone. $1,500 to build, or free with Complete.</p>
+      <h3>Websites</h3><p>Modern designs with real motion, fast on a phone and built to turn ad clicks into calls. $1,500 to build, or free with Complete.</p>
       <div class="b-thumbs" aria-hidden="true"><img src="/img/design-editorial.jpg" width="1440" height="900" alt="" loading="lazy" decoding="async"><img src="/img/design-cinematic.jpg" width="1440" height="900" alt="" loading="lazy" decoding="async"><img src="/img/design-showcase.jpg" width="1440" height="900" alt="" loading="lazy" decoding="async"></div>
       <span class="b-go">See the designs <i>&rarr;</i></span>
     </a>
@@ -497,8 +485,8 @@ ${ctaBand()}
 
 const PAGES = [
   { id: "home", path: "/", file: "index.html",
-    title: "BoldLine Media | Google and Meta Ads, Managed For You",
-    desc: "BoldLine plans, builds and runs your Google and Meta ads and ties every call and form back to the ad that caused it. Websites too, when you need one. You always own your ad account.",
+    title: "BoldLine Media | Google and Meta Ads and Websites, Managed For You",
+    desc: "BoldLine runs your Google and Meta ads and builds the website they land on, with every call and form traced back to where it came from. You always own your ad account.",
     body: HOME, newsletter: true, ld: ["ld-org.html"], homeRedirects: true },
   { id: "ads", path: "/ads/", file: "ads/index.html",
     title: "Google and Meta Ads Management | BoldLine Media",
