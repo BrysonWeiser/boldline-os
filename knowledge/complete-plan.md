@@ -16,7 +16,7 @@ Never describe Meta as pending or coming soon.
 1. ✅ No monthly minimum for anyone: clients pay only per qualified lead (ads). Replaces the "greater of" minimum.
 2. ✅ First five clients get their first month of LEAD FEES free (ad spend stays theirs, say it that way).
 3. ✅ Every agreement has a 3-month minimum.
-4. ⏸ Setup fee for client six onward: NOT decided, "we can reevaluate when we get there". First five stay waived.
+4. ✅ Setup fee: DECIDED 2026-12-22, free for every new client and owed in full only if they leave in the first 3 months (KB setup-free).
 5. 💬 Complete price: Bryson proposed **$500/mo** ("that would be about $2000 worth of value"). Recommendation given:
    $500 works ONLY with the blog included (4 articles/mo, normally $150/mo). Without it Complete costs more than the
    parts bought separately (~$355/mo: build $1,500/12 + care $100 + Google profile $130); with it the parts are ~$505/mo

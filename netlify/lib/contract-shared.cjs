@@ -143,11 +143,12 @@ const TERMS_V6_FROM = Date.UTC(2026, 8, 27, 10, 0); // 27 Sep 2026, 3am Phoenix
 const TERMS_V7_FROM = Date.UTC(2026, 9, 5, 20, 0);  // 5 Oct 2026, 1pm Phoenix: review requests
 const TERMS_V9_FROM = Date.UTC(2026, 10, 8, 0, 0);  // 7 Nov 2026, 5pm Phoenix: the new pricing (KB complete-plan)
 const TERMS_V10_FROM = Date.UTC(2026, 11, 14, 2, 0); // 13 Dec 2026, 7pm Phoenix: a copy, not an approval (KB live-copies)
+const TERMS_V11_FROM = Date.UTC(2026, 11, 22, 15, 0); // 22 Dec 2026, 8am Phoenix: setup free, owed in full on leaving early (KB setup-free)
 // 🔴 THE NEWEST VERSION, AND IT MUST BE BUMPED WITH EVERY NEW CLAUSE. It was once written as a
 // literal 2, and adding v3 the next day left every new client silently on v2: the clause was
 // in the file, gated correctly, and reached nobody. A default naming a specific version goes
 // stale the moment a version is added, which is exactly when nobody is looking at it.
-const TERMS_CURRENT = 10;
+const TERMS_CURRENT = 11;
 function termsVersionOf(cl) {
   cl = cl || {};
   const v = cl.contractTermsVersion;
@@ -166,6 +167,7 @@ function termsVersionOf(cl) {
   if (first < TERMS_V8_FROM) return 7;
   if (first < TERMS_V9_FROM) return 8;
   if (first < TERMS_V10_FROM) return 9;
+  if (first < TERMS_V11_FROM) return 10;
   return TERMS_CURRENT;
 }
 
@@ -305,19 +307,38 @@ function completeExitOwed(cl, now) {
 // free in return for the commitment), which is what lets it stand as liquidated damages rather than a penalty, and a
 // client who PAID setup owes nothing extra. Frozen at send (`contractWaivedSetup`), so a later price-list change can't
 // move it. Not on the website Complete plan, whose first year pays back the free website instead.
+// ── 🔴 v11: SETUP IS FREE, AND OWED IN FULL ONLY ON LEAVING EARLY (Bryson, 2026-12-22: "lets make it free but make that
+// if they leave early then they pay that fee"). On v11 terms a managed plan's agreed Setup Fee defaults to $0 (the
+// package's figure becomes the standard value it is measured against); a figure he types on the Billing card still
+// wins. A one-time build (Launch & Hand Off) and a website keep their price, because there it IS the price. Older
+// agreements keep the setup they were sent with. KB setup-free.
+function setupFreeTerms(cl) { return termsVersionOf(cl) >= 11; }
+function defaultSetupOf(cl, pkg) {
+  if (!pkg) return 0;
+  const std = Number(pkg.setup) || 0;
+  if (pkg.pricingModel === "one_time" || pkg.pricingModel === "website") return std;
+  return setupFreeTerms(cl) ? 0 : std;
+}
+function agreedSetupOf(cl, pkg) {
+  const v = (cl || {}).billingSetup;
+  return v !== null && v !== undefined && String(v).trim() !== "" ? Math.max(0, Number(v) || 0) : defaultSetupOf(cl, pkg);
+}
 function waivedSetupOf(cl, pkg) {
   cl = cl || {};
   if (contractOut(cl) && cl.contractWaivedSetup !== null && cl.contractWaivedSetup !== undefined && cl.contractWaivedSetup !== "") return Math.max(0, Number(cl.contractWaivedSetup) || 0);
   if (!pkg || pkg.pricingModel === "one_time" || pkg.pricingModel === "website") return 0;
-  const std = Number(pkg.setup) || 0, v = cl.billingSetup;
-  const agreed = v !== null && v !== undefined && String(v).trim() !== "" ? (Number(v) || 0) : std;
+  const std = Number(pkg.setup) || 0, agreed = agreedSetupOf(cl, pkg);
   return Math.max(0, Math.round(std - agreed));
 }
 function setupPaybackOwed(cl, pkg, now) {
   cl = cl || {};
   if (termsVersionOf(cl) < 9 || (planOf(cl) === "complete" && !isStorePkgId(cl))) return 0;
   const waived = waivedSetupOf(cl, pkg);
-  return waived > 0 ? Math.round(waived * monthsLeftOf(cl, ADS_FIRST_TERM_MONTHS, now) / ADS_FIRST_TERM_MONTHS) : 0;
+  if (!(waived > 0)) return 0;
+  // v11: the whole fee if the agreement ends before the first 3 months are up, nothing after. Before v11, a third less
+  // for each month they stayed.
+  if (setupFreeTerms(cl)) return monthsLeftOf(cl, ADS_FIRST_TERM_MONTHS, now) > 0 ? waived : 0;
+  return Math.round(waived * monthsLeftOf(cl, ADS_FIRST_TERM_MONTHS, now) / ADS_FIRST_TERM_MONTHS);
 }
 
 // ── The late fee: Bryson's per-client setting, frozen into each agreement when it is sent ──
@@ -446,7 +467,7 @@ const makeContractHTML=(cl,pkg,LOGO)=>{
   const effMonthly = v9 ? 0 : (cl.billingMonthly!=null ? Number(cl.billingMonthly) : ((pkg&&pkg.price)||0));
   const stdMonthly = (pkg&&pkg.price) || effMonthly;      // the Standard (3-month) Rate
   // Setup fee honors a manual adjustment (billingSetup), including an explicit $0 waiver.
-  const setupFee   = (cl.billingSetup!=null?cl.billingSetup:(pkg&&pkg.setup))||0;
+  const setupFee   = agreedSetupOf(cl, pkg);
   const termMo     = v9 ? firstTermMonths(cl) : (cl.contractTermMonths || 3);
   const clientName = esc(cl.name), signerName = esc(cl.contactName||"Authorized Signatory");
   // Set only when the OS knows it was signed. `contractSignedAt` is written by the DocuSign
@@ -754,7 +775,7 @@ const makeContractHTML=(cl,pkg,LOGO)=>{
       ? metaItem("Total Fee",money(setupFee)+" one time")+metaItem("Ongoing Fees","None")
       : (complete?metaItem("Complete Plan Fee",(prepay?money(prepay.total)+" paid up front for the Initial Term":money(planFee)+"/mo")+(planFeeAfter<planFee?", then "+money(planFeeAfter)+"/mo after the Initial Term":"")):"")
         +metaItem("Monthly Minimum",introOnly?(v9?"None":"None during the Initial Term"):money(effMonthly)+"/mo")
-        +metaItem("One-Time Setup Fee",setupFee>0?money(setupFee):(waivedSetup>0?"Waived ("+money(waivedSetup)+" standard; paid back in part if Client leaves in the first 3 months)":"Waived")))
+        +metaItem("One-Time Setup Fee",setupFee>0?money(setupFee):(waivedSetup>0?(setupFreeTerms(cl)?"Free ("+money(waivedSetup)+" standard; due in full only if Client ends this Agreement during the Initial Term, Section "+nTerm+"(b))":"Waived ("+money(waivedSetup)+" standard; paid back in part if Client leaves in the first 3 months)"):"Waived")))
    +metaItem(v9?"Initial Term":"Committed Term",oneTime?"None (one-time project)":v9?monthsLabel(termMo)+", then month to month":monthsLabel(termMo))
    +metaItem("Start Date",startCell)
    +metaItem(v9?"Initial Term Ends":"End Date",endCell)
@@ -899,7 +920,7 @@ const makeContractHTML=(cl,pkg,LOGO)=>{
        +'<p>3.3 <strong>Taxes.</strong> Fees are exclusive of all taxes. Client is responsible for any sales, use, VAT, GST, withholding, or similar taxes arising from the Services in Client&rsquo;s jurisdiction, excluding taxes on Agency&rsquo;s income.</p>'
        +'<p>3.4 <strong>No refunds once work has begun.</strong> The Total Fee compensates account configuration, research, and build labor actually performed, and is non-refundable once Agency has commenced work.</p>'
      : '<h2>3. Fees and Payment</h2>'
-   +'<p>3.1 <strong>Setup Fee.</strong> Any one-time Setup Fee shown in the Key Commercial Terms is due before campaign build begins and is non-refundable once Agency has commenced work, as it compensates account configuration, research, and build labor actually performed.</p>'
+   +'<p>3.1 <strong>Setup Fee.</strong> Any one-time Setup Fee shown in the Key Commercial Terms is due before campaign build begins and is non-refundable once Agency has commenced work, as it compensates account configuration, research, and build labor actually performed.'+(setupFreeTerms(cl)&&waivedSetup>0?' Where the Key Commercial Terms show the Setup Fee as free, nothing is due before the build, and the standard Setup Fee becomes payable only as Section '+nTerm+'(b) provides.':'')+'</p>'
    +(introOnly
       ? (complete
         ? '<p>3.2 <strong>How and when Client is charged.</strong> The Complete Plan Fee is charged monthly in advance by automatic payment (credit card or ACH bank debit) through Agency&rsquo;s payment processor (Stripe), using the payment method Client places on file, and Client authorizes those recurring charges for as long as this Agreement continues. Performance Fees are charged in arrears, on the next invoice after the month in which they are earned. '+(perLeadFee?'A month that produces no '+W.many+' adds nothing to the Complete Plan Fee.':'A month with no advertising spend adds nothing to the Complete Plan Fee.')+' All amounts are in U.S. dollars; Client is responsible for any currency-conversion, bank, or international transaction fees charged by Client&rsquo;s own institutions.</p>'
@@ -949,7 +970,9 @@ const makeContractHTML=(cl,pkg,LOGO)=>{
           ? '<p>(b) <strong>By Client, during the initial term.</strong> Client may end this Agreement before the initial term ends on thirty (30) days&rsquo; written notice, and owes the fees accrued through the date it ends. Because Client paid the initial term in advance under Section '+nComp+'(c), nothing further is owed for the website build, and the prepaid amount is not refunded. Any Setup Fee is earned on signing and is not refundable.</p>'
           : '<p>(b) <strong>By Client, during the initial term.</strong> Client may end this Agreement before the initial term ends on thirty (30) days&rsquo; written notice. Client then pays, as liquidated damages and not as a penalty: (i) all fees accrued through the date it ends, plus (ii) the remaining website build amount under Section '+nComp+'(c), which is '+money(COMPLETE_PLAN.exitPerMonth)+' for each month of the initial term remaining after that date, any part of a month counting as a whole month. Any Setup Fee is earned on signing and is not refundable. The parties agree these amounts are a reasonable estimate of Agency&rsquo;s loss, because Agency built the website at no charge in return for the twelve-month commitment.</p>')
         : waivedSetup>0
-        ? '<p>(b) <strong>By Client, during the initial term.</strong> Client may end this Agreement before the initial term ends on thirty (30) days&rsquo; written notice. Client then pays, as liquidated damages and not as a penalty: (i) all fees accrued through the date it ends, plus (ii) the part of the waived Setup Fee not yet earned, which is one third of '+money(waivedSetup)+' for each month of the initial term remaining after that date, any part of a month counting as a whole month. The parties agree this is a reasonable estimate of Agency&rsquo;s loss, because Agency set up the Campaigns without charging its standard Setup Fee in return for the three-month commitment. After the initial term nothing further is owed for the setup.</p>'
+        ? (setupFreeTerms(cl)
+          ? '<p>(b) <strong>By Client, during the initial term.</strong> Client may end this Agreement before the initial term ends on thirty (30) days&rsquo; written notice. Client then pays, as liquidated damages and not as a penalty: (i) all fees accrued through the date it ends, plus (ii) the standard Setup Fee of '+money(waivedSetup)+', which Agency did not charge at the start. The parties agree this is a reasonable estimate of Agency&rsquo;s loss, because Agency performs the setup work (research, account configuration, the Campaigns, landing pages and tracking) in full at the start, at no charge, in return for the three-month commitment. If this Agreement continues past the initial term, the Setup Fee is never owed.</p>'
+          : '<p>(b) <strong>By Client, during the initial term.</strong> Client may end this Agreement before the initial term ends on thirty (30) days&rsquo; written notice. Client then pays, as liquidated damages and not as a penalty: (i) all fees accrued through the date it ends, plus (ii) the part of the waived Setup Fee not yet earned, which is one third of '+money(waivedSetup)+' for each month of the initial term remaining after that date, any part of a month counting as a whole month. The parties agree this is a reasonable estimate of Agency&rsquo;s loss, because Agency set up the Campaigns without charging its standard Setup Fee in return for the three-month commitment. After the initial term nothing further is owed for the setup.</p>')
         : '<p>(b) <strong>By Client, during the initial term.</strong> Client may end this Agreement before the initial term ends on thirty (30) days&rsquo; written notice, and owes only the fees accrued through the date it ends. <span class="caps">THERE IS NO EARLY-TERMINATION FEE UNDER THIS AGREEMENT.</span> Any Setup Fee is earned on signing and is not refundable.</p>')
      : (introOnly
         ? '<p>(b) <strong>By Client, early.</strong> Client may terminate before the End Date on thirty (30) days&rsquo; written notice, and owes only the fees accrued through the effective termination date. <span class="caps">THERE IS NO EARLY-TERMINATION FEE AND NO RATE CLAWBACK UNDER THIS AGREEMENT.</span> Because Client pays only for results actually delivered during the Initial Term, no discounted rate was given in exchange for the Committed Term and there is nothing to recover.</p>'
@@ -1046,5 +1069,5 @@ const makeContractHTML=(cl,pkg,LOGO)=>{
 // the emails had no idea the question existed, which is how a store client billed per Qualified
 // Sale was emailed an invoice for "Qualified leads".
 module.exports = { makeContractHTML, resultWords, termsVersionOf, TERMS_CURRENT, contractFeatureIds, omittedFeaturesOf, addOnsOf, gbpCareClauses, ADD_ONS,
-  COMPLETE_PLAN, ADS_FIRST_TERM_MONTHS, NOTICE_DAYS, FOUNDING_FREE_DAYS, contractOut, noMinimumTerms, planOf, planFeeOf, planFeeAfterTermOf, planFeeNowOf, foundingFreeMonthOf, minimumOf, rollingTerm, firstTermMonths, completeExitOwed, planPrepayOf, COMPLETE_STORE, isStorePkgId, monthsLeftOf, waivedSetupOf, setupPaybackOwed,
+  agreedSetupOf, defaultSetupOf, setupFreeTerms, COMPLETE_PLAN, ADS_FIRST_TERM_MONTHS, NOTICE_DAYS, FOUNDING_FREE_DAYS, contractOut, noMinimumTerms, planOf, planFeeOf, planFeeAfterTermOf, planFeeNowOf, foundingFreeMonthOf, minimumOf, rollingTerm, firstTermMonths, completeExitOwed, planPrepayOf, COMPLETE_STORE, isStorePkgId, monthsLeftOf, waivedSetupOf, setupPaybackOwed,
   LATE_FEE_DEFAULT, LATE_FEE_MAX, lateFeeSetting, lateFeeFrozen, agreedLateFee, chargedLateFee, feeWords, lateFeeClause };

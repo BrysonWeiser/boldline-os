@@ -85,7 +85,9 @@ for (const [label, cl, pkg] of [
   ok("3 months, then month to month", /Initial Term 3 months, then month to month/.test(t) && /continues month to month on the same terms, with nothing further to sign/.test(t));
   ok("no renewal menu and no holdover", !/renew for a length/.test(t) && !/Holdover/.test(t));
   ok("either side ends it with 30 days' notice", /by thirty \(30\) days' written notice/.test(t));
-  ok("🔴 no early-termination fee", /THERE IS NO EARLY-TERMINATION FEE UNDER THIS AGREEMENT/.test(t) && !/Monthly Minimum for each remaining month/.test(t));
+  // Since v11 (2026-12-22, KB setup-free) setup is free unless they leave in the first 3 months, so the plain "no fee"
+  // wording belongs to a client who PAID their setup.
+  ok("🔴 no early-termination fee (a client who paid setup)", /THERE IS NO EARLY-TERMINATION FEE UNDER THIS AGREEMENT/.test(text(both({ ...base, billingSetup: 1500 })[0])) && !/Monthly Minimum for each remaining month/.test(t));
   ok("nothing is billed in advance and no subscription is authorised", /THERE IS NO RECURRING SUBSCRIPTION/.test(t));
   ok("no Complete section on an ads agreement", !/The Complete Plan/.test(t));
   const st = text(both({ ...base, packageId: "e-growth", billingPerLead: null }, STORE)[0]);
@@ -228,25 +230,52 @@ for (const [label, cl, pkg] of [
 
 // ── 9b. The cancellation fee: pay back the free setup (Bryson, 2026-11-07) ──────────────────────────────
 {
-  const waived = { ...base, billingSetup: 0, contractStart: "2026-11-20" };
+  // The v10 rule (agreements sent before 2026-12-22): a third less for each month they stayed.
+  const waived = { ...base, billingSetup: 0, contractStart: "2026-11-20", contractTermsVersion: 10 };
   eq("the waived setup is the package's standard setup", CS.waivedSetupOf(waived, PKG), 1500);
   eq("🔴 leaving before the ads start pays it all back", CS.setupPaybackOwed(waived, PKG, "2026-11-10"), 1500);
   eq("leaving in the first month pays all three thirds (a month under way counts)", CS.setupPaybackOwed(waived, PKG, "2026-12-10"), 1500);
   eq("one whole month done: two thirds", CS.setupPaybackOwed(waived, PKG, "2026-12-25"), 1000);
   eq("two whole months done: one third", CS.setupPaybackOwed(waived, PKG, "2027-01-25"), 500);
   eq("after the first 3 months: nothing", CS.setupPaybackOwed(waived, PKG, "2027-02-25"), 0);
-  eq("🔴 a client who PAID setup owes nothing extra", CS.setupPaybackOwed({ ...base, contractStart: "2026-11-20" }, PKG, "2026-12-10"), 0);
+  eq("🔴 a client who PAID setup owes nothing extra", CS.setupPaybackOwed({ ...base, billingSetup: 1500, contractStart: "2026-11-20" }, PKG, "2026-12-10"), 0);
   eq("a part-discount pays back only what was waived", CS.waivedSetupOf({ ...base, billingSetup: 1000 }, PKG), 500);
   eq("the website Complete plan pays back the build instead, never the setup too", CS.setupPaybackOwed({ ...waived, plan: "complete" }, PKG, "2026-12-10"), 0);
   eq("a pre-v9 agreement never gains it", CS.setupPaybackOwed({ ...waived, contractTermsVersion: 8 }, PKG, "2026-12-10"), 0);
   const t = text(both(waived)[0]);
   ok("🔴 the agreement states it, with the amount, as liquidated damages", /one third of \$1,500 for each month of the initial term remaining/.test(t) && /as liquidated damages and not as a penalty/.test(t) && /without charging its standard Setup Fee in return for the three-month commitment/.test(t));
   ok("and the key terms flag it beside the waived setup", /Waived \(\$1,500 standard; paid back in part if Client leaves in the first 3 months\)/.test(t));
-  ok("a client who paid setup still reads 'no early-termination fee'", /THERE IS NO EARLY-TERMINATION FEE/.test(text(both(base)[0])));
+  ok("a client who paid setup still reads 'no early-termination fee'", /THERE IS NO EARLY-TERMINATION FEE/.test(text(both({ ...base, billingSetup: 1500 })[0])));
   const sent = { ...waived, docusignSentAt: "2026-11-10T18:00:00Z", contractTermsVersion: 9, contractWaivedSetup: 1500 };
   eq("🔴 frozen at send: a later price-list change can't move it", CS.waivedSetupOf(sent, { ...PKG, setup: 3000 }), 1500);
   ok("the OS stamps it when sending and clears it on replace", /contractWaivedSetup:waivedSetupOf\(client,pkg\),contractLateFee:/.test(S) && /contractWaivedSetup:null/.test(S));
   ok("the OS early-exit card adds it to what is owed", /const owed=completeExitOwed\(client\)\+setupPaybackOwed\(client,pkg\);/.test(S));
+}
+
+// ── 9b-2. v11: SETUP IS FREE, OWED IN FULL ON LEAVING EARLY (Bryson, 2026-12-22, KB setup-free) ──────────────
+{
+  const nu = { ...base, contractStart: "2026-11-20" };   // a new client: nothing typed for setup
+  eq("🔴 a new client's setup is FREE by default", CS.agreedSetupOf(nu, PKG), 0);
+  eq("and the whole standard fee is what they'd owe", CS.waivedSetupOf(nu, PKG), 1500);
+  eq("🔴 leaving in the first month owes the whole fee", CS.setupPaybackOwed(nu, PKG, "2026-12-10"), 1500);
+  eq("🔴 leaving in the third month still owes the whole fee", CS.setupPaybackOwed(nu, PKG, "2027-02-10"), 1500);
+  eq("after the first 3 months: nothing, ever", CS.setupPaybackOwed(nu, PKG, "2027-02-25"), 0);
+  eq("a setup he types on the Billing card still wins", CS.agreedSetupOf({ ...nu, billingSetup: 500 }, PKG), 500);
+  eq("and only the part not charged is owed on leaving", CS.setupPaybackOwed({ ...nu, billingSetup: 500 }, PKG, "2026-12-10"), 1000);
+  eq("🔴 Launch & Hand Off keeps its price (it IS the price)", CS.agreedSetupOf(nu, { id: "h-handoff", pricingModel: "one_time", setup: 1500 }), 1500);
+  eq("🔴 an agreement sent before v11 keeps the setup it was sent with", CS.agreedSetupOf({ ...nu, contractTermsVersion: 10 }, PKG), 1500);
+  eq("an unstamped agreement sent before the change is read as v10", CS.termsVersionOf({ docusignSentAt: "2026-12-20T18:00:00Z" }), 10);
+  eq("a new agreement is v11", CS.termsVersionOf({}), 11);
+  const [a, b] = both(nu);
+  eq("🔴 the OS and the server write the same v11 agreement", a, b);
+  const t = text(a);
+  ok("🔴 the key terms say Free, the standard amount, and when it's due", /One-Time Setup Fee Free \(\$1,500 standard; due in full only if Client ends this Agreement during the Initial Term, Section \d+\(b\)\)/.test(t));
+  ok("🔴 nothing is due before the build", /Where the Key Commercial Terms show the Setup Fee as free, nothing is due before the build/.test(t));
+  ok("🔴 the early-exit clause owes the whole fee, as liquidated damages", /plus \(ii\) the standard Setup Fee of \$1,500, which Agency did not charge at the start/.test(t) && /as liquidated damages and not as a penalty/.test(t) && /If this Agreement continues past the initial term, the Setup Fee is never owed/.test(t));
+  ok("and never the old 'one third' wording", !/one third of/.test(t));
+  ok("the OS shows it as free with the catch", /return "Setup free \(" \+ amt \+ " if they leave early\)";/.test(S) && /stdSetup=defaultSetupOf\(client, pkg\)/.test(S) && /const setup   = agreedSetupOf\(c, p\);/.test(S));
+  ok("🔴 the sales AI quotes setup as free and says the catch", /setup FREE \(standard \$\$\{p\.setup\}, due in full only if they end the agreement in the first 3 months\)/.test(readFileSync(join(ROOT, "netlify/lib/pricing-shared.mjs"), "utf8")));
+  ok("the pricing page says it, catch included", /Setting everything up is free\.<\/b> The one catch: if you stop before those first three months are up, your plan's setup fee is due then/.test(readFileSync(join(ROOT, "marketing-site/pricing/index.html"), "utf8")));
 }
 
 // ── 9c. Complete for online stores ($300 + share of spend, no website, 3 months) ─────────────────────────

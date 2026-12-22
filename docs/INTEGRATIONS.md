@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 296 task-keyed entries under `knowledge/`. They surface automatically via the
+> 297 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**296 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**297 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -927,6 +927,12 @@
 - **[pricing-model](../knowledge/pricing-model.md)** &mdash; &#9989; verified &middot; 2026-08-18  
   SUPERSEDED for new clients by terms v9 (2026-11-07, KB complete-plan - no minimum for anyone). Rewritten 2026-08-18 after Stencil & Thread turned the old model down. There is NO management fee. A package's `price` is a monthly MINIMUM and the performance fee counts toward it — the client pays whichever is HIGHER, never both. Lead gen bills per qualified lead; e-commerce bills 15% of ad spend (12% at the top tier). Ad budget decides the tier ($500-2.5k min $400 / $2.5k-10k min $700 / $10k+ min $1,200). Platform is a choice not a price: Google and Meta are identical at the same tier. Combined unlocks at $5,000/mo of ad budget, which is why there is no combined Launch tier. Hard floor of $500/mo ad budget to be a client at all. 1,140 assertions in tests/verify-packages.mjs.  
   <sub>*task:* quote a price, change package pricing, explain what a client pays, or work out why a bill is what it is &nbsp;|&nbsp; *keywords:* pricing, monthly minimum, greater of, whichever is higher, per-lead fee, ad spend percentage, package price, retainer, management fee, tier, ad budget, MIN_AD_BUDGET, COMBO_MIN_BUDGET, calcMonthlyBill, packageForBudget, pricingModel, adSpendPct, minBudget, combined unlock, Stencil, setup fee, e-commerce pricing, ROAS bonus</sub>
+
+## Pricing + agreement
+
+- **[setup-free](../knowledge/setup-free.md)** &mdash; &#9989; verified &middot; 2026-12-22  
+  Since terms v11 (2026-12-22, Bryson "lets make it free but make that if they leave early then they pay that fee") a NEW client's setup on any managed plan (Ads, Combined, stores, store Complete) is FREE up front, and the package's full standard setup is owed only if THEY end the agreement before the first 3 months are up. Never owed after month 3. Launch & Hand Off keeps its $1,500 (it is the whole price). Older agreements keep the setup they were sent with.  
+  <sub>*task:* change how the setup fee works, charge or waive setup, or bill a client who leaves in the first 3 months &nbsp;|&nbsp; *keywords:* setup fee, free setup, setup waived, leave early, cancellation fee, early termination, terms v11, agreedSetupOf, setupPaybackOwed, charge-etf</sub>
 
 ## Prospects
 

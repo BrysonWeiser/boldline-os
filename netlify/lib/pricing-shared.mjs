@@ -195,17 +195,17 @@ THE COMPLETE PLAN, for a business that wants BoldLine to handle ALL its marketin
 - OPTION, pay the first year up front: $${COMPLETE_PLAN.prepayYear.toLocaleString("en-US")} once instead of 12 x $${COMPLETE_PLAN.monthly} (saves $${(COMPLETE_PLAN.monthly * 12 - COMPLETE_PLAN.prepayYear).toLocaleString("en-US")}). Lead fees are still billed monthly. Not refunded if they leave early, and nothing more is owed for the build. Suggest it only to an established business with cash on hand, as a closer; most small owners will pay monthly.
 - Never quote a total "value" figure. If asked what it is worth, list the parts and their normal prices.
 FOR AN ONLINE STORE there is a store version: $${COMPLETE_STORE.monthly} a month plus their share of ad spend (15%, 12% at $10,000+), with the ads, shop landing pages, emails that bring past buyers back, and Google profile care if they have a location customers visit. No website (BoldLine does not build online stores), so 3 months, then month to month.
-LEAVING EARLY on Ads or the store version: in the first 3 months they pay back the setup fee that was waived, less a third for each month they stayed. If they paid their setup, nothing extra. Only mention it if asked.
+SETUP IS FREE on Ads and the store version (Bryson, 2026-12-22): nothing up front. The one catch, said plainly every time you say setup is free: if THEY end the agreement during the first 3 months, the plan's standard setup fee is due in full then. After the first 3 months it is never owed.
 WHEN TO RECOMMEND COMPLETE: they need ads AND their website is weak, missing or not built to convert, or they want one team and one bill for everything. Recommend plain ADS when their website is genuinely good and they only need more leads. Recommend WEBSITE alone only when they cannot fund $${MIN_AD_BUDGET}/mo of ad spend but their site is the bigger problem.
 `;
 
 export const packagesPromptBlock = (leadFee) =>
   PACKAGES.map((p) =>
     p.pricingModel === "one_time"
-      ? `- ${p.id} — "${p.name}" (${p.platform}): $${p.setup} ONCE and nothing after that. No monthly fee, no per-lead fee, no contract term. BoldLine builds the campaign and the landing page in the client's own account, runs two optimization passes over the first 30 days, hands over a written playbook and a training call, and then it is entirely theirs to run. This is the option for a business below the $${MIN_AD_BUDGET}/mo ad-budget floor, or one that wants the build without the monthly. If they move onto a managed plan within 6 months, the managed setup fee is waived because they already paid for the build.`
+      ? `- ${p.id} — "${p.name}" (${p.platform}): $${p.setup} ONCE and nothing after that. No monthly fee, no per-lead fee, no contract term. BoldLine builds the campaign and the landing page in the client's own account, runs two optimization passes over the first 30 days, hands over a written playbook and a training call, and then it is entirely theirs to run. This is the option for a business below the $${MIN_AD_BUDGET}/mo ad-budget floor, or one that wants the build without the monthly.`
       // 🔴 Since 2026-11-07 (KB complete-plan) there is NO monthly minimum for anyone. A model told "$400/mo
       // minimum" would quote it on a live call, against the agreement the client then signs.
-      : `- ${p.id} — "${p.name}" (${p.platform}): $${p.setup} one-time setup, then NO monthly fee: ${
+      : `- ${p.id} — "${p.name}" (${p.platform}): setup FREE (standard $${p.setup}, due in full only if they end the agreement in the first 3 months), and NO monthly fee: ${
           p.leadFee ? `$${leadFee} per qualified lead, and nothing in a month with no leads` : `${p.adSpendPct}% of that month's ad spend, no minimum`
         }. 3 months to start, then month to month. Client ad budget: ${p.adSpend} (the budget decides the tier).`
   ).join("\n");

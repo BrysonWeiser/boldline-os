@@ -61,8 +61,8 @@ for (const [side, make] of [["server", (c) => CS.makeContractHTML(c, PKG, "")], 
   ok(`${side}: an envelope sent before the cutover keeps the old wording`, OLD.test(make({ id: "n3", name: "N", packageId: "g-growth", docusignSentAt: "2026-12-10T18:00:00Z" })));
   ok(`${side}: one sent after it gets the new wording`, NEW.test(make({ id: "n4", name: "N", packageId: "g-growth", docusignSentAt: "2026-12-15T18:00:00Z" })));
 }
-ok("the OS renews onto v10", /const CONTRACT_TERMS_VERSION = 10\b/.test(os) || /CONTRACT_TERMS_VERSION\s*=\s*10\b/.test(os));
-ok("server and OS agree on the current terms", CS.TERMS_CURRENT === 10 && browserContract.termsVersionOf({}) === 10);
+ok("the OS renews onto v10 or later", Number((os.match(/const CONTRACT_TERMS_VERSION = (\d+);/) || [])[1]) >= 10);
+ok("server and OS agree on the current terms (v10 or later)", CS.TERMS_CURRENT >= 10 && browserContract.termsVersionOf({}) === CS.TERMS_CURRENT);
 for (const [s, f] of [["2026-12-13T20:00:00Z", 9], ["2026-12-14T03:00:00Z", 10]]) {
   ok(`server and OS agree a send on ${s} is v${f}`, CS.termsVersionOf({ docusignSentAt: s }) === f && browserContract.termsVersionOf({ docusignSentAt: s }) === f);
 }
