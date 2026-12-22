@@ -2,9 +2,9 @@
 name: brand-kit
 topic: My Businesses
 task: set a business's exact brand colours (typed, picked, or read from an uploaded file such as a brand guide PDF, logo or picture), fonts, logo, photos and video from the OS; make the website, landing page and emails use them
-keywords: [brand kit, brand colours, brand colors, hex, rgb, brand guide, pdf, logo upload, svg colours, palette, photos, video, media library, upload, brandKit, brandColor, bkParseColor, bkPalette, bkUpload, BrandKitCard, read-brand, brand-kit.mjs]
+keywords: [brand pack, zip upload, one big file, everything at once, font files, @font-face, fontFiles, bkUnzip, bkSortPack, verify-brand-pack, brand kit, brand colours, brand colors, hex, rgb, brand guide, pdf, logo upload, svg colours, palette, photos, video, media library, upload, brandKit, brandColor, bkParseColor, bkPalette, bkUpload, BrandKitCard, read-brand, brand-kit.mjs]
 status: verified
-summary: 2026-10-09: now also on every CLIENT's Assets tab (read-brand works for any client). 2026-10-09 update: fonts, second and accent colours, and before-and-after sliders are now LIVE on the website and landing page. Bryson, 2026-10-09 - "i need a way to import my businesses or other businesses brand colors not by seeing their website but by being able to upload a file and or type in the actual colors as well as uploading images videos etc like how they would if they were an ad client for their landing page" and "work only on the my business part first ... then we will go to clients side". Built a Brand kit card on an owned business's Overview tab - main/second/accent colours (typed in any common form, colour picker, or tapped from colours found in a file), fonts, logo upload, photos and video upload into the same media library an ad client's portal uses. Files - an SVG's own colours, a picture's exact main colours sampled in the browser, a PDF brand guide (or picture) read by the AI for printed HEX codes and named fonts. Saving makes the main colour win on the website, landing page and emails. Clients' side is next.
+summary: 2026-12-22: "Everything at once" - drop a brand folder, a .zip or many files on the Brand kit card; the OS sorts logo/photos/videos/font files/brand-guide PDF/colour codes, shows what it found, adds on one press; uploaded font FILES now load on the website and landing page (@font-face). 2026-10-09: now also on every CLIENT's Assets tab (read-brand works for any client). 2026-10-09 update: fonts, second and accent colours, and before-and-after sliders are now LIVE on the website and landing page. Bryson, 2026-10-09 - "i need a way to import my businesses or other businesses brand colors not by seeing their website but by being able to upload a file and or type in the actual colors as well as uploading images videos etc like how they would if they were an ad client for their landing page" and "work only on the my business part first ... then we will go to clients side". Built a Brand kit card on an owned business's Overview tab - main/second/accent colours (typed in any common form, colour picker, or tapped from colours found in a file), fonts, logo upload, photos and video upload into the same media library an ad client's portal uses. Files - an SVG's own colours, a picture's exact main colours sampled in the browser, a PDF brand guide (or picture) read by the AI for printed HEX codes and named fonts. Saving makes the main colour win on the website, landing page and emails. Clients' side is next.
 verified: 2026-10-09
 ---
 
@@ -139,3 +139,44 @@ pitch previews (KB demo-sites) DROPPED the client's Brand kit, typed colour and 
   handler always saw zero files and returned quietly. Single-file buttons (logo, brand file) were fine because they
   took `files[0]` out before clearing. Fix: copy first, `[...(e.target.files||[])]`. Proven in Chromium (old 0, fixed 1)
   and pinned in `verify-brand-kit`. General rule: never hold `input.files` past a reset of that input.
+
+## 2026-12-22: Everything at once (one file for the whole brand)
+Bryson: "for the my business section in the os we made a way to upload brand colors but I also want a way to quickly
+upload images fonts etc. from one big file". Built on the Brand kit card (so it is on his businesses' Overview tab AND
+every client's Assets tab), at the top under "Everything at once".
+- **In:** drop a folder (walked through subfolders, up to 2000 files), drop or pick a `.zip`, or pick many files at
+  once. A zip is opened IN THE BROWSER with no library: `bkUnzip` reads the central directory at the end of the file
+  and unpacks one entry at a time with the browser's `DecompressionStream("deflate-raw")`, so Mac zips (sizes only in
+  the data descriptor) work. Not supported: ZIP64 (over 4 GB) and encrypted entries (listed as left out).
+- **Sorting (`bkSortPack`):** a picture or SVG with logo/wordmark/brandmark in its path is a logo candidate; the MAIN
+  one wins (SVG > PNG, minus 6 for white/reversed/mono/icon/favicon/social, plus 1 for primary/main/full/colour);
+  the rest are listed as "another version of the logo". Other SVGs are icons (left out). Pictures = photos (max 40),
+  mp4/mov/m4v/webm = videos (max 6, under 50 MB). The PDF whose name says guide/brand/style/identity is read by the
+  AI ("read-brand", uploaded to brand-file, never the library). Hex/rgb codes in txt/md/css/json/csv are colours.
+  HEIC is left out with "save it as a JPG". `__MACOSX`, dotfiles, Thumbs.db ignored. **Every unused file is listed
+  with its reason** ("N files left out").
+- **Fonts:** `bkFontInfo` reads family + weight from inside TTF/OTF/WOFF (name table 16/1, OS/2 usWeightClass,
+  fsSelection italic bit; WOFF tables unpacked with `DecompressionStream("deflate")`; an `fvar` table means a
+  variable font = weight "100 900"). WOFF2 is Brotli, so it is read from the FILE NAME (`bkFontFromName`,
+  "OpenSans-SemiBoldItalic" = Open Sans 600 italic). `bkPickFonts`: two typefaces at most, italics never, up to 4
+  weights each in the best format (woff2 > woff > otf > ttf). A name with display/heading/title/poster/script goes on
+  headings; otherwise body text is the fuller family with a regular weight and a bold-only family is the heading
+  face (first build put Oswald on body text; fixed). He can Swap them.
+- **Shown first, added on one press:** a panel with a checkbox per part (logo, photos with the "Photos of" picker,
+  videos, fonts with Swap, up to 3 colours labelled Main/Second/Accent) then "Add all of it". Reading adds NOTHING
+  (pinned). On add: logo/photos/videos go to the library; font files upload to `<id>/font/` with confirm:false (never
+  the library) and their public address is the signed upload URL with `/object/upload/sign/` changed to
+  `/object/public/` and the token cut off (bkUpload now returns `publicUrl` for confirm:false uploads). The kit is
+  then saved straight away: colours replace the current ones, font names set, `brandKit.fontFiles`
+  [{family, weight, url, name}] (max 12; files of other families kept).
+- **Pages:** `brandFonts()` (brand-style.mjs) now returns `faces`: an @font-face per uploaded file for the chosen
+  heading/body font, and Google Fonts is only asked for a font WITHOUT files. Website (`fontFaces` in typeOf, site-
+  render head) and landing page (`BF.faces`) put it in a `<style>`. Only https addresses ending in a font extension
+  and plain weights reach the page.
+- **Saving elsewhere keeps the files:** the OS "Save the brand kit" and the portal's `applyBrandKit` now spread the
+  existing brandKit first.
+- `tests/verify-brand-pack.mjs` (67 checks; builds real zips, regular and Mac-style, and real TTF/WOFF bytes) plus 12
+  deliberate breaks, all caught. Driven in a real browser at 1280 and 390 with a real zip: no errors, no sideways
+  scroll, kit + library + font files saved.
+- Font licences: a paid font (Gotham etc.) may need a web licence to be put on a website. Not enforced; worth a word
+  to the client if a pack has paid fonts.

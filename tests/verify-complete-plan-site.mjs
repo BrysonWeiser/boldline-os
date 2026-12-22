@@ -99,7 +99,8 @@ ok("llms.txt describes the new pricing", /no monthly fee/i.test(LLMS) && LLMS.in
 
 // ── The founding banners advertise the FREE SETUP ONLY (Bryson, 2026-11-09): the free first month of lead fees is a closer for calls ────────
 const WORD = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][FOUNDING_CLIENT_COUNT];
-for (const [name, src] of [["home", readPage("index.html")], ["get-started", GS]]) {
+// Bryson took the banner off the website 2026-12-22 (KB founding-offer); these checks apply only while one is there.
+for (const [name, src] of [["home", readPage("index.html")], ["get-started", GS]].filter(([, src]) => /data-founding/.test(src))) {
   const banner = (src.match(/<div hidden data-founding[\s\S]*?<\/div>/) || [""])[0];
   ok(`${name}: the founding banner offers the free setup`, new RegExp(`first ${WORD} clients it is free\\.`).test(banner), banner.slice(0, 160));
   ok(`🔴 ${name}: and does NOT advertise the free first month (a call-only closer)`, !/first month/i.test(text(banner)));

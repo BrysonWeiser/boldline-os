@@ -30,6 +30,10 @@ const ok = (name, cond, why = "") => { if (cond) pass++; else { fail++; console.
 const block = foundingTermsBlock(true);
 const SITEFN = readFileSync(join(ROOT, "marketing-site/netlify/functions/founding-status.mjs"), "utf8");
 const GS = readFileSync(join(ROOT, "marketing-site/get-started/index.html"), "utf8");
+// Bryson, 2026-12-22: "on the website lets get rid of the founding offer". The banner came off both pages; the offer
+// itself (Deal Prep, the count, the alert) is untouched. While the site is silent the banner checks below are skipped,
+// and one check makes sure the site is silent EVERYWHERE rather than half removed. KB founding-offer.
+const SITE_SILENT = !/data-founding/.test(SITE) && !/data-founding/.test(GS);
 
 ok("Deal Prep imports the founding terms at all", /foundingTermsBlock/.test(DEAL),
   "a briefing that does not know about the offer quotes the standard prices");
@@ -78,7 +82,8 @@ ok("the standing pricing sentence warns the model it is overridden",
   // can land, which means it would just as happily have passed a site promising three places
   // while the code granted five. The count is the source; the banner is checked against it.
   const WORD = ["zero","one","two","three","four","five","six","seven","eight","nine","ten"][FOUNDING_CLIENT_COUNT] || String(FOUNDING_CLIENT_COUNT);
-  ok("the marketing site still carries the matching founding banner",
+  if (SITE_SILENT) ok("the website stays silent about the offer on every page (taken off 2026-12-22)", !/Founding client offer|clients it is free/i.test(SITE + GS));
+  else ok("the marketing site still carries the matching founding banner",
     /Founding client offer/i.test(SITE) && new RegExp(`first ${WORD} clients it is free`, "i").test(SITE),
     "if the site and the call disagree about the offer, the prospect believes neither");
 }
@@ -192,7 +197,8 @@ ok("the standard package prices are still there for when the offer ends",
     countFoundingClients([{ demo: true, contractSigned: true }, { internal: true, contractStatus: "active" }]) === 0,
     "the demo exists so empty screens look alive; letting it eat a founding place would be absurd");
 
-  // The website banner.
+  // The website banner (only while there is one: Bryson took it off the site 2026-12-22).
+  if (!SITE_SILENT) {
   ok("both marketing pages hide the banner until told otherwise",
     /<div hidden data-founding/.test(SITE) && /<div hidden data-founding/.test(GS),
     "a banner that is visible by default is one that keeps advertising a spent offer");
@@ -201,6 +207,7 @@ ok("the standard package prices are still there for when the offer ends",
   ok("🔴 it is only revealed on an explicit yes",
     /d\.active===true/.test(SITE) && /d\.active===true/.test(GS),
     "anything looser turns a failed fetch into a live offer");
+  }
   ok("🔴 the endpoint fails CLOSED, not open",
     /active: false, reason: "unconfigured"/.test(SITEFN) && /active: false, reason: "error"/.test(SITEFN),
     "an error is not evidence the offer is open");

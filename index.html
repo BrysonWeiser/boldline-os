@@ -11091,7 +11091,8 @@ const bkUpload = async (client, file0, category, { confirm = true, subject = "" 
   if (!sign || !sign.ok) throw new Error((sign && sign.error) || "Could not start the upload.");
   const put = await fetch(sign.signedUrl, { method:"PUT", headers:{ "Content-Type": file.type || "application/octet-stream" }, body: file });
   if (!put.ok) throw new Error("The upload was refused. Files must be under 50 MB.");
-  if (!confirm) return { path: sign.path };
+  // An upload kept out of the library (a brand guide, a font file) still has a public address: the signed one, minus the signing.
+  if (!confirm) return { path: sign.path, publicUrl: String(sign.signedUrl || "").replace("/object/upload/sign/", "/object/public/").split("?")[0] };
   let w, h;
   if (/^image\//.test(file.type)) { try { const bm = await createImageBitmap(file); w = bm.width; h = bm.height; } catch(e){} }
   const conf = await fetch(`/.netlify/functions/media?action=confirm&token=${tok}`, { method:"POST", headers:{ "Content-Type":"application/json" },
@@ -11099,6 +11100,190 @@ const bkUpload = async (client, file0, category, { confirm = true, subject = "" 
   if (!conf || !conf.ok) throw new Error((conf && conf.error) || "It uploaded but could not be saved.");
   return { path: sign.path, mediaLibrary: conf.mediaLibrary, url: ((conf.mediaLibrary || []).find((m) => m.path === sign.path) || {}).url || "" };
 };
+// ─── THE WHOLE BRAND FROM ONE FILE (Bryson, 2026-12-22: "I also want a way to quickly upload images fonts etc. from one
+// big file"). A .zip of their brand folder, a folder dropped in, or a pile of files picked at once is opened in the
+// browser, sorted (the logo, photos, videos, font files, the brand guide PDF, colours written in text files), shown
+// to him, and only then added with one press. Nothing is added while it is being read; the brand guide is uploaded to
+// the brand-file folder (never the library) so the AI can read its colours, the same as "Get colours from a file".
+// tests/verify-brand-pack.mjs runs everything between the markers. KB brand-kit.
+// BRAND-PACK-START
+const BK_EXT = { image: /\.(jpe?g|png|webp|gif|avif)$/i, svg: /\.svg$/i, video: /\.(mp4|mov|m4v|webm)$/i, pdf: /\.pdf$/i, font: /\.(woff2|woff|ttf|otf)$/i, text: /\.(txt|md|css|scss|json|csv)$/i, zip: /\.zip$/i, heic: /\.(heic|heif)$/i };
+const BK_MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", avif: "image/avif", svg: "image/svg+xml", mp4: "video/mp4", mov: "video/quicktime", m4v: "video/mp4", webm: "video/webm", pdf: "application/pdf", woff2: "font/woff2", woff: "font/woff", ttf: "font/ttf", otf: "font/otf", txt: "text/plain", md: "text/plain", css: "text/css", scss: "text/plain", json: "application/json", csv: "text/csv" };
+const bkExt = (name) => (String(name || "").toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || "";
+const bkMime = (name) => BK_MIME[bkExt(name)] || "application/octet-stream";
+const bkBase = (p) => String(p || "").replace(/\\/g, "/").split("/").pop();
+// A typeface name the website will accept: letters, digits and spaces, starting with a letter.
+const bkFamily = (s) => { const t = String(s || "").replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40); return /^[A-Za-z]/.test(t) ? t : ""; };
+
+// Opens a .zip with nothing added to the OS: the list at the end of the file says where each file sits, and the
+// browser's own DecompressionStream unpacks one only when it is asked for, so a big zip costs nothing to look at.
+async function bkUnzip(file) {
+  const size = file.size, tailLen = Math.min(size, 65557);
+  const tail = new DataView(await file.slice(size - tailLen).arrayBuffer());
+  let eocd = -1;
+  for (let i = tailLen - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error(`${file.name || "That file"} isn't a zip that can be opened. Try zipping the folder again.`);
+  const count = tail.getUint16(eocd + 10, true), cdSize = tail.getUint32(eocd + 12, true), cdOff = tail.getUint32(eocd + 16, true);
+  if (cdOff === 0xFFFFFFFF || count === 0xFFFF) throw new Error("That zip is too big to open here. Split it into a few smaller zips.");
+  const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
+  const dec = new TextDecoder(), out = [];
+  let p = 0;
+  for (let n = 0; n < count && p + 46 <= cd.byteLength; n++) {
+    if (cd.getUint32(p, true) !== 0x02014b50) break;
+    const flags = cd.getUint16(p + 8, true), method = cd.getUint16(p + 10, true), comp = cd.getUint32(p + 20, true), usize = cd.getUint32(p + 24, true);
+    const nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), cl = cd.getUint16(p + 32, true), local = cd.getUint32(p + 42, true);
+    const path = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nl)).replace(/\\/g, "/");
+    p += 46 + nl + xl + cl;
+    if (path.endsWith("/")) continue;
+    out.push({ path, size: usize, locked: !!(flags & 1), get: async () => {
+      const lh = new DataView(await file.slice(local, local + 30).arrayBuffer());
+      const start = local + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+      const raw = file.slice(start, start + comp);
+      let blob;
+      if (method === 0) blob = raw;
+      else if (method === 8) {
+        if (typeof DecompressionStream === "undefined") throw new Error("this browser can't open zips; update it or pick the files instead");
+        blob = await new Response(raw.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
+      } else throw new Error("it's packed in a way the browser can't open");
+      return new File([blob], bkBase(path), { type: bkMime(path) });
+    } });
+  }
+  return out;
+}
+
+// What a font file is: its family and weight from inside the file (TTF, OTF and WOFF), else from its name
+// ("OpenSans-SemiBold.woff2" is Open Sans 600). A variable font covers every weight.
+const BK_WEIGHTS = [["thin|hairline", 100], ["extra ?light|ultra ?light", 200], ["semi ?bold|demi ?bold", 600], ["extra ?bold|ultra ?bold", 800], ["light", 300], ["medium", 500], ["black|heavy", 900], ["bold", 700], ["regular|book|normal|roman", 400]];
+function bkFontFromName(filename) {
+  const stem = bkBase(filename).replace(/\.[a-z0-9]+$/i, "");
+  const variable = /variable|\[[^\]]*\]/i.test(stem);
+  const clean = stem.replace(/\[[^\]]*\]/g, "").replace(/[-_ ]?variable\s*font.*$/i, "").replace(/[-_ ]?variable.*$/i, "");
+  const parts = clean.split(/[-_]/).filter(Boolean);
+  const camel = (t) => String(t || "").replace(/([a-z])([A-Z])/g, "$1 $2");
+  const rest = camel(parts.slice(1).join(" "));
+  let weight = 400;
+  for (const [re, w] of BK_WEIGHTS) if (new RegExp(`\\b(${re})`, "i").test(rest)) { weight = w; break; }
+  return { family: bkFamily(camel(parts[0])), weight: variable ? "100 900" : weight, italic: /italic|oblique/i.test(stem) };
+}
+async function bkFontInfo(file) {
+  const guess = bkFontFromName(file.name);
+  try {
+    const buf = await file.arrayBuffer(), dv = new DataView(buf), sig = dv.getUint32(0), tables = {};
+    let woff = false;
+    if (sig === 0x774F4646) { woff = true; const n = dv.getUint16(12); for (let i = 0; i < n; i++) { const o = 44 + i * 20; tables[dv.getUint32(o)] = { off: dv.getUint32(o + 4), len: dv.getUint32(o + 8), orig: dv.getUint32(o + 12) }; } }
+    else if (sig === 0x00010000 || sig === 0x4F54544F || sig === 0x74727565) { const n = dv.getUint16(4); for (let i = 0; i < n; i++) { const o = 12 + i * 16; tables[dv.getUint32(o)] = { off: dv.getUint32(o + 8), len: dv.getUint32(o + 12), orig: dv.getUint32(o + 12) }; } }
+    else return guess;   // WOFF2 is packed with Brotli, which browsers can't unpack by hand: its name says what it is
+    const table = async (tag) => {
+      const t = tables[tag]; if (!t) return null;
+      const raw = buf.slice(t.off, t.off + t.len);
+      if (woff && t.len < t.orig) return new DataView(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+      return new DataView(raw);
+    };
+    const nm = await table(0x6E616D65), pick = {};
+    if (nm) {
+      const cnt = nm.getUint16(2), so = nm.getUint16(4);
+      for (let i = 0; i < cnt; i++) {
+        const r = 6 + i * 12, plat = nm.getUint16(r), lang = nm.getUint16(r + 4), id = nm.getUint16(r + 6), len = nm.getUint16(r + 8), off = nm.getUint16(r + 10);
+        if (![1, 2, 16, 17].includes(id) || ![0, 1, 3].includes(plat)) continue;
+        const b = new Uint8Array(nm.buffer, nm.byteOffset + so + off, len);
+        let s = "";
+        if (plat === 1) s = String.fromCharCode(...b); else for (let j = 0; j + 1 < b.length; j += 2) s += String.fromCharCode((b[j] << 8) | b[j + 1]);
+        const score = plat === 3 && lang === 0x409 ? 3 : plat === 3 ? 2 : 1;
+        if (!pick[id] || score > pick[id].score) pick[id] = { s, score };
+      }
+    }
+    const os2 = await table(0x4F532F32);
+    const w = os2 && os2.byteLength >= 6 ? os2.getUint16(4) : 0, it = os2 && os2.byteLength >= 64 ? !!(os2.getUint16(62) & 1) : false;
+    const sub = (pick[17] || pick[2] || {}).s || "";
+    return { family: bkFamily((pick[16] || pick[1] || {}).s) || guess.family, weight: tables[0x66766172] ? "100 900" : w >= 100 && w <= 900 ? Math.round(w / 100) * 100 : guess.weight, italic: it || /italic|oblique/i.test(sub) || guess.italic };
+  } catch (e) { return guess; }
+}
+// Two typefaces at most: one for headings, one for body text, each with up to four weights (the best format of each).
+function bkPickFonts(infos) {
+  const rank = (x) => ({ woff2: 0, woff: 1, otf: 2, ttf: 3 })[x] ?? 4, fam = new Map();
+  for (const f of infos) { if (f.italic || !f.family) continue; if (!fam.has(f.family)) fam.set(f.family, []); fam.get(f.family).push(f); }
+  const all = [...fam.entries()].map(([family, list]) => {
+    const byW = new Map();
+    for (const f of [...list].sort((a, b) => rank(a.ext) - rank(b.ext))) if (!byW.has(String(f.weight))) byW.set(String(f.weight), f);
+    const files = [...byW.values()].sort((a, b) => Math.abs(parseInt(a.weight, 10) - 550) - Math.abs(parseInt(b.weight, 10) - 550)).slice(0, 4);
+    return { family, files, n: byW.size };
+  });
+  if (!all.length) return { heading: "", body: "", families: [] };
+  const disp = all.find((b) => /display|heading|headline|title|poster|script/i.test(b.family));
+  // Body text is the fuller family with a regular weight; a family that only comes in bold is a heading face.
+  const bodyScore = (b) => b.n + (b.files.some((f) => /^(400|100 900)$/.test(String(f.weight))) ? 1 : 0) - (b.files.every((f) => parseInt(f.weight, 10) >= 600) ? 2 : 0);
+  const body = all.filter((b) => b !== disp).sort((a, b) => bodyScore(b) - bodyScore(a))[0] || all[0];
+  const heading = disp || all.find((b) => b !== body) || body;
+  return { heading: heading.family, body: body.family, families: [...new Set([heading, body])] };
+}
+// Colours someone wrote down: hex codes and rgb() in a text, CSS or JSON file, in the order they appear.
+function bkTextColors(text) {
+  const seen = new Set(), out = [];
+  for (const m of String(text || "").match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|rgba?\([^)]{5,40}\)/gi) || []) { const c = bkParseColor(m); if (c && !seen.has(c)) { seen.add(c); out.push(c); } }
+  return out.slice(0, 10);
+}
+// Sorts what was dropped in. Every file it won't use is listed with the reason, so nothing vanishes silently.
+const BK_LOGO = /logo|wordmark|brandmark|logomark/i;
+const BK_LOGO_ALT = /white|revers|knock ?out|inverse|negative|mono|favicon|icon|social|avatar|profile|small|watermark|stamp/i;
+const BK_MAX_PHOTOS = 40, BK_MAX_VIDEOS = 6;
+function bkSortPack(entries) {
+  const plan = { logo: null, photos: [], videos: [], pdf: null, fonts: [], texts: [], skipped: [] };
+  const skip = (e, why) => plan.skipped.push({ name: e.path, why });
+  const logos = [], pdfs = [];
+  for (const e of entries) {
+    const path = String(e.path || "").replace(/\\/g, "/"), base = bkBase(path);
+    if (!base || base.startsWith(".") || /(^|\/)__MACOSX\//.test(path) || /^(thumbs\.db|desktop\.ini)$/i.test(base)) continue;
+    if (e.locked) { skip(e, "it's password protected"); continue; }
+    if (BK_EXT.heic.test(base)) { skip(e, "an iPhone HEIC photo websites can't show; save it as a JPG"); continue; }
+    if (BK_EXT.zip.test(base)) { skip(e, "a zip inside the zip; open it and add its files"); continue; }
+    if ((BK_EXT.image.test(base) || BK_EXT.svg.test(base)) && BK_LOGO.test(path)) { logos.push(e); continue; }
+    if (BK_EXT.svg.test(base)) { skip(e, "an SVG that isn't the logo (usually an icon)"); continue; }
+    if (BK_EXT.image.test(base)) { plan.photos.push(e); continue; }
+    if (BK_EXT.video.test(base)) { if (e.size > 50e6) skip(e, "over 50 MB, the most one video can be"); else plan.videos.push(e); continue; }
+    if (BK_EXT.pdf.test(base)) { pdfs.push(e); continue; }
+    if (BK_EXT.font.test(base)) { plan.fonts.push(e); continue; }
+    if (BK_EXT.text.test(base) && e.size < 300e3) { plan.texts.push(e); continue; }
+    skip(e, "not a kind of file the brand kit uses");
+  }
+  const score = (e) => { const b = bkBase(e.path); return (BK_EXT.svg.test(b) ? 4 : /\.png$/i.test(b) ? 3 : 1) - (BK_LOGO_ALT.test(e.path) ? 6 : 0) + (/primary|main|full|colou?r/i.test(b) ? 1 : 0); };
+  logos.sort((a, b) => score(b) - score(a) || a.path.length - b.path.length);
+  plan.logo = logos[0] || null;
+  logos.slice(1).forEach((e) => skip(e, "another version of the logo (the main one is used)"));
+  const guide = (e) => (/guide|brand|style|identity/i.test(e.path) ? 1 : 0);
+  pdfs.sort((a, b) => guide(b) - guide(a));
+  plan.pdf = pdfs[0] || null;
+  pdfs.slice(1).forEach((e) => skip(e, "another PDF (only the brand guide is read)"));
+  plan.photos.slice(BK_MAX_PHOTOS).forEach((e) => skip(e, `past the ${BK_MAX_PHOTOS} photos one upload adds`)); plan.photos = plan.photos.slice(0, BK_MAX_PHOTOS);
+  plan.videos.slice(BK_MAX_VIDEOS).forEach((e) => skip(e, `past the ${BK_MAX_VIDEOS} videos one upload adds`)); plan.videos = plan.videos.slice(0, BK_MAX_VIDEOS);
+  return plan;
+}
+// A folder dragged in from the computer, walked through every subfolder (up to 2000 files).
+async function bkDropFiles(dt) {
+  const entries = [...((dt && dt.items) || [])].map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)).filter(Boolean);
+  const loose = [...((dt && dt.files) || [])];
+  if (!entries.length) return loose.map((f) => ({ path: f.name, size: f.size, file: f, get: async () => f }));
+  const out = [];
+  const walk = async (en, pre) => {
+    if (out.length >= 2000) return;
+    if (en.isFile) { const f = await new Promise((res, rej) => en.file(res, rej)); out.push({ path: pre + f.name, size: f.size, file: f, get: async () => f }); return; }
+    if (en.isDirectory) { const r = en.createReader(); let batch; do { batch = await new Promise((res, rej) => r.readEntries(res, rej)); for (const c of batch) await walk(c, pre + en.name + "/"); } while (batch.length && out.length < 2000); }
+  };
+  for (const en of entries) await walk(en, "");
+  return out;
+}
+// Picked or dropped files become one list; each .zip among them is opened in place.
+async function bkPackEntries(items) {
+  const out = [];
+  for (const it of items) {
+    const f = it.file || (it instanceof Blob ? it : null);
+    const name = it.path || (f && f.name) || "";
+    if (f && (BK_EXT.zip.test(name) || /zip/.test(f.type || ""))) out.push(...(await bkUnzip(f)).map((e) => ({ ...e, path: name.includes("/") ? name.replace(/[^/]*$/, "") + e.path : e.path })));
+    else if (f) out.push({ path: name, size: f.size, get: async () => f });
+    else out.push(it);
+  }
+  return out;
+}
+// BRAND-PACK-END
 // A LOGO IS JUST THE LOGO, NEVER A BOX (Bryson, 2026-12-07; KB logo-cutout). A copy of netlify/lib/logo-cutout.mjs between
 // the same markers (the portal runs the same text); tests/verify-logo-cutout.mjs checks they are identical.
 // LOGO-CUTOUT-MIRROR-START
@@ -11241,7 +11426,7 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
   const save = () => {
     if (bad.length) { say("kit","Fix the colour codes in red first (like #1D4ED8).",false); return; }
     const primary = bkParseColor(kit.primary), font = (f) => String(f||"").replace(/[^A-Za-z0-9 \-']/g,"").trim().slice(0,60);
-    const brandKit = { primary, secondary: bkParseColor(kit.secondary), accent: bkParseColor(kit.accent), headingFont: font(kit.headingFont), bodyFont: font(kit.bodyFont), updatedAt: new Date().toISOString() };
+    const brandKit = { ...(client.brandKit || {}), primary, secondary: bkParseColor(kit.secondary), accent: bkParseColor(kit.accent), headingFont: font(kit.headingFont), bodyFont: font(kit.bodyFont), updatedAt: new Date().toISOString() };
     const next = { ...client, brandKit, brand: { ...br, ...(primary ? { color: primary } : {}) }, ...(primary ? { brandColor: primary } : {}) };
     if (primary && client.website && typeof client.website === "object") next.website = { ...client.website, brandColor: primary };
     onUpdate(next); setKit(k=>({...k,...brandKit})); say("kit", primary ? "Saved. The website, landing page and emails now use these colours." : "Saved.", true);
@@ -11300,6 +11485,72 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
   const uploadMedia = async (files) => { const list = [...(files||[])]; if(!list.length) return; let latest = null, n = 0;
     for (const f of list) { setBusy(`media ${n+1}/${list.length}`); try { const r = await bkUpload(client, f, /^video\//.test(f.type) ? "video" : "photo", { subject: upSubject }); latest = r.mediaLibrary || latest; n++; } catch(e){ say("media", `${f.name}: ${e.message}`, false); } }
     setBusy(""); if (latest) { onUpdate({...client, mediaLibrary: latest}); say("media", `${n} file${n===1?"":"s"} added.`, true); } };
+  // ── The whole brand from one file (KB brand-kit, BRAND-PACK helpers above). Read first, shown, then added on one press.
+  const [pack,setPack] = useState(null);
+  const [packOver,setPackOver] = useState(false);
+  const fontFiles = (client.brandKit && Array.isArray(client.brandKit.fontFiles)) ? client.brandKit.fontFiles : [];
+  const dropPack = () => { if (pack) { [pack.logoUrl, ...pack.thumbs].forEach(u=>{ try{ u&&URL.revokeObjectURL(u); }catch(e){} }); } setPack(null); };
+  const readPack = async (items) => {
+    const list = [...(items||[])]; if (!list.length || busy) return;
+    dropPack(); say("pack","",true); setBusy("pack");
+    try {
+      const plan = bkSortPack(await bkPackEntries(list));
+      const infos = [];
+      for (const e of plan.fonts) { try { const file = await e.get(); infos.push({ ...(await bkFontInfo(file)), file, ext: bkExt(file.name), path: e.path }); } catch(err){ plan.skipped.push({ name: e.path, why: err.message }); } }
+      const fp = bkPickFonts(infos), used = new Set(fp.families.flatMap(f=>f.files));
+      infos.filter(i=>!used.has(i)).forEach(i=>plan.skipped.push({ name: i.path, why: i.italic ? "an italic version (not needed)" : fp.families.some(f=>f.family===i.family) ? "a weight or format that isn't needed" : "a third font (one is used for headings, one for body text)" }));
+      let colors = [], readFonts = {};
+      for (const e of plan.texts) { try { colors.push(...bkTextColors(await (await e.get()).text())); } catch(err){} }
+      if (plan.pdf) {
+        try { const pf = await plan.pdf.get(); if (pf.size > 50e6) throw new Error("over 50 MB, too big to read");
+          const up = await bkUpload(client, pf, "brand-file", { confirm:false });
+          const r = await bizEmailCall("read-brand", { clientId: client.id, path: up.path, type: "application/pdf" });
+          if (r.ok) { colors = [...(r.colors||[]).map(c=>c.hex), ...colors]; readFonts = r; } else plan.skipped.push({ name: plan.pdf.path, why: r.error || "it couldn't be read" });
+        } catch(err){ plan.skipped.push({ name: plan.pdf.path, why: err.message }); }
+      }
+      const logoFile = plan.logo ? await plan.logo.get().catch(()=>null) : null;
+      if (logoFile && colors.length < 2) { try { colors.push(...(BK_EXT.svg.test(logoFile.name) ? bkSvgColors(await logoFile.text()) : await bkPalette(logoFile))); } catch(err){} }
+      colors = [...new Set(colors.map(bkParseColor).filter(Boolean))];
+      const brandish = colors.filter(c=>c!=="#FFFFFF"&&c!=="#000000");
+      colors = [...brandish, ...colors.filter(c=>!brandish.includes(c))].slice(0,3);
+      const thumbs = [];
+      for (const e of plan.photos.slice(0,6)) { try { thumbs.push(URL.createObjectURL(await e.get())); } catch(err){} }
+      const heading = fp.heading || bkFamily(readFonts.headingFont), body = fp.body || bkFamily(readFonts.bodyFont);
+      const any = logoFile || plan.photos.length || plan.videos.length || fp.families.length || colors.length || heading || body;
+      if (!any) { say("pack", plan.skipped.length ? `Nothing in there the brand kit uses (${plan.skipped.length} file${plan.skipped.length===1?"":"s"} skipped). It takes the logo, photos, videos, font files, a brand guide PDF and colour codes.` : "That was empty.", false); setBusy(""); return; }
+      setPack({ plan, logoFile, logoUrl: logoFile ? URL.createObjectURL(logoFile) : "", fonts: fp, heading, body, colors, thumbs, showSkipped:false,
+        use: { logo: !!logoFile, photos: plan.photos.length>0, videos: plan.videos.length>0, fonts: !!(heading||body), colors: colors.length>0 } });
+    } catch(e){ say("pack", e.message || "That couldn't be opened.", false); }
+    setBusy("");
+  };
+  const addPack = async () => {
+    const P = pack; if (!P || busy) return; const u = P.use;
+    const jobs = [...(u.photos ? P.plan.photos.map(e=>["photo",e]) : []), ...(u.videos ? P.plan.videos.map(e=>["video",e]) : [])];
+    const fontJobs = u.fonts ? P.fonts.families.filter(f=>f.family===P.heading||f.family===P.body).flatMap(f=>f.files.map(x=>[f.family,x])) : [];
+    const total = Math.max(1, jobs.length + (u.logo && P.logoFile ? 1 : 0) + fontJobs.length);
+    let done = 0, latest = null, nPhoto = 0, nVideo = 0, logoUrl = "";
+    const errs = [], tick = () => setBusy(`pack-add ${Math.min(++done,total)}/${total}`);
+    setBusy(`pack-add 0/${total}`);
+    if (u.logo && P.logoFile) { tick(); try { const r = await bkUpload(client, P.logoFile, "logo"); latest = r.mediaLibrary || latest; logoUrl = r.url || ""; } catch(e){ errs.push(`the logo (${e.message})`); } }
+    for (const [cat, e] of jobs) { tick(); try { const r = await bkUpload(client, await e.get(), cat, { subject: upSubject }); latest = r.mediaLibrary || latest; if (cat==="photo") nPhoto++; else nVideo++; } catch(err){ errs.push(`${bkBase(e.path)} (${err.message})`); } }
+    const files = [];
+    for (const [family, f] of fontJobs) { tick(); try { const r = await bkUpload(client, f.file, "font", { confirm:false }); if (/^https:\/\//.test(r.publicUrl||"")) files.push({ family, weight: f.weight, url: r.publicUrl, name: f.file.name }); } catch(err){ errs.push(`${f.file.name} (${err.message})`); } }
+    const k = client.brandKit || {}, nk = { ...kit };
+    if (u.colors && P.colors.length) { nk.primary = P.colors[0]; nk.secondary = P.colors[1] || nk.secondary; nk.accent = P.colors[2] || nk.accent; }
+    if (u.fonts) { if (P.heading) nk.headingFont = P.heading; if (P.body) nk.bodyFont = P.body; }
+    const font = (f) => String(f||"").replace(/[^A-Za-z0-9 \-']/g,"").trim().slice(0,60), primary = bkParseColor(nk.primary);
+    const keptFiles = (k.fontFiles||[]).filter(x=>x&&!files.some(y=>y.family===x.family));
+    const brandKit = { ...k, primary, secondary: bkParseColor(nk.secondary), accent: bkParseColor(nk.accent), headingFont: font(nk.headingFont), bodyFont: font(nk.bodyFont),
+      ...(files.length ? { fontFiles: [...files, ...keptFiles].slice(0,12) } : {}), updatedAt: new Date().toISOString() };
+    const next = { ...client, ...(latest ? { mediaLibrary: latest } : {}), brandKit,
+      brand: { ...br, ...(logoUrl ? { logoUrl } : {}), ...(primary ? { color: primary } : {}) }, ...(logoUrl ? { brandLogo: logoUrl } : {}), ...(primary ? { brandColor: primary } : {}) };
+    if (primary && client.website && typeof client.website === "object") next.website = { ...client.website, brandColor: primary };
+    onUpdate(next); setKit(x=>({ ...x, primary: brandKit.primary||"", secondary: brandKit.secondary||"", accent: brandKit.accent||"", headingFont: brandKit.headingFont, bodyFont: brandKit.bodyFont }));
+    const got = [logoUrl&&"the logo", nPhoto&&`${nPhoto} photo${nPhoto===1?"":"s"}`, nVideo&&`${nVideo} video${nVideo===1?"":"s"}`, files.length&&"the font files", u.fonts&&!files.length&&(P.heading||P.body)&&"the font names", u.colors&&P.colors.length&&"the colours"].filter(Boolean);
+    const list = got.length>1 ? `${got.slice(0,-1).join(", ")} and ${got[got.length-1]}` : got[0]||"nothing";
+    say("pack", `Added ${list}.${got.length?" The website, landing page and emails use them now.":""}${errs.length?` ${errs.length} didn't upload: ${errs.slice(0,3).join("; ")}${errs.length>3?"; and more":""}.`:""}`, !errs.length);
+    dropPack(); setBusy("");
+  };
   const lbl = {fontSize:9,fontWeight:700,textTransform:"uppercase",letterSpacing:".06em",color:C.textMuted,marginBottom:4};
   const sub = {fontSize:10,fontWeight:800,textTransform:"uppercase",letterSpacing:".07em",color:C.gold,margin:"16px 0 8px"};
   const small = (primary)=>({padding:"8px 12px",fontSize:11.5,fontWeight:700,borderRadius:8,cursor:"pointer",border:`1px solid ${primary?C.borderAccent:C.border}`,backgroundColor:primary?"rgba(200,168,75,.1)":"rgba(255,255,255,.04)",color:primary?C.gold:C.textDim,flexShrink:0,display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6});
@@ -11311,6 +11562,55 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
     <Card style={{borderColor:`${C.gold}2a`}}>
       <Label>Brand kit</Label>
       <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,margin:"4px 0 6px"}}>{client.name}'s colours, logo, photos and video. Its website, landing page, ads and every email use them, so set them once here.</div>
+
+      <div style={sub}>Everything at once</div>
+      {!pack&&<label onDragOver={e=>{ e.preventDefault(); if(!packOver) setPackOver(true); }} onDragLeave={()=>setPackOver(false)}
+        onDrop={e=>{ e.preventDefault(); setPackOver(false); const dt = e.dataTransfer; bkDropFiles(dt).then(readPack).catch(err=>say("pack",err.message||"That couldn't be opened.",false)); }}
+        style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:4,padding:"18px 14px",borderRadius:12,textAlign:"center",cursor:busy?"default":"pointer",border:`1.5px dashed ${packOver?C.gold:C.borderAccent||C.border}`,backgroundColor:packOver?C.goldDim:"rgba(200,168,75,.04)"}}>
+        <span style={{fontSize:12.5,fontWeight:800,color:C.gold}}>{busy==="pack"?"Opening it and sorting everything...":"Drop their brand folder or a .zip here"}</span>
+        <span style={{fontSize:11,color:C.textDim,lineHeight:1.5}}>{busy==="pack"?"A brand guide PDF takes a few seconds to read.":"Or tap to pick a zip, or lots of files at once."}</span>
+        <input type="file" multiple disabled={!!busy} accept=".zip,application/zip,image/*,video/*,.pdf,application/pdf,.svg,.ttf,.otf,.woff,.woff2,.txt,.css,.json,.md,.csv"
+          onChange={e=>{ const f=[...(e.target.files||[])]; e.target.value=""; readPack(f); }} style={{display:"none"}}/>
+      </label>}
+      {!pack&&<div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:6}}>The logo, photos, videos, font files, a brand guide PDF and colour codes, sorted for you. A Google Drive or Dropbox folder downloads as a .zip. You see what was found before anything is added.</div>}
+      {pack&&(()=>{ const P = pack, set = (f,v) => setPack(x=>({...x,use:{...x.use,[f]:v}}));
+        const row = (f, label, body, on=true) => on ? (
+          <label key={f} style={{display:"flex",alignItems:"flex-start",gap:10,padding:"10px 0",borderTop:`1px solid ${C.border}`,cursor:"pointer"}}>
+            <input type="checkbox" checked={!!P.use[f]} onChange={e=>set(f,e.target.checked)} style={{marginTop:2,accentColor:C.gold,flexShrink:0}}/>
+            <div style={{flex:1,minWidth:0,opacity:P.use[f]?1:.45}}><div style={{fontSize:12,fontWeight:800,color:C.text,marginBottom:4}}>{label}</div>{body}</div>
+          </label>) : null;
+        const adding = busy.startsWith("pack-add");
+        return (<div style={{padding:"12px 14px 4px",borderRadius:12,border:`1px solid ${C.borderAccent||C.border}`,backgroundColor:"rgba(200,168,75,.04)"}}>
+          <div style={{fontSize:12.5,fontWeight:800,color:C.gold,marginBottom:8}}>Here's what was found. Untick anything you don't want.</div>
+          {row("logo", logo?"Logo (replaces the current one)":"Logo",
+            <div style={{display:"flex",alignItems:"center",gap:10}}><div style={{width:96,height:44,borderRadius:8,background:"repeating-conic-gradient(#ECECEC 0 25%,#fff 0 50%) 0 0/10px 10px",display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0}}><img src={P.logoUrl} alt="" style={{maxWidth:"90%",maxHeight:"80%",objectFit:"contain"}}/></div><span style={{fontSize:11,color:C.textMuted,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",minWidth:0}}>{bkBase(P.plan.logo.path)}</span></div>, !!P.logoFile)}
+          {row("photos", `${P.plan.photos.length} photo${P.plan.photos.length===1?"":"s"}`,
+            <div><div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{P.thumbs.map((u,i)=><img key={i} src={u} alt="" style={{width:48,height:48,borderRadius:7,objectFit:"cover"}}/>)}{P.plan.photos.length>P.thumbs.length&&<span style={{width:48,height:48,borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:800,color:C.textDim,backgroundColor:"rgba(255,255,255,.05)"}}>+{P.plan.photos.length-P.thumbs.length}</span>}</div>
+              <select value={upSubject} onChange={e=>setUpSubject(e.target.value)} onClick={e=>e.preventDefault()} aria-label="What these photos show" style={{marginTop:7,padding:"6px 8px",fontSize:11,fontWeight:700,borderRadius:8,border:`1px solid ${C.border}`,backgroundColor:C.surface||"rgba(255,255,255,.04)",color:C.text,fontFamily:"inherit",maxWidth:"100%"}}>
+                {OS_PHOTO_SUBJECTS.map(([v,l])=><option key={v} value={v}>Photos of: {l}</option>)}</select></div>, P.plan.photos.length>0)}
+          {row("videos", `${P.plan.videos.length} video${P.plan.videos.length===1?"":"s"}`, <div style={{fontSize:11,color:C.textMuted,lineHeight:1.5}}>{P.plan.videos.map(v=>bkBase(v.path)).join(", ")}</div>, P.plan.videos.length>0)}
+          {row("fonts", "Fonts",
+            <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+              <span style={{fontSize:11.5,color:C.textDim}}>Headings: <b style={{color:C.text}}>{P.heading||"design's own"}</b></span>
+              <span style={{fontSize:11.5,color:C.textDim}}>Body text: <b style={{color:C.text}}>{P.body||"design's own"}</b></span>
+              {P.heading&&P.body&&P.heading!==P.body&&<button onClick={e=>{ e.preventDefault(); setPack(x=>({...x,heading:x.body,body:x.heading})); }} style={{...small(false),padding:"4px 9px",fontSize:10.5}}>Swap</button>}
+              <span style={{fontSize:10.5,color:C.textMuted,flexBasis:"100%"}}>{P.fonts.families.length?"From the font files in the folder.":"Named in the brand guide; loaded from Google Fonts."}</span>
+            </div>, !!(P.heading||P.body))}
+          {row("colors", logo||k0.primary?"Colours (replace the current ones)":"Colours",
+            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{P.colors.map((c,i)=>(
+              <span key={c} style={{display:"flex",alignItems:"center",gap:6,padding:"4px 9px 4px 4px",borderRadius:20,border:`1px solid ${C.border}`}}>
+                <span style={{width:20,height:20,borderRadius:"50%",backgroundColor:c,border:"1px solid rgba(255,255,255,.25)"}}/>
+                <span style={{fontSize:10.5,color:C.text,fontWeight:700}}>{["Main","Second","Accent"][i]}</span><span style={{fontSize:10.5,color:C.textMuted}}>{c}</span></span>))}</div>, P.colors.length>0)}
+          {P.plan.skipped.length>0&&<div style={{borderTop:`1px solid ${C.border}`,padding:"9px 0"}}>
+            <button onClick={()=>setPack(x=>({...x,showSkipped:!x.showSkipped}))} style={{background:"none",border:0,padding:0,color:C.textDim,fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>{P.plan.skipped.length} file{P.plan.skipped.length===1?"":"s"} left out {P.showSkipped?"▴":"▾"}</button>
+            {P.showSkipped&&<div style={{marginTop:6,display:"grid",gap:3,maxHeight:180,overflowY:"auto"}}>{P.plan.skipped.map((x,i)=><div key={i} style={{fontSize:10.5,color:C.textMuted,lineHeight:1.45,overflowWrap:"anywhere"}}><b style={{color:C.textDim,fontWeight:700}}>{bkBase(x.name)}</b>: {x.why}</div>)}</div>}
+          </div>}
+          <div style={{display:"flex",gap:8,padding:"10px 0",borderTop:`1px solid ${C.border}`}}>
+            <button onClick={addPack} disabled={!!busy||!Object.values(P.use).some(Boolean)} style={{...small(true),flex:1,padding:"10px",opacity:Object.values(P.use).some(Boolean)?1:.5}}>{adding?`Adding ${busy.replace("pack-add ","").replace("/"," of ")}...`:"Add all of it"}</button>
+            <button onClick={dropPack} disabled={!!busy} style={small(false)}>Cancel</button>
+          </div>
+        </div>); })()}
+      {note("pack")}
 
       <div style={sub}>Colours</div>
       <div style={{display:"grid",gap:8}}>
@@ -11344,7 +11644,7 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
         <div><div style={lbl}>Headings</div><input value={kit.headingFont} onChange={e=>setKit(k=>({...k,headingFont:e.target.value}))} placeholder="e.g. Montserrat" style={inp}/></div>
         <div><div style={lbl}>Body text</div><input value={kit.bodyFont} onChange={e=>setKit(k=>({...k,bodyFont:e.target.value}))} placeholder="e.g. Inter" style={inp}/></div>
       </div>
-      <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:6}}>Any font from Google Fonts (fonts.google.com), typed exactly as it's named there. The website and landing page use them; if a name isn't found, the design's own font shows instead.</div>
+      <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:6}}>Any font from Google Fonts (fonts.google.com), typed exactly as it's named there, or font files added with "Everything at once" above. The website and landing page use them; if a name isn't found, the design's own font shows instead.{[kit.headingFont,kit.bodyFont].filter((n,i,a)=>n&&a.indexOf(n)===i&&fontFiles.some(f=>f&&f.family===n)).map(n=><span key={n} style={{display:"block",color:C.green,marginTop:3}}>{n}: using the uploaded font files.</span>)}</div>
       <button onClick={save} disabled={!dirty} style={{...small(true),width:"100%",padding:"11px",marginTop:12,opacity:dirty?1:.5}}>Save the brand kit</button>
       {note("kit")}
 

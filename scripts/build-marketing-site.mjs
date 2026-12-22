@@ -414,7 +414,7 @@ const HOME = `
       <h1 class="h-title pains"><span style="--i:0">Your ads and</span> <span style="--i:1">your website,</span> <span class="g" style="--i:2">working as one.</span></h1>
       <p class="h-sub"><strong>BoldLine runs your Google and Meta ads and builds the website they land on</strong>, so every click has somewhere good to go. Every call and form is traced back to where it came from.</p>
       <div class="hero-ctas">${book()}<a class="btn btn-ghost" href="/free-check/">Free Lead-Leak Check</a></div>
-${part("founding-home.html")}${part("trust.html")}    </div>
+${part("trust.html")}    </div>
     <div class="h-visual">
       <span class="h-tag t-site">Website, built by us</span>
       <div class="browser">
