@@ -16,7 +16,7 @@ export function bookingWidgetHTML(cl, { btnClass = "btn", headClass = "bk-h" } =
   const pk = (p) => [p.price, durLabel(p.minutes), p.payNote || ""].filter(Boolean).join(" · ");
   return `<div class="bk" id="bk">
 <div class="bk-step" id="bkp"><h2 class="${headClass}"><span>1</span>Pick a package</h2><div class="bk-pk">${cfg.packages.map((p) =>
-    `<button type="button" class="bk-p" data-id="${esc(p.id)}" data-name="${esc(p.name)}"><b>${esc(p.name)}</b><span>${esc(pk(p))}</span>${p.desc ? `<em>${esc(p.desc)}</em>` : ""}</button>`).join("")}</div></div>
+    `<button type="button" class="bk-p${p.photo ? " bk-hasp" : ""}" data-id="${esc(p.id)}" data-name="${esc(p.name)}">${p.photo ? `<img class="bk-pi" src="${esc(p.photo)}" alt="" loading="lazy" decoding="async">` : ""}<b>${esc(p.name)}</b><span>${esc(pk(p))}</span>${p.desc ? `<em>${esc(p.desc)}</em>` : ""}</button>`).join("")}</div></div>
 <div class="bk-step" id="bkd" hidden><h2 class="${headClass}"><span>2</span>Pick a day and time</h2><div class="bk-days" id="bkdays"></div><div class="bk-times" id="bktimes"></div><p class="bk-msg" id="bkdm"></p></div>
 <div class="bk-step" id="bkf" hidden><h2 class="${headClass}"><span>3</span>${cfg.askAddress ? "Where and who" : "Your details"}</h2><div class="bk-sum" id="bksum"></div>
 <form id="bkform" class="bk-form" novalidate>
@@ -37,6 +37,7 @@ export const BOOKING_WIDGET_CSS = `.bk,.bk-step{min-width:0}
 .bk-pk{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 .bk-p{text-align:left;font:inherit;color:var(--bk-ink);background:var(--bk-card);border:1px solid var(--bk-line);border-radius:var(--bk-r);padding:16px;cursor:pointer;display:grid;gap:5px;transition:border-color .2s,box-shadow .2s}
 .bk-p b{font-size:17px}.bk-p span{color:var(--bk-ac);font-weight:600;font-size:14.5px}.bk-p em{font-style:normal;color:var(--bk-mute);font-size:14px;line-height:1.5}
+.bk-p{align-content:start}.bk-p.bk-hasp{padding-top:0;overflow:hidden}.bk-pi{display:block;width:calc(100% + 32px);max-width:none;margin:0 -16px 8px;aspect-ratio:16/10;height:auto;object-fit:cover;background:var(--bk-bg2)}
 .bk-p:hover{border-color:var(--bk-ink)}.bk-p.on{border-color:var(--bk-ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--bk-ac) 25%,transparent)}
 .bk-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
 .bk-d{min-width:0;font:inherit;font-size:14px;font-weight:600;color:var(--bk-ink);background:var(--bk-card);border:1px solid var(--bk-line);border-radius:calc(var(--bk-r) * .6);padding:10px 12px;cursor:pointer}

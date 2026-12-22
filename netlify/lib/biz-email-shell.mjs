@@ -16,6 +16,13 @@ const https = (u) => (/^https:\/\/[^\s"'<>]+$/i.test(String(u || "").trim()) ? S
 const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 const textOn = (hex) => { const L = lum(hex); return 1.05 / (L + 0.05) >= (L + 0.05) / 0.05 ? "#FFFFFF" : "#0B0B0C"; };
 
+function emailMark(c) {
+  const b = c.brand || {};
+  const icon = https(b.iconUrl);
+  const useIcon = !!icon && b.emailLogo !== "full";
+  return { emailLogo: useIcon ? https(cleanLogo(c, icon)) : "", emailIcon: useIcon, emailName: useIcon ? b.emailName !== false : false };
+}
+
 // The business's brand, from what it already has: the colour on the site we built (or its own site), the logo
 // pulled from its website or set in the OS, and its public details.
 export function bizBrand(cl) {
@@ -31,6 +38,12 @@ export function bizBrand(cl) {
     ink: textOn(color) === "#FFFFFF" ? color : "#374151",
     logo: https(cleanLogo(c, https(b.logoUrl) || https(c.brandLogo) || https(c.landingPage && c.landingPage.logo)
       || https(((c.mediaLibrary || []).find((m) => m && (m.category === "logo" || (m.category === "photo" && m.both))) || {}).url))),
+    // 🔴 THE EMAIL CAN USE A SMALLER MARK THAN THE WEBSITE (Bryson, 2026-12-22: "i wouldnt want my full main logo there
+    // id want my logo icon but i still want my main logo as the full thing"). `brand.iconUrl` is the small logo, kept OUT
+    // of the media library so it never becomes the site's logo; `brand.emailLogo` picks which one the emails show
+    // ("icon" | "full"; an icon on file means icon unless he chose full). With the icon, the name sits beside it,
+    // unless he switched that off. The website and landing page keep the full logo either way.
+    ...emailMark(c),
     website, phone: String(c.businessPhone || c.callTrackingNumber || "").trim(), email: String(c.email || "").trim(),
     area: String(c.businessAddress || (c.campaignSetup || {}).serviceArea || "").trim(),
   };
@@ -47,7 +60,9 @@ export function bizEmailHTML(cl, { preheader = "", heading = "", paras = [], row
   const B = bizBrand(cl);
   const okHref = (h) => /^(https:\/\/|tel:|mailto:)[^\s"'<>]+$/i.test(String(h || ""));
   const p = (t) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#374151">${esc(t)}</p>`;
-  const head = B.logo
+  const head = B.emailIcon
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr><td style="vertical-align:middle"><img src="${esc(B.emailLogo)}" alt="${esc(B.name)}" width="40" height="40" style="display:block;width:40px;height:40px;object-fit:contain;border:0"></td>${B.emailName ? `<td style="vertical-align:middle;padding-left:12px;font-size:18px;font-weight:800;letter-spacing:-.01em;color:${B.ink}">${esc(B.name)}</td>` : ""}</tr></table>`
+    : B.logo
     ? `<img src="${esc(B.logo)}" alt="${esc(B.name)}" height="44" style="display:block;height:44px;width:auto;max-width:220px;border:0">`
     : `<div style="font-size:19px;font-weight:800;letter-spacing:-.01em;color:${B.ink}">${esc(B.name)}</div>`;
   const box = rows.filter(([, v]) => v).length

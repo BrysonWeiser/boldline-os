@@ -343,6 +343,12 @@
   to = "/.netlify/functions/book"
   status = 200
 
+# A business's own booking dashboard sends its jobs here (signed with its connection key). KB booking-sync.
+[[redirects]]
+  from = "/booking-sync"
+  to = "/.netlify/functions/booking-sync"
+  status = 200
+
 # Page views on client websites (KB `website-builder`), counted for the portal's visitor numbers.
 [[redirects]]
   from = "/site-hit"

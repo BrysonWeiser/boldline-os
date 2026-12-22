@@ -616,6 +616,12 @@ PKG_FEATURES[HOUSE_PKG_ID] = [...new Set(Object.values(PKG_FEATURES).flat())];
 // FIRST internal record, and with an owned business in the list that could have been the wrong one.
 const isHouse = (c) => !!(c && c.internal && !c.owned);
 const isOwned = (c) => !!(c && c.internal && c.owned);
+// ─── WHAT ONE OF HIS BUSINESSES RUNS (Bryson, 2026-12-22: "i need a way to choose if i only want a website or to run ads
+// with a landing page etc."). `cl.runs`: "both" (website, landing page and ads; how every business worked before),
+// "website" (just the website) or "ads" (ads with a landing page, no website). It only decides what the OS shows him:
+// tabs, steps and cards that don't apply step aside, and nothing already built is deleted. KB owned-business-runs.
+const BIZ_RUNS = [["both","Website + ads","A website, plus ads that send people to a landing page."],["website","Website only","Just the website. No ads."],["ads","Ads + landing page","Ads that send people to a landing page. No website."]];
+const bizRuns = (c) => (isOwned(c) && ["website","ads"].includes(c.runs) ? c.runs : "both");
 const HOUSE_PKG = {
   id: HOUSE_PKG_ID, name: "Full System (House Account)", platform: "Google + Meta",
   price: 0, setup: 0, leadFee: false, tag: "Internal", adSpend: "",
@@ -10873,7 +10879,7 @@ const bizSteps = (b) => {
     { k:"site",  label:"Website",      done: !!(site && site.published), started: !!(site && site.content), next: "build its website" },
     { k:"page",  label:"Landing page", done: !!adLanding(b).published, started: !!(b.landingPage && b.landingPage.headline), next: "make its landing page" },
     { k:"ads",   label:"Ad accounts",  done: !!(b.googleAdsCustomerId || b.metaAdAccountId), started: false, next: "connect its ad accounts" },
-  ];
+  ].filter(s => bizRuns(b)==="website" ? s.k==="site" : bizRuns(b)==="ads" ? s.k!=="site" : true);
 };
 function MyBusinessesScreen({businesses,onSelect,onAdd,onBack,isDesktop}) {
   const list = [...(businesses||[])].sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
@@ -10885,7 +10891,7 @@ function MyBusinessesScreen({businesses,onSelect,onAdd,onBack,isDesktop}) {
   const focus = !list.length
     ? { tone:"gold", text:"Add your first business to build its website and run its ads.", onClick:onAdd }
     : gap ? { tone:"gold", text:`${gap.b.name}: next, ${gap.step.next}.`, onClick:()=>onSelect(gap.b) }
-    : { tone:"green", text:"Every business has a live website, a landing page and its ad accounts connected." };
+    : { tone:"green", text:"Every business has everything it runs set up and live." };
   const pill = (s) => {
     const col = s.done ? C.green : s.started ? C.amber : C.textMuted;
     return <span key={s.k} style={{fontSize:10,fontWeight:700,padding:"3px 8px",borderRadius:20,border:`1px solid ${col}44`,backgroundColor:`${col}12`,color:col,whiteSpace:"nowrap"}}>
@@ -10929,8 +10935,28 @@ function MyBusinessesScreen({businesses,onSelect,onAdd,onBack,isDesktop}) {
   );
 }
 
+function BizRunsTiles({value,onPick}){
+  return (<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:8,marginTop:6}}>
+    {BIZ_RUNS.map(([k,t,d])=>(
+      <button key={k} onClick={()=>onPick(k)} style={{textAlign:"left",padding:"11px 12px",borderRadius:10,cursor:"pointer",fontFamily:"inherit",border:`1px solid ${value===k?C.gold:C.border}`,backgroundColor:value===k?"rgba(200,168,75,.08)":"rgba(255,255,255,.02)"}}>
+        <div style={{fontSize:12.5,fontWeight:800,color:value===k?C.gold:C.text}}>{value===k?"✓ ":""}{t}</div>
+        <div style={{fontSize:11,color:C.textMuted,lineHeight:1.5,marginTop:3}}>{d}</div>
+      </button>))}
+  </div>);
+}
+function BizRunsCard({client,onUpdate}){
+  const v=bizRuns(client);
+  const built=!!(client.website&&typeof client.website==="object"&&client.website.content);
+  return (<Card style={{borderColor:`${C.gold}2a`}}>
+    <Label>What {client.name} runs</Label>
+    <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,marginTop:4}}>Pick what this business uses. The tabs and steps that don't apply step out of the way. Nothing you've built is deleted, and you can switch any time.</div>
+    <BizRunsTiles value={v} onPick={k=>onUpdate({...client,runs:k})}/>
+    {v==="ads"&&built&&<div style={{fontSize:11,color:C.amber,lineHeight:1.6,marginTop:8}}>It already has a website, so the Website tab stays. Switching doesn't take a live website down.</div>}
+    {v==="ads"&&!built&&<div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginTop:8}}>How customers book is on the Assets tab, next to the landing page.</div>}
+  </Card>);
+}
 function AddBusinessSheet({onSave,onClose}) {
-  const [form,setForm] = useState({name:"",niche:"",serviceArea:"",businessPhone:"",email:"",website:"",plat:"both"});
+  const [form,setForm] = useState({name:"",niche:"",serviceArea:"",businessPhone:"",email:"",website:"",plat:"both",runs:"both"});
   const set=(k,v)=>setForm(p=>({...p,[k]:v}));
   const can = form.name.trim().length>1;
   const PLAT = { google:["Google Ads"], meta:["Meta Ads"], both:["Google Ads","Meta Ads"] };
@@ -10958,13 +10984,17 @@ function AddBusinessSheet({onSave,onClose}) {
           <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginTop:-4}}>If it has a website, its logo and colours are pulled from it so every email to its customers looks like the business.</div>
         </Card>
         <Card>
+          <Label>What it runs</Label>
+          <BizRunsTiles value={form.runs} onPick={v=>set("runs",v)}/>
+        </Card>
+        {form.runs!=="website"&&<Card>
           <Label>Where to advertise</Label>
           <div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:4}}>
             {[["both","Google + Meta"],["google","Google"],["meta","Meta"]].map(([k,l])=>(
               <button key={k} onClick={()=>set("plat",k)} style={{padding:"8px 13px",fontSize:12,fontWeight:700,borderRadius:20,cursor:"pointer",border:`1px solid ${form.plat===k?C.gold:C.border}`,backgroundColor:form.plat===k?C.goldDim:"transparent",color:form.plat===k?C.gold:C.textDim}}>{l}</button>))}
           </div>
           <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginTop:9}}>You can change this later in Edit.</div>
-        </Card>
+        </Card>}
         <Card style={{backgroundColor:`${C.gold}0a`,borderColor:`${C.gold}33`}}>
           <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.65}}>Before it runs ads, give it its <b style={{color:C.text}}>own</b> Google Ads and Meta ad accounts, paid on the business's own card. BoldLine never pays for its ads. The Campaigns tab walks you through it step by step.</div>
         </Card>
@@ -12020,6 +12050,45 @@ const bizEmailCall = async (action, body) => {
 const bookingOnOS=(c)=>{ const i=(c&&c.intake)||{}; const want=["book","link","call","quote"].includes(i.how)?i.how:(c&&c.booking&&c.booking.on?"book":"quote");
   return want==="book"&&(((c&&c.booking&&c.booking.packages)||[]).filter(p=>p&&p.name).length>0); };
 const custEmailsClientOS=(c)=>!!c&&!c.internal&&!c.demo&&bookingOnOS(c);
+// ─── WHICH LOGO THE EMAILS SHOW (Bryson, 2026-12-22: "i wouldnt want my full main logo there id want my logo icon but i
+// still want my main logo as the full thing"). Mirrors emailMark in netlify/lib/biz-email-shell.mjs. The small logo is
+// uploaded OUTSIDE the media library (`brand.iconUrl`), so it can never become the website's logo. KB email-logo-icon.
+const emailIconOS = (cl) => { const b=(cl&&cl.brand)||{}; const u=String(b.iconUrl||"").trim(); return /^https:\/\/[^\s"'<>]+$/i.test(u)&&b.emailLogo!=="full" ? u : ""; };
+function EmailLogoPicker({client,onUpdate,lbl,small,fullLogo}){
+  const br=client.brand||{};
+  const icon=String(br.iconUrl||"").trim();
+  const mode=icon&&br.emailLogo!=="full"?"icon":"full";
+  const [busy,setBusy]=useState(false);
+  const [err,setErr]=useState("");
+  const setBrand=(patch)=>onUpdate({...client,brand:{...br,...patch}});
+  const pick=async(e)=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return;
+    if(!/^image\//.test(f.type)){ setErr("That isn't a picture. Use a PNG, SVG, JPG or WEBP."); return; }
+    setBusy(true); setErr("");
+    try{ const r=await bkUpload(client,f,"logo",{confirm:false}); if(!r.publicUrl) throw new Error("It uploaded but has no address."); setBrand({iconUrl:r.publicUrl,emailLogo:"icon"}); }
+    catch(x){ setErr(x.message||"The upload didn't work."); }
+    setBusy(false); };
+  const tile=(k,t,d,disabled)=>(
+    <button key={k} onClick={()=>!disabled&&setBrand({emailLogo:k})} disabled={disabled} style={{textAlign:"left",padding:"10px 12px",borderRadius:10,cursor:disabled?"default":"pointer",fontFamily:"inherit",opacity:disabled?.55:1,
+      border:`1px solid ${mode===k?C.gold:C.border}`,backgroundColor:mode===k?"rgba(200,168,75,.08)":"rgba(255,255,255,.02)"}}>
+      <div style={{fontSize:12.5,fontWeight:800,color:mode===k?C.gold:C.text}}>{mode===k?"✓ ":""}{t}</div>
+      <div style={{fontSize:11,color:C.textMuted,lineHeight:1.5,marginTop:3}}>{d}</div>
+    </button>);
+  return (<div style={{marginBottom:10}}>
+    <div style={lbl}>Logo at the top of the emails</div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:8}}>
+      {tile("full","Full logo",fullLogo?"The same logo as the website.":"No logo yet: the business name shows in its place.")}
+      {tile("icon","Small logo (icon)",icon?"The small mark, with the business name beside it.":"Upload the small version first.",!icon)}
+    </div>
+    <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginTop:8}}>
+      {icon&&<span style={{width:40,height:40,borderRadius:8,background:"repeating-conic-gradient(#ECECEC 0 25%,#fff 0 50%) 0 0/10px 10px",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><img src={icon} alt="" style={{width:32,height:32,objectFit:"contain"}}/></span>}
+      <label style={{...small(!icon),display:"inline-block",opacity:busy?.6:1}}>{busy?"Uploading...":icon?"Replace the small logo":"Upload the small logo"}<input type="file" accept="image/*" onChange={pick} disabled={busy} style={{display:"none"}}/></label>
+      {icon&&mode==="icon"&&<label style={{display:"flex",alignItems:"center",gap:6,fontSize:11.5,color:C.textDim}}><input type="checkbox" checked={br.emailName!==false} onChange={e=>setBrand({emailName:e.target.checked})}/>Show the business name beside it</label>}
+      {icon&&<button onClick={()=>{ if(window.confirm("Remove the small logo? The emails go back to the full logo.")) setBrand({iconUrl:"",emailLogo:"full"}); }} style={small(false)}>Remove</button>}
+    </div>
+    {err&&<div style={{fontSize:11,color:C.red,marginTop:6}}>{err}</div>}
+    <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:6}}>A square picture works best, with a see-through background. Only the emails use it.</div>
+  </div>);
+}
 function CustomerEmailsCard({client,onUpdate}){
   const br = client.brand || {};
   const ce = client.customerEmails || {};
@@ -12074,11 +12143,13 @@ function CustomerEmailsCard({client,onUpdate}){
       <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,margin:"4px 0 6px"}}>Every email {client.name}'s customers get comes from the business's own address and looks like the business: its logo, its colour, its name. Nothing in them mentions BoldLine.</div>
 
       <div style={sub}>How the emails look</div>
+      <EmailLogoPicker client={client} onUpdate={onUpdate} lbl={lbl} small={small} fullLogo={logo}/>
       <div style={{display:"flex",alignItems:"center",gap:12,padding:"12px 14px",borderRadius:10,backgroundColor:"#fff",borderTop:`4px solid ${shownColor}`,marginBottom:10}}>
-        {okUrl(logo) ? <img src={logo} alt="" style={{height:34,maxWidth:160,objectFit:"contain"}}/> : <div style={{fontSize:16,fontWeight:800,color:"#111827"}}>{client.name}</div>}
+        {emailIconOS(client) ? <span style={{display:"flex",alignItems:"center",gap:10,minWidth:0}}><img src={emailIconOS(client)} alt="" style={{width:34,height:34,objectFit:"contain",flexShrink:0}}/>{br.emailName!==false&&<span style={{fontSize:15,fontWeight:800,color:"#111827",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{client.name}</span>}</span>
+          : okUrl(logo) ? <img src={logo} alt="" style={{height:34,maxWidth:160,objectFit:"contain"}}/> : <div style={{fontSize:16,fontWeight:800,color:"#111827"}}>{client.name}</div>}
         <div style={{flex:1}}/><span style={{padding:"8px 14px",borderRadius:8,backgroundColor:shownColor,color:"#fff",fontSize:12,fontWeight:700,textShadow:"0 1px 1px rgba(0,0,0,.25)"}}>Button</span>
       </div>
-      <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6}}>The logo and colour come from the Brand kit above.</div>
+      <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6}}>The colour comes from the Brand kit above. The website and landing page always keep the full logo.</div>
 
       <div style={sub}>Sent from</div>
       <div style={{display:"flex",gap:8}}><input type="email" value={addr} onChange={e=>setAddr(e.target.value)} placeholder="hello@yourbusiness.com" style={{...inp,flex:1,minWidth:0}}/>
@@ -12545,10 +12616,12 @@ function BookingCard({client,onUpdate}){
   const addPkg = ()=>setCfg(c=>({...c,packages:[...c.packages,{id:uid().slice(0,8),name:"",price:"",minutes:120,desc:""}]}));
   const delPkg = (i)=>setCfg(c=>({...c,packages:c.packages.filter((_,j)=>j!==i)}));
   const depBad = cfg.packages.some(p=>String(p.depositLink||"").trim()&&!bkHttps(p.depositLink));
+  // The business's own photos, for the picture on each package's card (leIsPhoto: photos, and a logo marked as both).
+  const bkPhotos = (client.mediaLibrary||[]).filter(m=>leIsPhoto(m)&&bkHttps(m.url));
   const setHr = (i,v)=>setCfg(c=>({...c,hours:c.hours.map((h,j)=>j===i?v:h)}));
   const save = (extra={}) => {
     const packages = cfg.packages.map(p=>({...p,name:String(p.name||"").trim(),price:String(p.price||"").trim(),desc:String(p.desc||"").trim(),minutes:Number(p.minutes)||120,
-      deposit:String(p.deposit||"").trim(),depositLink:bkHttps(p.depositLink)?String(p.depositLink).trim():""})).filter(p=>p.name);
+      deposit:String(p.deposit||"").trim(),depositLink:bkHttps(p.depositLink)?String(p.depositLink).trim():"",photo:bkHttps(p.photo)?String(p.photo).trim():""})).filter(p=>p.name);
     onUpdate({...client, booking:{...b0, ...cfg, packages, cta:String(cfg.cta||"").trim(), note:String(cfg.note||"").trim(), addressLabel:String(cfg.addressLabel||"").trim(), tz, ...extra}});
     setSaved(true); setTimeout(()=>setSaved(false),1500);
   };
@@ -12563,7 +12636,13 @@ function BookingCard({client,onUpdate}){
   const upcoming = (client.bookings||[]).filter(x=>x&&x.status!=="cancelled"&&Date.parse(x.end)>now).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
   const when = (iso) => new Date(iso).toLocaleString("en-US",{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:tz});
   const cancel = (bk) => { if(!window.confirm(`Cancel ${bk.name}'s ${bk.packageName} on ${when(bk.start)}?\n\nThe time opens up again on the website. This does not tell them, so call or text them yourself.`)) return;
-    onUpdate({...client, bookings:(client.bookings||[]).map(x=>x.id===bk.id?{...x,status:"cancelled",cancelledAt:new Date().toISOString()}:x)}); };
+    const next={...client, bookings:(client.bookings||[]).map(x=>x.id===bk.id?{...x,status:"cancelled",cancelledAt:new Date().toISOString()}:x)};
+    onUpdate(next); pushToDashboard(next,bk.id,"booking.cancelled"); };
+  // Tells the connected dashboard (KB booking-sync) and writes what happened on the booking. Quiet when none is connected.
+  const syncOn=!!(client.bookingSync&&bsHttps(client.bookingSync.url)&&String(client.bookingSync.secret||"").length>=24&&client.bookingSync.on!==false);
+  const pushToDashboard=async(base,id,event)=>{ if(!syncOn) return;
+    try{ const d=await bookingSyncCall({op:"send",clientId:client.id,bookingId:id,event}); const r=d&&d.sync;
+      if(r) onUpdate({...base,bookings:(base.bookings||[]).map(x=>x.id===id?{...x,sync:r}:x),bookingSync:{...(base.bookingSync||{}),lastAt:r.at,lastOk:!!r.ok,lastError:r.ok?"":r.error||""}}); }catch(e){} };
   // The deposit is paid to the business's own payment page, so the OS cannot see it land; he marks it.
   const markPaid = (bk,paid) => onUpdate({...client, bookings:(client.bookings||[]).map(x=>x.id===bk.id?{...x,deposit:{...x.deposit,paid,paidAt:paid?new Date().toISOString():null}}:x)});
   // Connected Stripe or Square: payments mark themselves (KB payments-connect), read from the server-owned log.
@@ -12635,6 +12714,15 @@ function BookingCard({client,onUpdate}){
             <div style={{flex:1,minWidth:0}}><div style={lbl}>What's included (optional)</div><input value={p.desc} onChange={e=>setPkg(i,"desc",e.target.value)} placeholder="Hand wash, wax, interior vacuum and wipe down" style={inp}/></div>
             <button onClick={()=>delPkg(i)} style={small(false)}>Remove</button>
           </div>
+          <div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
+            {p.photo&&<img src={p.photo} alt="" style={{width:64,height:40,objectFit:"cover",borderRadius:6,flexShrink:0}}/>}
+            <div style={{flex:1,minWidth:0}}><div style={lbl}>Photo on its card (optional)</div>
+              <select value={p.photo||""} onChange={e=>setPkg(i,"photo",e.target.value)} style={sel}>
+                <option value="">No photo</option>
+                {bkPhotos.map((m,j)=><option key={m.url} value={m.url}>{(m.label||`Photo ${j+1}`).slice(0,60)}{m.subject?` (${m.subject})`:""}</option>)}
+              </select></div>
+          </div>
+          {bkPhotos.length===0&&<div style={{fontSize:10.5,color:C.textMuted,marginTop:-4}}>Add photos on the Assets tab and they show up here.</div>}
           <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,2fr)",gap:8}}>
             <div><div style={lbl}>Deposit (optional)</div><input value={p.deposit||""} onChange={e=>setPkg(i,"deposit",e.target.value)} placeholder="$50" style={inp}/></div>
             {payOn
@@ -12675,6 +12763,8 @@ function BookingCard({client,onUpdate}){
         {cfg.askAddress&&<div><div style={lbl}>How to ask it</div><input value={cfg.addressLabel} onChange={e=>set("addressLabel",e.target.value)} placeholder="Service address" style={inp}/></div>}
       </div>
       <button onClick={()=>save()} style={{...small(true),width:"100%",padding:"11px",marginTop:12}}>{saved?"✓ Saved":"Save booking setup"}</button>
+      {isOwned(client)&&<BookingExamples client={client} onUpdate={onUpdate} sub={sub} lbl={lbl} small={small}/>}
+      <BookingSyncSection client={client} onUpdate={onUpdate} sub={sub} lbl={lbl} small={small}/>
       </>}
 
       {(I.wanted==="book"||upcoming.length>0)&&<>
@@ -12693,8 +12783,10 @@ function BookingCard({client,onUpdate}){
             <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
               {bk.phone&&<a href={`tel:${String(bk.phone).replace(/[^0-9+]/g,"")}`} style={{...small(true),textDecoration:"none"}}>Call</a>}
               {bk.deposit&&!online(bk)&&<button onClick={()=>markPaid(bk,!bk.deposit.paid)} style={small(!bk.deposit.paid)}>{bk.deposit.paid?"Mark unpaid":"Mark paid"}</button>}
+              {syncOn&&bk.sync&&!bk.sync.ok&&<button onClick={()=>pushToDashboard(client,bk.id)} style={small(true)}>Send to dashboard again</button>}
               <button onClick={()=>cancel(bk)} style={small(false)}>Cancel</button>
             </div>
+            {syncOn&&bk.sync&&!bk.sync.ok&&<div style={{flexBasis:"100%",fontSize:11,color:C.amber}}>Didn't reach your dashboard: {bk.sync.error||"no answer"}</div>}
           </div>))}
 
       <div style={sub}>Block time off</div>
@@ -12715,6 +12807,161 @@ function BookingCard({client,onUpdate}){
   );
 }
 
+// ─── CONNECT THE WEBSITE'S BOOKINGS TO THE BUSINESS'S OWN BOOKING DASHBOARD (KB booking-sync) ─────────────
+// Bryson, 2026-12-22: "connect that website booking system to my dashboard booking system that i already have made".
+// Mirrors netlify/lib/booking-sync.mjs: every website booking and cancel is sent to `bookingSync.url`, signed with
+// `bookingSync.secret`; the dashboard sends its own jobs to /booking-sync so the website never offers a taken time.
+// 🔴 The detailing business's dashboard is its own codebase (KB github-two-businesses): this card hands over a written
+// setup for its own Claude session, never touches that code.
+const bsHttps = (u) => /^https:\/\/[^\s"'<>]+\.[^\s"'<>]+$/i.test(String(u||"").trim());
+const bsNewKey = () => Array.from(crypto.getRandomValues(new Uint8Array(24))).map(b=>b.toString(16).padStart(2,"0")).join("");
+const bsInbound = (cl) => `${(typeof location!=="undefined"&&location.origin)||"https://os.boldlinemedia.com"}/booking-sync?token=${encodeURIComponent((cl&&cl.leadToken)||"")}`;
+async function bookingSyncCall(body){
+  const { data:{ session } }=await supabaseClient.auth.getSession(); const token=session&&session.access_token;
+  if(!token) throw new Error("Session expired. Refresh and log in again.");
+  const r=await fetch("/.netlify/functions/booking-sync",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify(body)});
+  return r.json();
+}
+// The setup the dashboard's own Claude session needs, ready to paste. The key itself is NOT in it: it goes into the
+// dashboard's hosting settings as a secret (the 10pm Netlify list), never into a chat or a file.
+const bsInstructions = (cl) => `Connect this dashboard's bookings to the website booking that BoldLine OS runs for ${cl.name}.
+
+1. RECEIVE website bookings. Add an endpoint (POST, JSON) and give me its https address. BoldLine sends:
+   {"event":"booking.created" | "booking.cancelled" | "booking.test", "source":"boldline-website", "sentAt": ISO,
+    "business": "${cl.name}", "booking": {"id","status","packageId","packageName","price","minutes","start","end"
+    (ISO, UTC),"timezone","name","phone","email","address","notes","deposit":{"amount","kind","paid","link"} or null,"createdAt"}}
+   - Save booking.created as a job, keyed by booking.id so a resend never makes a duplicate.
+   - booking.cancelled: cancel the job with that booking.id.
+   - booking.test: answer 200 and save nothing.
+   - Answer 2xx when saved. 4xx means "don't retry"; 5xx or a timeout (6s) gets one retry.
+
+2. CHECK every request is really from BoldLine. Headers:
+   X-BoldLine-Timestamp: unix seconds
+   X-BoldLine-Signature: sha256=<hex HMAC-SHA256(key, timestamp + "." + raw request body)>
+   Refuse (401) a bad signature or a timestamp more than 5 minutes off. Compare in constant time.
+   The key lives ONLY in an environment variable named BOLDLINE_BOOKING_KEY (never in code or the repo).
+
+3. SEND this dashboard's own jobs to BoldLine so the website never offers a time that is already taken:
+   POST ${bsInbound(cl)}
+   Same two headers, signed the same way with the same key, JSON body, one of:
+   {"action":"replace","busy":[{"id":"job_1","start":ISO,"end":ISO,"note":"optional"}]}   every upcoming job (simplest; send after any change, or every few minutes)
+   {"action":"add","busy":[...]}     add or update by id
+   {"action":"remove","ids":["job_1"]}
+   {"action":"cancel","ids":["<website booking id>"]}   cancel a website booking from the dashboard (frees the time on the website)
+   Don't include jobs that came from the website (they're skipped anyway). Answer is {"ok":true,"busy":N}.
+
+Times are ISO 8601 with a zone (UTC "Z" is easiest). The business clock is ${(cl.booking&&cl.booking.tz)||"America/Phoenix"}.`;
+// ─── EXAMPLES OF THE BOOKING PAGE HE WANTS (Bryson, 2026-12-22: "i also want the option to be able to send pictrues or
+// video examples of what i want for the booking system on the webistes"). Pictures and videos go to the business's
+// private file store (owner-files, folder "booking"); the AI describes the pictures in plain words so he can check it
+// understood, and "Copy for Claude" hands the whole brief to a chat. Own businesses only (owner-files is). KB booking-examples.
+function BookingExamples({client,onUpdate,sub,lbl,small}){
+  const list=Array.isArray(client.bookingLikes)?client.bookingLikes:[];
+  const cur=useRef(client); cur.current=client;
+  const [files,setFiles]=useState([]); const [note,setNote]=useState("");
+  const [busy,setBusy]=useState(""); const [msg,setMsg]=useState(null); const [reading,setReading]=useState({}); const [copied,setCopied]=useState(false);
+  const thumbs=useOfThumbs(client,list.flatMap(x=>(x.files||[]).filter(f=>/^image\//.test(f.type||"")).map(f=>f.path)));
+  const save=(next)=>onUpdate({...cur.current,bookingLikes:next});
+  const read=async(ex)=>{ setReading(r=>({...r,[ex.id]:true}));
+    try{ const d=await ofCall("study-booking",{clientId:client.id,example:ex}); save((cur.current.bookingLikes||[]).map(x=>x.id===ex.id?{...x,read:d.read}:x)); setMsg(null); }
+    catch(e){ setMsg({t:e.message,ok:false}); }
+    finally{ setReading(r=>{ const n={...r}; delete n[ex.id]; return n; }); } };
+  const add=async()=>{ if(!files.length&&!note.trim()){ setMsg({t:"Add a picture, a video, or say what you want.",ok:false}); return; }
+    if(list.length>=12){ setMsg({t:"That's 12. Remove one to add another.",ok:false}); return; }
+    const up=[];
+    for(let i=0;i<files.length;i++){ setBusy(`Uploading ${i+1} of ${files.length}`);
+      try{ const f=files[i], g=/^image\//.test(f.type||"")?await osShrinkPhoto(f):f; up.push({path:await ofUpload(cur.current,g,"booking"),name:String(f.name||"file").slice(0,120),type:g.type||f.type||""}); }
+      catch(e){ setBusy(""); setMsg({t:e.message,ok:false}); return; } }
+    setBusy("");
+    const ex={id:uid()+uid(),note:note.trim().slice(0,800),files:up,read:"",addedAt:new Date().toISOString()};
+    save([ex,...list]); setFiles([]); setNote(""); setMsg(null);
+    if(up.some(f=>/^image\//.test(f.type))) read(ex); };
+  const remove=async(ex)=>{ if(!window.confirm("Remove this example?")) return;
+    const paths=(ex.files||[]).map(f=>f.path); if(paths.length) await ofCall("delete",{clientId:client.id,paths}).catch(()=>{});
+    save((cur.current.bookingLikes||[]).filter(x=>x.id!==ex.id)); };
+  const brief=()=>[`Booking page examples for ${client.name}:`,...list.map((x,i)=>[`\nExample ${i+1}${(x.files||[]).length?` (${x.files.length} file${x.files.length===1?"":"s"}: ${x.files.map(f=>f.name).join(", ")})`:""}`,x.note?`What I want: ${x.note}`:"",x.read?`What the AI saw:\n${x.read}`:""].filter(Boolean).join("\n"))].join("\n");
+  const copy=()=>{ try{ navigator.clipboard.writeText(brief()); setCopied(true); setTimeout(()=>setCopied(false),1600); }catch(e){} };
+  return (<>
+    <div style={sub}>Examples of what you want</div>
+    <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,marginBottom:8}}>Add screenshots or screen recordings of booking pages you like, and say what you like about them. The AI describes each picture so you can check it got it. When you want the booking page restyled, press "Copy for Claude" and paste it in a chat with the pictures.</div>
+    <textarea value={note} onChange={e=>setNote(e.target.value)} rows={2} placeholder="The big photos on each package, picking the time on one screen, the dark look..." style={{...inp,resize:"vertical",lineHeight:1.5}}/>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginTop:8}}>
+      {files.map((f,i)=><span key={i} style={{fontSize:11,color:C.textDim,padding:"5px 9px",borderRadius:20,border:`1px solid ${C.border}`,maxWidth:180,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.name} <button onClick={()=>setFiles(l=>l.filter((_,j)=>j!==i))} style={{background:"none",border:"none",color:C.textMuted,cursor:"pointer"}}>✕</button></span>)}
+      {files.length<6&&<label style={{...small(false),cursor:"pointer"}}>Add pictures or videos<input type="file" accept="image/*,video/*" multiple onChange={e=>{ const l=[...(e.target.files||[])]; e.target.value=""; setFiles(s=>[...s,...l].slice(0,6)); }} style={{display:"none"}}/></label>}
+      <button onClick={add} disabled={!!busy} style={small(true)}>{busy||"Save example"}</button>
+      {list.length>0&&<button onClick={copy} style={small(false)}>{copied?"✓ Copied":"Copy for Claude"}</button>}
+    </div>
+    {msg&&<div style={{fontSize:11.5,marginTop:6,color:msg.ok?C.green:C.red}}>{msg.t}</div>}
+    {list.length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,260px),1fr))",gap:10,marginTop:10}}>
+      {list.map(ex=>(<div key={ex.id} style={{padding:10,borderRadius:10,border:`1px solid ${C.border}`,minWidth:0,display:"flex",flexDirection:"column",gap:6}}>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{(ex.files||[]).map(f=>/^image\//.test(f.type||"")
+          ? (thumbs[f.path]?<img key={f.path} src={thumbs[f.path]} alt="" style={{width:64,height:64,objectFit:"cover",borderRadius:6}}/>:<span key={f.path} style={{width:64,height:64,borderRadius:6,background:C.bg3}}/>)
+          : <span key={f.path} style={{fontSize:10.5,color:C.textDim,padding:"4px 8px",borderRadius:6,border:`1px solid ${C.border}`,maxWidth:150,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>▶ {f.name}</span>)}</div>
+        {ex.note&&<div style={{fontSize:11.5,color:C.text,lineHeight:1.5}}>{ex.note}</div>}
+        {reading[ex.id]?<div style={{fontSize:11,color:C.textMuted}}>The AI is looking at it...</div>
+          :ex.read?<div style={{fontSize:11,color:C.textDim,lineHeight:1.55,whiteSpace:"pre-wrap"}}>{ex.read}</div>:null}
+        <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+          {(ex.files||[]).some(f=>/^image\//.test(f.type||""))&&!reading[ex.id]&&<button onClick={()=>read(ex)} style={small(false)}>{ex.read?"Read it again":"Have the AI read it"}</button>}
+          {(ex.files||[]).length>0&&<button onClick={()=>(ex.files||[]).forEach(f=>ofOpen(client,f.path))} style={small(false)}>Open</button>}
+          <button onClick={()=>remove(ex)} style={small(false)}>Remove</button>
+        </div>
+      </div>))}
+    </div>}
+  </>);
+}
+function BookingSyncSection({client,onUpdate,sub,lbl,small}){
+  const s0=client.bookingSync||{};
+  const [url,setUrl]=useState(s0.url||"");
+  const [show,setShow]=useState(false);
+  const [busy,setBusy]=useState("");
+  const [note,setNote]=useState(null);
+  const [copied,setCopied]=useState("");
+  const urlBad=url.trim()&&!bsHttps(url);
+  const key=s0.secret||"";
+  const save=(patch)=>onUpdate({...client,bookingSync:{...s0,...patch}});
+  const copy=(what,text)=>{ try{ navigator.clipboard.writeText(text); setCopied(what); setTimeout(()=>setCopied(""),1600); }catch(e){} };
+  const makeKey=()=>{ if(key&&!window.confirm("Make a new key? The old one stops working the moment you save, so paste the new one into your dashboard straight away.")) return; save({secret:bsNewKey(),keyAt:new Date().toISOString()}); setShow(true); };
+  const test=async()=>{ setBusy("test"); setNote(null);
+    try{ const d=await bookingSyncCall({op:"test",clientId:client.id}); setNote(d&&d.ok?{ok:true,t:"Your dashboard got the test booking."}:{ok:false,t:(d&&d.error)||"That didn't go through."}); }
+    catch(e){ setNote({ok:false,t:e.message||"That didn't go through."}); }
+    setBusy(""); };
+  const ready=bsHttps(s0.url)&&key.length>=24;
+  const ago=(iso)=>iso?new Date(iso).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"America/Phoenix"}):"";
+  return (<>
+    <div style={sub}>Connect your own booking dashboard</div>
+    <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,marginBottom:8}}>Already run bookings in your own system? Connect it. Every website booking (and cancel) goes straight into it, and its jobs come back here so the website never offers a time you're already booked.</div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:8}}>
+      <div><div style={lbl}>Your dashboard's booking address</div>
+        <input value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://yourdashboard.com/api/bookings" style={{...inp,borderColor:urlBad?C.red:undefined}}/></div>
+      <div style={{display:"flex",alignItems:"flex-end"}}><button onClick={()=>save({url:url.trim()})} disabled={!!urlBad} style={{...small(true),width:"100%",padding:"10px",opacity:urlBad?.5:1}}>Save address</button></div>
+    </div>
+    {urlBad&&<div style={{fontSize:11,color:C.red,marginTop:6}}>It needs to start with https://</div>}
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:8,marginTop:8}}>
+      <div><div style={lbl}>Connection key (keep it private)</div>
+        <div style={{...inp,display:"flex",alignItems:"center",gap:8,fontFamily:"ui-monospace,Menlo,monospace",fontSize:11.5,color:key?C.text:C.textMuted,overflow:"hidden"}}>
+          <span style={{flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{key?(show?key:"•".repeat(20)):"None yet"}</span>
+          {key&&<button onClick={()=>setShow(v=>!v)} style={{...small(false),padding:"4px 8px"}}>{show?"Hide":"Show"}</button>}
+          {key&&<button onClick={()=>copy("key",key)} style={{...small(true),padding:"4px 8px"}}>{copied==="key"?"✓ Copied":"Copy"}</button>}
+        </div></div>
+      <div style={{display:"flex",alignItems:"flex-end"}}><button onClick={makeKey} style={{...small(!key),width:"100%",padding:"10px"}}>{key?"Make a new key":"Make a key"}</button></div>
+    </div>
+    <div style={{marginTop:8}}><div style={lbl}>Where your dashboard sends its jobs</div>
+      <div style={{...inp,display:"flex",alignItems:"center",gap:8,fontFamily:"ui-monospace,Menlo,monospace",fontSize:11,overflow:"hidden"}}>
+        <span style={{flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",color:C.textDim}}>{bsInbound(client)}</span>
+        <button onClick={()=>copy("in",bsInbound(client))} style={{...small(true),padding:"4px 8px"}}>{copied==="in"?"✓ Copied":"Copy"}</button>
+      </div></div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}>
+      <button onClick={()=>copy("how",bsInstructions(client))} style={small(true)}>{copied==="how"?"✓ Copied":"Copy setup steps for your dashboard"}</button>
+      <button onClick={test} disabled={!ready||busy==="test"} style={{...small(false),opacity:ready?1:.5}}>{busy==="test"?"Sending...":"Send a test booking"}</button>
+      {s0.url&&<label style={{display:"flex",alignItems:"center",gap:6,fontSize:11.5,color:C.textDim}}><input type="checkbox" checked={s0.on!==false} onChange={e=>save({on:e.target.checked})}/>Sending is on</label>}
+    </div>
+    {note&&<div style={{fontSize:11.5,marginTop:8,color:note.ok?C.green:C.amber}}>{note.ok?"✓ ":""}{note.t}</div>}
+    <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginTop:8}}>
+      {s0.lastAt?<>Last booking sent {ago(s0.lastAt)}: <b style={{color:s0.lastOk?C.green:C.amber}}>{s0.lastOk?"it arrived":`it didn't arrive (${s0.lastError||"no answer"})`}</b>. </>:ready?"Nothing sent yet. ":"Not connected yet. "}
+      {s0.inboundAt?<>Your dashboard last sent its jobs {ago(s0.inboundAt)} ({(client.externalBusy||[]).length} upcoming).</>:"Your dashboard hasn't sent its jobs yet."}
+    </div>
+  </>);
+}
 // ─── HOW CUSTOMERS PAY (KB payments-connect) ────────────────────────────────────────────────
 // Bryson, 2026-10-09: a business connects "whatever method the client (or my businesses use) to collect payment".
 // Mirrors netlify/lib/payments.mjs `payOf`. The connection (`payConnect`) and the paid log (`payLog`) are written
@@ -13311,7 +13558,7 @@ function BlogCard({client}){
 
 // ─── Website deal (mirror of netlify/lib/website-deal.mjs; pinned by tests/verify-website-deal.mjs) ───
 // The OS only READS cl.websiteDeal; the server owns it (SERVER_OWNED_KEYS). WD-MIRROR-START
-const SERVER_OWNED_KEYS=["websiteDeal","emailSenderStatus","customerEmailLog","emailOptOut","siteAiJob","websiteIntake","payConnect","payLog","googleLinkRequest","metaAccess","gbp","gbpDrafts","gbpLog","addOnBilling","pitchSite","siteBrand","completePrepay","siteBrandTried","portalUse","logoClean","websiteRequests","googleReviews"];   // emails: KB business-emails; siteAiJob: KB site-editor; websiteIntake: KB website-needs (the client writes it in the portal); pay*: KB payments-connect
+const SERVER_OWNED_KEYS=["websiteDeal","emailSenderStatus","customerEmailLog","emailOptOut","siteAiJob","websiteIntake","payConnect","payLog","googleLinkRequest","metaAccess","gbp","gbpDrafts","gbpLog","addOnBilling","pitchSite","siteBrand","completePrepay","siteBrandTried","portalUse","logoClean","websiteRequests","googleReviews","externalBusy"];   // externalBusy: KB booking-sync (the dashboard writes it); emails: KB business-emails; siteAiJob: KB site-editor; websiteIntake: KB website-needs (the client writes it in the portal); pay*: KB payments-connect
 // Mirror of WEBSITE_OFFER in netlify/lib/pricing-shared.mjs (pinned by tests/verify-website-deal.mjs).
 const WEBSITE_OFFER={build:1500,care:100,pages:5,carePlanEdits:2,revisionRounds:2,extraPage:200,blogSetup:300,blogMonthly:150,blogPostsPerMonth:4,emailSetup:99,hosting:25,buyout:2500};
 const WD_DEFAULTS={price:WEBSITE_OFFER.build,plan:"full",care:WEBSITE_OFFER.care};
@@ -16264,6 +16511,10 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
                    .filter(([k])=>!(isHouse(client)&&k==="website"&&!(client.website&&typeof client.website==="object"&&client.website.content)))
                    // A website-only client has no campaign, ads contract, package, reports or ads emails.
                    .filter(([k])=>!(isWebsiteOnly(client)&&["campaign","pipeline","reviews","package","research","contract","emails","reports"].includes(k)))
+                   // One of his own businesses, set to what it runs (bizRuns, KB owned-business-runs). Website only: no ads
+                   // tabs. Ads + landing page: no Website tab, unless a website was already built there (never hidden away).
+                   .filter(([k])=>!(bizRuns(client)==="website"&&["campaign","package","research","reports"].includes(k)))
+                   .filter(([k])=>!(bizRuns(client)==="ads"&&k==="website"&&!(client.website&&typeof client.website==="object"&&client.website.content)))
                    // 🔴 "Assets" ON EVERY ACCOUNT, NOT JUST THE HOUSE ONE. Bryson, 2026-09-02:
                    // *"there isn't an assets tab can you add it"*. There was, and it holds exactly
                    // what he was looking for: the media library, the landing page with its Publish
@@ -16524,6 +16775,7 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
         {tab==="overview"&&!isWebsiteOnly(client)&&(
           <div style={S.col11}>
             {!hasWebsiteOS(client)&&<WebsiteRequestsCard client={client} onUpdate={onUpdate}/>}
+            {isOwned(client)&&<BizRunsCard client={client} onUpdate={onUpdate}/>}
             {isOwned(client)&&<BusinessPortalCard client={client} onUpdate={onUpdate}/>}
             {isOwned(client)&&<BrandKitCard client={client} onUpdate={onUpdate} onOpenAssets={()=>setTab("portal")}/>}
             {(isOwned(client)||custEmailsClientOS(client))&&<CustomerEmailsCard client={client} onUpdate={onUpdate}/>}
@@ -16797,6 +17049,8 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
 
         {tab==="reviews"&&!isHouse(client)&&<ReviewRequestsCard client={client} onUpdate={onUpdate}/>}
         {tab==="website"&&<BookingCard client={client} onUpdate={onUpdate}/>}
+        {/* No Website tab (ads + landing page only): how customers book still decides the landing page's buttons. */}
+        {tab==="portal"&&bizRuns(client)==="ads"&&!TABS.some(([k])=>k==="website")&&<BookingCard client={client} onUpdate={onUpdate}/>}
         {tab==="website"&&<CustomerPayCard client={client} onUpdate={onUpdate}/>}
         {tab==="website"&&<WebsiteTab client={client} onUpdate={onUpdate}/>}
 
@@ -24387,7 +24641,7 @@ function makeOwnedBusiness(f) {
   const base = makeInternalClient();
   const name = String(f.name||"").trim() || "My business";
   const area = String(f.serviceArea||"").trim();
-  return { ...base, owned: true, name,
+  return { ...base, owned: true, name, runs: ["website","ads"].includes(f.runs) ? f.runs : "both",
     contactName: "Bryson Weiser", email: String(f.email||"").trim(),
     businessAddress: area, businessPhone: String(f.businessPhone||"").trim(), niche: f.niche||"",
     website: "", platforms: (f.platforms&&f.platforms.length) ? f.platforms : ["Google Ads","Meta Ads"],

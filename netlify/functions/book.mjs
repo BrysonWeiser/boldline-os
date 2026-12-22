@@ -9,6 +9,7 @@ import { bookingOn, bookingDays, publicBooking, makeBooking, bookingConfirmEmail
 import { notifyTeamOfLead } from "../lib/team-view.mjs";
 import { payUrl, payKey } from "../lib/payments.mjs";
 import { OS_BASE } from "../lib/lead-relay.mjs";
+import { sendBookingEvent } from "../lib/booking-sync.mjs";
 
 const HEAD = { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: HEAD });
@@ -61,14 +62,25 @@ export default async (req) => {
 
   // Saved first, then delivery. A failed email never costs the booking.
   const mail = bookingConfirmEmail(next, made.booking);
-  await Promise.all([
+  const [, , , sync] = await Promise.all([
     notifyOwnerOfLead(next, made.lead),
     notifyTeamOfLead(next, made.lead, { send: sendEmail, base: process.env.URL }),
     made.booking.email
       // From the business's own address once it is proven, otherwise under its name (KB business-emails).
       ? sendAsBusiness(next, { to: made.booking.email, subject: mail.subject, html: mail.html, text: mail.text }, { send: sendEmail }).catch((e) => console.error("booking confirmation failed:", e && e.message))
       : Promise.resolve(),
+    // To the business's own booking dashboard, if it has one connected (KB booking-sync). Never throws.
+    sendBookingEvent(next, made.booking, "booking.created").catch(() => null),
   ]);
+  // What happened goes on the booking, so the OS can show a failed send and send it again. Re-read so a booking made
+  // in the same second is never overwritten.
+  if (sync) {
+    try {
+      const again = await load(db, token);
+      const list = ((again && again.data && again.data.bookings) || []).map((b) => (b && b.id === made.booking.id ? { ...b, sync } : b));
+      if (again) await db.from("clients").update({ data: { ...again.data, bookings: list, bookingSync: { ...(again.data.bookingSync || {}), lastAt: sync.at, lastOk: !!sync.ok, lastError: sync.ok ? "" : sync.error || "" } }, updated_at: new Date().toISOString() }).eq("id", again.id);
+    } catch (e) { console.error("booking sync stamp failed:", e && e.message); }
+  }
   return json({ ok: true, when: made.when, packageName: made.booking.packageName, phone: phoneOf(next),
     deposit: made.booking.deposit ? { amount: made.booking.deposit.amount, link: made.booking.deposit.link, kind: made.booking.deposit.kind || "deposit" } : null });
 };
