@@ -168,7 +168,7 @@ ok("the Deal Prep package card is aware of the offer at all",
 // The standard prices must still be intact underneath, because the offer ends.
 // Since 2026-11-07 the standard deal has no minimum either (KB complete-plan), so what survives the offer is the setup.
 ok("the standard package prices are still there for when the offer ends",
-  /NO monthly fee/.test(packagesPromptBlock(75)) && /\$750 one-time setup/.test(packagesPromptBlock(75)) && !/MINIMUM/.test(packagesPromptBlock(75)));
+  /NO monthly fee/.test(packagesPromptBlock(75)) && /setup FREE \(standard \$750, due in full only if they end the agreement in the first 3 months\)/.test(packagesPromptBlock(75)) && !/MINIMUM/.test(packagesPromptBlock(75)));
 
 // ── 🔴 IT TAKES ITSELF DOWN. NOBODY HAS TO REMEMBER. ─────────────────────────
 // Bryson, 2026-09-07: "once I land a third client... that triggers the copy and website banner

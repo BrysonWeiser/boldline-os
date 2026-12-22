@@ -205,7 +205,7 @@ const BASE = {
     "`||` treats a waived $0 minimum as unset and shows the package price instead");
   ok("🔴 and no longer uses the falsy form", !/client\.billingMonthly\|\|\(pkg/.test(card));
   ok("the setup fee beside it still uses a null check too",
-    /client\.billingSetup!=null/.test(card));
+    /const setup=agreedSetupOf\(client, pkg\);/.test(card) && /v !== null && v !== undefined && String\(v\)\.trim\(\) !== ""/.test(S.slice(S.indexOf("function agreedSetupOf("), S.indexOf("function agreedSetupOf(") + 400)));
 }
 
 

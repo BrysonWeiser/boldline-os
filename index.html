@@ -478,7 +478,8 @@ const contractTerms = (client, pkg) => {
   // The Complete Plan Fee ($500 by default, $375 after the 12-month initial term: planFeeNowOf). Separate from the
   // minimum on purpose: lead fees are measured against the minimum and are added IN FULL on top of this, never absorbed by it.
   const planMonthly = planFeeNowOf(c);
-  const setup   = num(c.billingSetup, p.setup);
+  // v11 (KB setup-free): a blank setup means FREE on a managed plan, owed only on leaving in the first 3 months.
+  const setup   = agreedSetupOf(c, p);
   const perLead = c.billingPerLead != null && String(c.billingPerLead).trim() !== ""
     ? Number(c.billingPerLead)
     : (PER_LEAD[c.niche] || 0);
@@ -3106,7 +3107,7 @@ function PackageTabContent({client,pkg,onUpgradeRequest,onManualUpgrade}) {
                   border:`1px solid ${C.border}`,background:C.bg3,color:C.text,fontFamily:"inherit"}}>
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontSize:12.5,fontWeight:700,color:C.text}}>{p.name}</div>
-                  <div style={{fontSize:10,color:C.textMuted,marginTop:2}}>${Number(p.setup||0).toLocaleString()} setup</div>
+                  <div style={{fontSize:10,color:C.textMuted,marginTop:2}}>{setupLabel(p,client)}</div>
                 </div>
                 <div style={{fontSize:15,fontWeight:800,color:C.gold,flexShrink:0}}>{pkgFeeLine(p,client).big}<span style={{fontSize:10,fontWeight:400,color:C.textMuted}}>{pkgFeeLine(p,client).unit}</span></div>
               </button>
@@ -3211,7 +3212,7 @@ function PackageTabContent({client,pkg,onUpgradeRequest,onManualUpgrade}) {
               </div>
               <div style={{textAlign:"right",flexShrink:0}}>
                 <div style={{fontSize:13,fontWeight:700,color:C.gold}}>{pkgFeeLine(p,client).big}<span style={{fontSize:9,fontWeight:400,color:C.textMuted}}>{pkgFeeLine(p,client).unit}</span></div>
-                <div style={{fontSize:9,color:C.textMuted}}>${p.setup.toLocaleString()} setup</div>
+                <div style={{fontSize:9,color:C.textMuted}}>{setupLabel(p,client)}</div>
               </div>
             </button>
           ))}
@@ -3222,7 +3223,7 @@ function PackageTabContent({client,pkg,onUpgradeRequest,onManualUpgrade}) {
             <div style={{fontSize:11,color:C.textDim,marginBottom:4}}>
               {client.name}: <span style={{color:C.textMuted}}>{(pkg && pkg.name)}</span> → <span style={{color:C.gold,fontWeight:700}}>{(findPkg(selectedManualPkg) && findPkg(selectedManualPkg).name)}</span>
             </div>
-            <div style={{fontSize:10,color:C.textMuted,marginBottom:10}}>New monthly minimum: ${(findPkg(selectedManualPkg) && findPkg(selectedManualPkg).price)}/mo · ${(findPkg(selectedManualPkg) && findPkg(selectedManualPkg).setup)} setup. Send updated invoice separately.</div>
+            <div style={{fontSize:10,color:C.textMuted,marginBottom:10}}>New monthly minimum: ${(findPkg(selectedManualPkg) && findPkg(selectedManualPkg).price)}/mo · {setupLabel(findPkg(selectedManualPkg),client)}. Send updated invoice separately.</div>
             <div style={{display:"flex",gap:7}}>
               <button onClick={()=>setApplyConfirm(false)} style={{flex:1,padding:"8px",fontSize:11,fontWeight:600,borderRadius:9,border:`1px solid ${C.border}`,backgroundColor:"rgba(255,255,255,.04)",color:C.textMuted,cursor:"pointer"}}>Cancel</button>
               <button onClick={()=>{ applyManualUpgrade(); setApplyConfirm(false); }} style={{flex:2,padding:"8px",fontSize:12,fontWeight:700,borderRadius:9,border:"none",backgroundColor:C.purple,color:"#fff",cursor:"pointer"}}>Confirm Change</button>
@@ -3264,7 +3265,7 @@ function PackageTabContent({client,pkg,onUpgradeRequest,onManualUpgrade}) {
 //   v10 — a copy, not an approval (KB live-copies): ads and landing pages go live without the client's approval and
 //         the client is sent a copy; they only state the client's written Business Facts; spend beyond the signed Client
 //         Ad Budget still needs their yes.
-const CONTRACT_TERMS_VERSION = 10;
+const CONTRACT_TERMS_VERSION = 11;
 
 // ── 🔴 WHAT IS MISSING FROM THIS AGREEMENT, BEFORE IT CAN BE SENT ─────────────
 // Bryson, 2026-09-15: *"if there is a contract that is missing information such as missing
@@ -3386,11 +3387,12 @@ const TERMS_V6_FROM = Date.UTC(2026, 8, 27, 10, 0); // 27 Sep 2026, 3am Phoenix
 const TERMS_V7_FROM = Date.UTC(2026, 9, 5, 20, 0);  // 5 Oct 2026, 1pm Phoenix: review requests
 const TERMS_V9_FROM = Date.UTC(2026, 10, 8, 0, 0);  // 7 Nov 2026, 5pm Phoenix: the new pricing (KB complete-plan)
 const TERMS_V10_FROM = Date.UTC(2026, 11, 14, 2, 0); // 13 Dec 2026, 7pm Phoenix: a copy, not an approval (KB live-copies)
+const TERMS_V11_FROM = Date.UTC(2026, 11, 22, 15, 0); // 22 Dec 2026, 8am Phoenix: setup free, owed in full on leaving early (KB setup-free)
 // 🔴 THE NEWEST VERSION, AND IT MUST BE BUMPED WITH EVERY NEW CLAUSE. It was once written as a
 // literal 2, and adding v3 the next day left every new client silently on v2: the clause was
 // in the file, gated correctly, and reached nobody. A default naming a specific version goes
 // stale the moment a version is added, which is exactly when nobody is looking at it.
-const TERMS_CURRENT = 10;
+const TERMS_CURRENT = 11;
 function termsVersionOf(cl) {
   cl = cl || {};
   const v = cl.contractTermsVersion;
@@ -3409,6 +3411,7 @@ function termsVersionOf(cl) {
   if (first < TERMS_V8_FROM) return 7;
   if (first < TERMS_V9_FROM) return 8;
   if (first < TERMS_V10_FROM) return 9;
+  if (first < TERMS_V11_FROM) return 10;
   return TERMS_CURRENT;
 }
 
@@ -3548,19 +3551,45 @@ function completeExitOwed(cl, now) {
 // free in return for the commitment), which is what lets it stand as liquidated damages rather than a penalty, and a
 // client who PAID setup owes nothing extra. Frozen at send (`contractWaivedSetup`), so a later price-list change can't
 // move it. Not on the website Complete plan, whose first year pays back the free website instead.
+// ── 🔴 v11: SETUP IS FREE, AND OWED IN FULL ONLY ON LEAVING EARLY (Bryson, 2026-12-22: "lets make it free but make that
+// if they leave early then they pay that fee"). On v11 terms a managed plan's agreed Setup Fee defaults to $0 (the
+// package's figure becomes the standard value it is measured against); a figure he types on the Billing card still
+// wins. A one-time build (Launch & Hand Off) and a website keep their price, because there it IS the price. Older
+// agreements keep the setup they were sent with. KB setup-free.
+function setupFreeTerms(cl) { return termsVersionOf(cl) >= 11; }
+function defaultSetupOf(cl, pkg) {
+  if (!pkg) return 0;
+  const std = Number(pkg.setup) || 0;
+  if (pkg.pricingModel === "one_time" || pkg.pricingModel === "website") return std;
+  return setupFreeTerms(cl) ? 0 : std;
+}
+// How a package's setup reads on screen for this client (null = a new client): free on a managed plan under v11.
+function setupLabel(pkg, cl) {
+  const std = Number((pkg && pkg.setup) || 0), amt = "$" + std.toLocaleString();
+  if (!pkg || !(std > 0)) return "No setup fee";
+  if (pkg.pricingModel === "one_time" || pkg.pricingModel === "website" || !setupFreeTerms(cl || {})) return amt + " setup";
+  return "Setup free (" + amt + " if they leave early)";
+}
+function agreedSetupOf(cl, pkg) {
+  const v = (cl || {}).billingSetup;
+  return v !== null && v !== undefined && String(v).trim() !== "" ? Math.max(0, Number(v) || 0) : defaultSetupOf(cl, pkg);
+}
 function waivedSetupOf(cl, pkg) {
   cl = cl || {};
   if (contractOut(cl) && cl.contractWaivedSetup !== null && cl.contractWaivedSetup !== undefined && cl.contractWaivedSetup !== "") return Math.max(0, Number(cl.contractWaivedSetup) || 0);
   if (!pkg || pkg.pricingModel === "one_time" || pkg.pricingModel === "website") return 0;
-  const std = Number(pkg.setup) || 0, v = cl.billingSetup;
-  const agreed = v !== null && v !== undefined && String(v).trim() !== "" ? (Number(v) || 0) : std;
+  const std = Number(pkg.setup) || 0, agreed = agreedSetupOf(cl, pkg);
   return Math.max(0, Math.round(std - agreed));
 }
 function setupPaybackOwed(cl, pkg, now) {
   cl = cl || {};
   if (termsVersionOf(cl) < 9 || (planOf(cl) === "complete" && !isStorePkgId(cl))) return 0;
   const waived = waivedSetupOf(cl, pkg);
-  return waived > 0 ? Math.round(waived * monthsLeftOf(cl, ADS_FIRST_TERM_MONTHS, now) / ADS_FIRST_TERM_MONTHS) : 0;
+  if (!(waived > 0)) return 0;
+  // v11: the whole fee if the agreement ends before the first 3 months are up, nothing after. Before v11, a third less
+  // for each month they stayed.
+  if (setupFreeTerms(cl)) return monthsLeftOf(cl, ADS_FIRST_TERM_MONTHS, now) > 0 ? waived : 0;
+  return Math.round(waived * monthsLeftOf(cl, ADS_FIRST_TERM_MONTHS, now) / ADS_FIRST_TERM_MONTHS);
 }
 
 // ── The late fee: Bryson's per-client setting, frozen into each agreement when it is sent ──
@@ -3689,7 +3718,7 @@ const makeContractHTML=(cl,pkg)=>{
   const effMonthly = v9 ? 0 : (cl.billingMonthly!=null ? Number(cl.billingMonthly) : ((pkg&&pkg.price)||0));
   const stdMonthly = (pkg&&pkg.price) || effMonthly;      // the Standard (3-month) Rate
   // Setup fee honors a manual adjustment (billingSetup), including an explicit $0 waiver.
-  const setupFee   = (cl.billingSetup!=null?cl.billingSetup:(pkg&&pkg.setup))||0;
+  const setupFee   = agreedSetupOf(cl, pkg);
   const termMo     = v9 ? firstTermMonths(cl) : (cl.contractTermMonths || 3);
   const clientName = esc(cl.name), signerName = esc(cl.contactName||"Authorized Signatory");
   // Set only when the OS knows it was signed. `contractSignedAt` is written by the DocuSign
@@ -3986,7 +4015,7 @@ const makeContractHTML=(cl,pkg)=>{
       ? metaItem("Total Fee",money(setupFee)+" one time")+metaItem("Ongoing Fees","None")
       : (complete?metaItem("Complete Plan Fee",(prepay?money(prepay.total)+" paid up front for the Initial Term":money(planFee)+"/mo")+(planFeeAfter<planFee?", then "+money(planFeeAfter)+"/mo after the Initial Term":"")):"")
         +metaItem("Monthly Minimum",introOnly?(v9?"None":"None during the Initial Term"):money(effMonthly)+"/mo")
-        +metaItem("One-Time Setup Fee",setupFee>0?money(setupFee):(waivedSetup>0?"Waived ("+money(waivedSetup)+" standard; paid back in part if Client leaves in the first 3 months)":"Waived")))
+        +metaItem("One-Time Setup Fee",setupFee>0?money(setupFee):(waivedSetup>0?(setupFreeTerms(cl)?"Free ("+money(waivedSetup)+" standard; due in full only if Client ends this Agreement during the Initial Term, Section "+nTerm+"(b))":"Waived ("+money(waivedSetup)+" standard; paid back in part if Client leaves in the first 3 months)"):"Waived")))
    +metaItem(v9?"Initial Term":"Committed Term",oneTime?"None (one-time project)":v9?monthsLabel(termMo)+", then month to month":monthsLabel(termMo))
    +metaItem("Start Date",startCell)
    +metaItem(v9?"Initial Term Ends":"End Date",endCell)
@@ -4132,7 +4161,7 @@ const makeContractHTML=(cl,pkg)=>{
        +'<p>3.3 <strong>Taxes.</strong> Fees are exclusive of all taxes. Client is responsible for any sales, use, VAT, GST, withholding, or similar taxes arising from the Services in Client&rsquo;s jurisdiction, excluding taxes on Agency&rsquo;s income.</p>'
        +'<p>3.4 <strong>No refunds once work has begun.</strong> The Total Fee compensates account configuration, research, and build labor actually performed, and is non-refundable once Agency has commenced work.</p>'
      : '<h2>3. Fees and Payment</h2>'
-   +'<p>3.1 <strong>Setup Fee.</strong> Any one-time Setup Fee shown in the Key Commercial Terms is due before campaign build begins and is non-refundable once Agency has commenced work, as it compensates account configuration, research, and build labor actually performed.</p>'
+   +'<p>3.1 <strong>Setup Fee.</strong> Any one-time Setup Fee shown in the Key Commercial Terms is due before campaign build begins and is non-refundable once Agency has commenced work, as it compensates account configuration, research, and build labor actually performed.'+(setupFreeTerms(cl)&&waivedSetup>0?' Where the Key Commercial Terms show the Setup Fee as free, nothing is due before the build, and the standard Setup Fee becomes payable only as Section '+nTerm+'(b) provides.':'')+'</p>'
    +(introOnly
       ? (complete
         ? '<p>3.2 <strong>How and when Client is charged.</strong> The Complete Plan Fee is charged monthly in advance by automatic payment (credit card or ACH bank debit) through Agency&rsquo;s payment processor (Stripe), using the payment method Client places on file, and Client authorizes those recurring charges for as long as this Agreement continues. Performance Fees are charged in arrears, on the next invoice after the month in which they are earned. '+(perLeadFee?'A month that produces no '+W.many+' adds nothing to the Complete Plan Fee.':'A month with no advertising spend adds nothing to the Complete Plan Fee.')+' All amounts are in U.S. dollars; Client is responsible for any currency-conversion, bank, or international transaction fees charged by Client&rsquo;s own institutions.</p>'
@@ -4182,7 +4211,9 @@ const makeContractHTML=(cl,pkg)=>{
           ? '<p>(b) <strong>By Client, during the initial term.</strong> Client may end this Agreement before the initial term ends on thirty (30) days&rsquo; written notice, and owes the fees accrued through the date it ends. Because Client paid the initial term in advance under Section '+nComp+'(c), nothing further is owed for the website build, and the prepaid amount is not refunded. Any Setup Fee is earned on signing and is not refundable.</p>'
           : '<p>(b) <strong>By Client, during the initial term.</strong> Client may end this Agreement before the initial term ends on thirty (30) days&rsquo; written notice. Client then pays, as liquidated damages and not as a penalty: (i) all fees accrued through the date it ends, plus (ii) the remaining website build amount under Section '+nComp+'(c), which is '+money(COMPLETE_PLAN.exitPerMonth)+' for each month of the initial term remaining after that date, any part of a month counting as a whole month. Any Setup Fee is earned on signing and is not refundable. The parties agree these amounts are a reasonable estimate of Agency&rsquo;s loss, because Agency built the website at no charge in return for the twelve-month commitment.</p>')
         : waivedSetup>0
-        ? '<p>(b) <strong>By Client, during the initial term.</strong> Client may end this Agreement before the initial term ends on thirty (30) days&rsquo; written notice. Client then pays, as liquidated damages and not as a penalty: (i) all fees accrued through the date it ends, plus (ii) the part of the waived Setup Fee not yet earned, which is one third of '+money(waivedSetup)+' for each month of the initial term remaining after that date, any part of a month counting as a whole month. The parties agree this is a reasonable estimate of Agency&rsquo;s loss, because Agency set up the Campaigns without charging its standard Setup Fee in return for the three-month commitment. After the initial term nothing further is owed for the setup.</p>'
+        ? (setupFreeTerms(cl)
+          ? '<p>(b) <strong>By Client, during the initial term.</strong> Client may end this Agreement before the initial term ends on thirty (30) days&rsquo; written notice. Client then pays, as liquidated damages and not as a penalty: (i) all fees accrued through the date it ends, plus (ii) the standard Setup Fee of '+money(waivedSetup)+', which Agency did not charge at the start. The parties agree this is a reasonable estimate of Agency&rsquo;s loss, because Agency performs the setup work (research, account configuration, the Campaigns, landing pages and tracking) in full at the start, at no charge, in return for the three-month commitment. If this Agreement continues past the initial term, the Setup Fee is never owed.</p>'
+          : '<p>(b) <strong>By Client, during the initial term.</strong> Client may end this Agreement before the initial term ends on thirty (30) days&rsquo; written notice. Client then pays, as liquidated damages and not as a penalty: (i) all fees accrued through the date it ends, plus (ii) the part of the waived Setup Fee not yet earned, which is one third of '+money(waivedSetup)+' for each month of the initial term remaining after that date, any part of a month counting as a whole month. The parties agree this is a reasonable estimate of Agency&rsquo;s loss, because Agency set up the Campaigns without charging its standard Setup Fee in return for the three-month commitment. After the initial term nothing further is owed for the setup.</p>')
         : '<p>(b) <strong>By Client, during the initial term.</strong> Client may end this Agreement before the initial term ends on thirty (30) days&rsquo; written notice, and owes only the fees accrued through the date it ends. <span class="caps">THERE IS NO EARLY-TERMINATION FEE UNDER THIS AGREEMENT.</span> Any Setup Fee is earned on signing and is not refundable.</p>')
      : (introOnly
         // 🔴 A FOUNDING WAIVER MUST NEVER BECOME A CLAWBACK. The standard clause recovers
@@ -6604,7 +6635,7 @@ function DealPrepScreen({onBack,isDesktop,seed,onSeedUsed,clients,onCreateClient
                     {/* 🔴 No monthly minimum for anyone since 2026-11-07 (KB complete-plan). Founding changes the setup only. */}
                     <div style={{fontSize:13,fontWeight:800,color:rec?C.gold:C.text}}>{pkg.leadFee?<>${leadFee||"?"}<span style={{fontSize:9,fontWeight:600,color:C.textMuted}}>/lead</span></>:<>{pkg.adSpendPct}%<span style={{fontSize:9,fontWeight:600,color:C.textMuted}}> of ad spend</span></>}</div>
                     <div style={{fontSize:9.5,color:C.green,fontWeight:700}}>no monthly fee</div>
-                    <div style={{fontSize:9.5,color:C.textMuted}}>{foundingOpen?<><span style={{textDecoration:"line-through",opacity:.6}}>${pkg.setup} setup</span> waived</>:<>${pkg.setup} setup</>}</div>
+                    <div style={{fontSize:9.5,color:C.textMuted}}>{foundingOpen?<><span style={{textDecoration:"line-through",opacity:.6}}>${pkg.setup} setup</span> waived</>:<>{setupLabel(pkg,null)}</>}</div>
                   </div>
                  </div>
                  {!!feats.length&&(
@@ -12813,7 +12844,7 @@ function EmailCenterTab({client,pkg,onUpdate}) {
       packageName: (pkg&&pkg.name)||"",
       monthly: minimumOf(client,pkg),
       planMonthly: planFeeNowOf(client),   // $375 after the 12-month initial term (KB complete-plan)
-      setup: client.billingSetup!=null?client.billingSetup:((pkg&&pkg.setup)||0),
+      setup: agreedSetupOf(client, pkg),
       leadCount, leadRate: perLeadRate, leadTotal: leadCount*perLeadRate,
       portalUrl: client.portalToken?`${window.location.origin}/portal?token=${client.portalToken}`:"",
       payUrl: payUrl || client.billingCheckoutUrl || "",
@@ -16564,13 +16595,13 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
                     <div style={{fontSize:22,fontWeight:800,color:C.gold}}>${t.monthly.toLocaleString()}<span style={{fontSize:12,fontWeight:400,color:C.textMuted}}>/mo min</span></div>
                   )}
                   <div style={{fontSize:11,color:C.textMuted,marginTop:2}}>
-                    {t.setup>0 ? `$${t.setup.toLocaleString()} setup` : t.setupWaived ? "Setup waived" : "No setup fee"}
+                    {t.setup>0 ? `$${t.setup.toLocaleString()} setup` : t.setupWaived ? (setupFreeTerms(client)&&!isOneTime(pkg) ? setupLabel(pkg,client) : "Setup waived") : "No setup fee"}
                     {t.resultsOnly ? (t.monthlyWaived||noMinimumTerms(client)?" · no monthly minimum":"") : t.planMonthly>0 ? " · no monthly minimum" : (t.perLead?` · $${t.perLead.toLocaleString()}/lead`:"")}
                     {foundingFreeMonthOf(client)?" · first month of lead fees free":""}
                   </div>
                   {/* Named out loud, because a founding deal that reads like a mistake gets
                       "corrected" by somebody six months from now. */}
-                  {(t.setupWaived||t.monthlyWaived)&&(
+                  {((t.setupWaived&&!setupFreeTerms(client))||t.monthlyWaived)&&(
                     <div style={{fontSize:10,color:C.gold,marginTop:5,lineHeight:1.5}}>Founding terms. The package lists ${Number((pkg&&pkg.price)||0).toLocaleString()}/mo and ${Number((pkg&&pkg.setup)||0).toLocaleString()} setup.</div>
                   )}
                 </>);
@@ -17173,7 +17204,7 @@ function BillingCard({client,pkg,onUpdate}) {
   const prepay=complete?planPrepayOf(client):null, prepayPaid=!!(client.completePrepay&&client.completePrepay.sessionId);
   const monthly=minimum+planFee;
   // billingSetup may legitimately be 0 (waived) — only fall back when unset.
-  const setup=(client.billingSetup!=null?client.billingSetup:(pkg&&pkg.setup))||0;
+  const setup=agreedSetupOf(client, pkg);
   const status=client.billingStatus||"none";
   const link=client.billingCheckoutUrl||"";
   // 🔴 Results-only: no monthly minimum, so there is NOTHING to subscribe to. Every
@@ -17196,7 +17227,7 @@ function BillingCard({client,pkg,onUpdate}) {
   const [adjMonthly,setAdjMonthly]=useState(String(monthly));
   const [adjSetup,setAdjSetup]=useState(String(setup));
   const [adjPerLead,setAdjPerLead]=useState("");   // blank keeps whatever is already agreed
-  const stdMonthly=noMinimumTerms(client)?(complete?COMPLETE_PLAN.monthly:0):((pkg&&pkg.price)||0), stdSetup=(pkg&&pkg.setup)||0;
+  const stdMonthly=noMinimumTerms(client)?(complete?COMPLETE_PLAN.monthly:0):((pkg&&pkg.price)||0), stdSetup=defaultSetupOf(client, pkg);
   const discounted=monthly!==stdMonthly||setup!==stdSetup;
 
   const callBilling=stripeBilling;
@@ -24604,7 +24635,7 @@ function AddClientSheet({onSave,onClose,initial}) {
             <div style={{fontSize:12,color:C.textDim,lineHeight:2.1}}>
               <div><strong style={{color:C.text}}>Client:</strong> {form.name}</div>
               <div><strong style={{color:C.text}}>Niche:</strong> {form.niche||"—"}</div>
-              <div><strong style={{color:C.text}}>Package:</strong> {selPkg.name} — from ${selPkg.price}/mo + ${selPkg.setup} setup</div>
+              <div><strong style={{color:C.text}}>Package:</strong> {selPkg.name} · {setupLabel(selPkg,null)}</div>
               <div><strong style={{color:C.text}}>Platform:</strong> {selPkg.platform}</div>
               <div><strong style={{color:C.text}}>Contract:</strong> {form.contractStart||"—"} → {form.contractEnd||"—"} ({monthsLabel(termMonths)})</div>
               {form.adBudget&&<div><strong style={{color:C.text}}>Ad Budget:</strong> {form.adBudget}</div>}

@@ -228,7 +228,8 @@ t("🔴 nobody on an older version gets the harsher clause", () => {
 });
 
 t("🔴 v9 (KB complete-plan): ads end early for no fee; Complete pays the rest of the free build", () => {
-  for (const html of both({ id: "c10", name: "New", packageId: "g-growth", billingPerLead: 50 })) {
+  // v9/v10 wording: since v11 (KB setup-free) a new client's setup is free and owed on leaving early, so "no fee" is a v10 client's.
+  for (const html of both({ id: "c10", name: "New", packageId: "g-growth", billingPerLead: 50, contractTermsVersion: 10 })) {
     assert.ok(!REMAIN.test(html), "a v9 agreement charges remaining minimums it does not have");
     assert.match(html, /THERE IS NO EARLY-TERMINATION FEE UNDER THIS AGREEMENT/);
     assert.match(html, /continues <strong>month to month<\/strong>/);

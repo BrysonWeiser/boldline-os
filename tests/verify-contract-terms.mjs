@@ -81,7 +81,7 @@ ok("nothing at all is safe input",
     /\/qualified \{client\.billingResultKind==="sale"\?"sale":"lead"\}/.test(UI)
     && /t\.resultsOnly \?/.test(UI));
   ok("a waived setup says so rather than showing a fee",
-    /t\.setupWaived \? "Setup waived"/.test(UI));
+    /t\.setupWaived \? \(setupFreeTerms\(client\)&&!isOneTime\(pkg\) \? setupLabel\(pkg,client\) : "Setup waived"\)/.test(UI));
   ok("and founding terms are named next to the list price they replace",
     /Founding terms\. The package lists/.test(UI),
     "a deal that reads like a mistake gets 'corrected' by somebody six months from now");
