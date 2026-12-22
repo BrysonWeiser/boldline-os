@@ -37,6 +37,9 @@ export function bookingConfig(cl) {
       // business's ways of being paid online (its connected Stripe or Square, its payment links). KB payments-connect.
       const pk = { id: str(p.id, 40), name: str(p.name, 80), price: str(p.price, 30), minutes: num(p.minutes, 120, 15, 720), desc: str(p.desc, 300),
         deposit: depositLink || online ? str(p.deposit, 20) : "", depositLink,
+        // A photo on the package's card (Bryson, 2026-12-22: "set which images are what"), picked from the business's
+        // own photos in the OS. https only, so nothing relative or scripted ever reaches the page.
+        photo: httpsUrl(p.photo),
         // A subscription / membership package. Its customers never get the "time for another" email.
         plan: !!p.plan };
       return { ...pk, payNote: payNoteFor(cl, pk) };
@@ -139,6 +142,11 @@ const busyOf = (cl, cfg) => [
   ...((cl && cl.bookings) || []).filter((b) => b && b.status !== "cancelled" && Date.parse(b.start) && Date.parse(b.end))
     .map((b) => [Date.parse(b.start) - cfg.buffer * 60000, Date.parse(b.end) + cfg.buffer * 60000]),
   ...cfg.blocks.map((x) => [Date.parse(x.start), Date.parse(x.end)]),
+  // Jobs booked in the business's OWN dashboard (booking-sync.mjs), with the same travel time around them. A job that
+  // is one of the website's own bookings echoed back is skipped: that booking already holds (or freed) the time.
+  ...((cl && cl.externalBusy) || []).filter((x) => x && Date.parse(x.start) && Date.parse(x.end) > Date.parse(x.start)
+    && !((cl && cl.bookings) || []).some((b) => b && b.id === x.id))
+    .map((x) => [Date.parse(x.start) - cfg.buffer * 60000, Date.parse(x.end) + cfg.buffer * 60000]),
 ];
 
 export function daySlots(cl, ymd, pkg, now = Date.now()) {

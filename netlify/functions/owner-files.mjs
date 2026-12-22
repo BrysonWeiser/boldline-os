@@ -7,11 +7,12 @@
 // these can be contracts, tax papers or partner agreements. The list itself lives on the record and is saved by the
 // OS (this function never writes the record), so an open screen can never be raced.
 //
-//   POST { action:"sign",   clientId, filename, folder:"files"|"likes" }  -> { signedUrl, path }   (upload, 50 MB cap)
+//   POST { action:"sign",   clientId, filename, folder:"files"|"likes"|"booking" }  -> { signedUrl, path }   (upload, 50 MB cap)
 //   POST { action:"confirm",clientId, path, name, size, type }            -> { file }              (a cleaned list entry)
 //   POST { action:"open",   clientId, paths:[...], download? }            -> { urls: { path: url } } (one hour)
 //   POST { action:"delete", clientId, paths:[...] }                       -> { ok }
 //   POST { action:"study",  clientId, like }                              -> { like }              (AI reads it)
+//   POST { action:"study-booking", clientId, example }                    -> { read }              (AI describes a booking example)
 import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
@@ -22,8 +23,18 @@ export const BUCKET = "owner-files";
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const safeName = (n) => String(n || "file").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
 
-// A path may only be one this business owns, in one of its two folders.
-export const ownPath = (id, p) => { const s = String(p || ""); return (s.startsWith(`${id}/files/`) || s.startsWith(`${id}/likes/`)) && !s.includes(".."); };
+// A path may only be one this business owns, in one of its folders ("booking": examples of the booking page he wants).
+export const ownPath = (id, p) => { const s = String(p || ""); return (s.startsWith(`${id}/files/`) || s.startsWith(`${id}/likes/`) || s.startsWith(`${id}/booking/`)) && !s.includes(".."); };
+// What the AI is asked about a booking example (Bryson, 2026-12-22: "send pictrues or video examples of what i want for
+// the booking system on the webistes"). Plain words he can check against what he meant, and that a later design pass
+// can follow. Written without dashes, because a model mirrors the style it is given.
+export const BOOKING_STUDY_PROMPT = `These are screenshots of an online booking page a business owner likes, for the booking page on his own website. Describe what makes it work, in plain words, as short lines starting with "- ":
+- how the steps are laid out (one page or step by step, what comes first)
+- how the choices look (cards, list, photos on each option, prices shown how)
+- how picking a day and a time works
+- the look: colours, corners, spacing, type, anything that stands out
+- one line on what to copy first
+No more than 9 lines. No dashes inside a line, no emojis, no headings.`;
 
 async function owner(req, supabase) {
   const h = req.headers.get("authorization") || "";
@@ -47,7 +58,7 @@ export default async (req) => {
   const action = String(body.action || "");
 
   if (action === "sign") {
-    const folder = body.folder === "likes" ? "likes" : "files";
+    const folder = body.folder === "likes" ? "likes" : body.folder === "booking" ? "booking" : "files";
     const path = `${id}/${folder}/${Date.now()}-${safeName(body.filename)}`;
     await db.storage.createBucket(BUCKET, { public: false }).catch(() => {});
     const { data, error } = await db.storage.from(BUCKET).createSignedUploadUrl(path);
@@ -104,6 +115,27 @@ export default async (req) => {
       } catch (e) { console.error("owner-files study:", model, e.message); }
     }
     return json({ ok: false, error: "Couldn't read that one just now. It's saved, so try Read it again later." }, 502);
+  }
+
+  if (action === "study-booking") {
+    const ex = body.example || {};
+    const shots = (Array.isArray(ex.files) ? ex.files : []).map((f) => String((f && f.path) || "")).filter((p) => ownPath(id, p) && p.startsWith(`${id}/booking/`) && /\.(png|jpe?g|webp|gif)$/i.test(p)).slice(0, SHOT_MAX);
+    if (!shots.length) return json({ ok: false, error: "The AI can read pictures, not videos. Add a screenshot (a frame from the video works) and it can describe it." }, 400);
+    const content = [];
+    for (const p of shots) { const { data } = await db.storage.from(BUCKET).createSignedUrl(p, 600); if (data && data.signedUrl) content.push({ type: "image", source: { type: "url", url: data.signedUrl } }); }
+    const note = String(ex.note || "").replace(/\s+/g, " ").trim().slice(0, 600);
+    content.push({ type: "text", text: `${BOOKING_STUDY_PROMPT}${note ? `\nWhat he likes about it: ${note}` : ""}` });
+    const ai = new Anthropic();
+    const t0 = Date.now();
+    for (const model of ["claude-sonnet-5-5", "claude-sonnet-5"]) {
+      if (Date.now() - t0 > 8000) break;
+      try {
+        const msg = await ai.messages.create({ model, max_tokens: 500, messages: [{ role: "user", content }] }, { timeout: 18000, maxRetries: 0 });
+        const read = (msg.content || []).filter((c) => c.type === "text").map((c) => c.text).join("").replace(/[\u2014\u2013]/g, ",").trim().slice(0, 1500);
+        if (read) return json({ ok: true, read });
+      } catch (e) { console.error("owner-files study-booking:", model, e.message); }
+    }
+    return json({ ok: false, error: "Couldn't read it just now. It's saved, so try again later." }, 502);
   }
 
   return json({ ok: false, error: "Unknown action" }, 400);
