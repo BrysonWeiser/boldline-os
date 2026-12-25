@@ -12962,6 +12962,157 @@ function BookingSyncSection({client,onUpdate,sub,lbl,small}){
     </div>
   </>);
 }
+// ─── WEBSITE CHAT + POP-UPS (KB site-chat-popups) ───────────────────────────────────────────────────────────────
+// Bryson, 2026-12-25: an AI that talks to visitors on a client's (or his own business's) website, and pop-ups for a
+// newsletter discount or a deal he can change any time. Both live in netlify/lib/site-extras.mjs; these cards only
+// write siteChat / sitePopups. siteSubscribers is written by the server only (SERVER_OWNED_KEYS).
+const xStyles = () => ({
+  lbl:{fontSize:9,fontWeight:700,textTransform:"uppercase",letterSpacing:".06em",color:C.textMuted,marginBottom:4},
+  sub:{fontSize:10,fontWeight:800,textTransform:"uppercase",letterSpacing:".07em",color:C.gold,margin:"16px 0 8px"},
+  small:(primary)=>({padding:"7px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,cursor:"pointer",border:`1px solid ${primary?C.borderAccent:C.border}`,backgroundColor:primary?"rgba(200,168,75,.1)":"rgba(255,255,255,.04)",color:primary?C.gold:C.text}),
+  note:{fontSize:11.5,color:C.textDim,lineHeight:1.6},
+});
+async function siteChatTry(client,messages){
+  const { data:{ session } }=await supabaseClient.auth.getSession(); const token=session&&session.access_token;
+  if(!token) throw new Error("Session expired. Refresh and log in again.");
+  const r=await fetch("/site-chat?token="+encodeURIComponent(client.leadToken||""),{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({messages,preview:1,page:"/"})});
+  return r.json();
+}
+function SiteChatCard({client,onUpdate}){
+  const S=xStyles();
+  const c0=client.siteChat||{};
+  const [cfg,setCfg]=useState(()=>({on:!!c0.on,name:c0.name||"",greeting:c0.greeting||"",facts:c0.facts||"",avoid:c0.avoid||"",takeContact:c0.takeContact!==false}));
+  const [saved,setSaved]=useState(false);
+  const [msgs,setMsgs]=useState([]);
+  const [q,setQ]=useState("");
+  const [busy,setBusy]=useState(false);
+  const set=(k,v)=>{setCfg(c=>({...c,[k]:v}));setSaved(false);};
+  const dirty=JSON.stringify(cfg)!==JSON.stringify({on:!!c0.on,name:c0.name||"",greeting:c0.greeting||"",facts:c0.facts||"",avoid:c0.avoid||"",takeContact:c0.takeContact!==false});
+  const save=(patch)=>{const next={...cfg,...(patch||{})};setCfg(next);onUpdate({...client,siteChat:next});setSaved(true);setTimeout(()=>setSaved(false),1800);};
+  const hasSite=!!(client.website&&client.website.content);
+  const greet=cfg.greeting.trim()||`Hi, thanks for stopping by ${client.name}. What can I help you with?`;
+  const ask=async()=>{const t=q.trim(); if(!t||busy) return; const next=[...msgs,{role:"user",text:t}]; setMsgs(next); setQ(""); setBusy(true);
+    try{ const d=await siteChatTry(client,next.slice(-20)); setMsgs([...next,{role:"assistant",text:d&&d.ok?d.reply:((d&&d.error)||"That didn't work."),saved:!!(d&&d.saved)}]); }
+    catch(e){ setMsgs([...next,{role:"assistant",text:e.message||"That didn't work."}]); }
+    setBusy(false); };
+  return (
+    <Card style={{borderColor:`${C.gold}2a`,marginBottom:12}}>
+      <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+        <div style={{flex:1,minWidth:200}}><Label>Website chat</Label></div>
+        <label style={{display:"flex",alignItems:"center",gap:8,fontSize:12.5,fontWeight:700,color:cfg.on?C.gold:C.textDim,cursor:"pointer"}}>
+          <input type="checkbox" checked={cfg.on} onChange={e=>save({on:e.target.checked})}/>{cfg.on?"On the website":"Off"}</label>
+      </div>
+      <div style={{...S.note,margin:"4px 0 10px"}}>A chat bubble on every page of {client.name}'s website. It answers questions using what's on the site (services, prices, hours, towns, how to book) plus anything you add below. When someone wants a quote or a call back, it takes their name and number and they show up in Leads, marked "Website chat", with the conversation attached.{!hasSite&&" It appears once the website is built."}</div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:8}}>
+        <div><div style={S.lbl}>Its name (optional)</div><input value={cfg.name} onChange={e=>set("name",e.target.value)} placeholder="Leave blank to just use the business name" maxLength={30} style={inp}/></div>
+        <div><div style={S.lbl}>First message visitors see</div><input value={cfg.greeting} onChange={e=>set("greeting",e.target.value)} placeholder={greet} maxLength={240} style={inp}/></div>
+      </div>
+      <div style={{marginTop:8}}><div style={S.lbl}>Things it should know that aren't on the website</div>
+        <textarea value={cfg.facts} onChange={e=>set("facts",e.target.value)} rows={4} placeholder={"Prices, policies, what to expect, common questions. For example:\nWe need access to a water spigot.\nRain? We reschedule for free."} style={{...inp,resize:"vertical",lineHeight:1.5}}/></div>
+      <div style={{marginTop:8}}><div style={S.lbl}>Things it should never say or do</div>
+        <textarea value={cfg.avoid} onChange={e=>set("avoid",e.target.value)} rows={2} placeholder="For example: never quote a price for paint correction, ask them to call." style={{...inp,resize:"vertical",lineHeight:1.5}}/></div>
+      <label style={{display:"flex",alignItems:"center",gap:8,fontSize:12,color:C.textDim,marginTop:10}}><input type="checkbox" checked={cfg.takeContact} onChange={e=>set("takeContact",e.target.checked)}/>Take down their name and number when they want to be contacted</label>
+      <div style={{display:"flex",gap:8,alignItems:"center",marginTop:12,flexWrap:"wrap"}}>
+        <button onClick={()=>save()} disabled={!dirty&&!saved} style={{...S.small(true),opacity:dirty||saved?1:.5}}>{saved?"✓ Saved":"Save chat settings"}</button>
+        {dirty&&<span style={{fontSize:11,color:C.textMuted}}>Not saved yet. The test below uses what's saved.</span>}
+      </div>
+      <div style={S.sub}>Try it (nothing is saved)</div>
+      <div style={{border:`1px solid ${C.border}`,borderRadius:10,padding:10,background:"rgba(255,255,255,.02)"}}>
+        <div style={{display:"flex",flexDirection:"column",gap:6,maxHeight:280,overflowY:"auto"}}>
+          <div style={{alignSelf:"flex-start",maxWidth:"85%",padding:"8px 11px",borderRadius:12,background:"rgba(255,255,255,.06)",fontSize:12.5,lineHeight:1.45}}>{greet}</div>
+          {msgs.map((m,i)=><div key={i} style={{alignSelf:m.role==="user"?"flex-end":"flex-start",maxWidth:"85%",padding:"8px 11px",borderRadius:12,background:m.role==="user"?"rgba(200,168,75,.16)":"rgba(255,255,255,.06)",fontSize:12.5,lineHeight:1.45,whiteSpace:"pre-wrap"}}>{m.text}{m.saved&&<div style={{fontSize:10.5,color:C.gold,marginTop:4}}>A real visitor would now be in Leads.</div>}</div>)}
+          {busy&&<div style={{fontSize:11.5,color:C.textMuted}}>Typing...</div>}
+        </div>
+        <div style={{display:"flex",gap:6,marginTop:8}}>
+          <input value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")ask();}} placeholder="Ask what a customer would ask" style={{...inp,flex:1,minWidth:0}}/>
+          <button onClick={ask} disabled={busy||!q.trim()} style={S.small(true)}>Send</button>
+          {msgs.length>0&&<button onClick={()=>setMsgs([])} style={S.small(false)}>Clear</button>}
+        </div>
+      </div>
+    </Card>
+  );
+}
+const POPUP_NEW = (kind)=>({id:uid().slice(0,8),on:false,kind,
+  title:kind==="signup"?"Want a discount on your first visit?":"",text:kind==="signup"?"Join our email list and we'll send you a code right away.":"",
+  button:kind==="signup"?"Send my code":"",offer:kind==="signup"?"10% off":"",code:"",go:kind==="signup"?"none":"book",link:"",photo:"",
+  when:"delay",seconds:8,pages:"all",start:"",end:"",again:14});
+function SitePopupsCard({client,onUpdate}){
+  const S=xStyles();
+  const [list,setList]=useState(()=>(client.sitePopups||[]).map(p=>({...p})));
+  const [open,setOpen]=useState(null);
+  const [saved,setSaved]=useState(false);
+  const [copied,setCopied]=useState(false);
+  const dirty=JSON.stringify(list)!==JSON.stringify(client.sitePopups||[]);
+  const setP=(i,k,v)=>{setList(l=>l.map((p,j)=>j===i?{...p,[k]:v}:p));setSaved(false);};
+  const save=(next)=>{const l=next||list; setList(l); onUpdate({...client,sitePopups:l}); setSaved(true); setTimeout(()=>setSaved(false),1800);};
+  const add=(kind)=>{ if(list.length>=6) return; const p=POPUP_NEW(kind); setList(l=>[...l,p]); setOpen(p.id); };
+  const del=(i)=>{ if(!window.confirm("Delete this pop-up?")) return; save(list.filter((_,j)=>j!==i)); };
+  const photos=(client.mediaLibrary||[]).filter(m=>leIsPhoto(m)&&/^https:\/\//.test(String(m.url||"")));
+  const subs=Array.isArray(client.siteSubscribers)?client.siteSubscribers:[];
+  const today=new Date(Date.now()-7*3600e3).toISOString().slice(0,10);
+  const status=(p)=>!p.on?"Off":p.start&&p.start>today?`Starts ${p.start}`:p.end&&p.end<today?"Ended":"Showing";
+  const intake=(client.intake||{}).how;
+  const copyAll=()=>{ try{ navigator.clipboard.writeText(subs.map(s=>s.email).join("\n")); setCopied(true); setTimeout(()=>setCopied(false),1600);}catch(e){} };
+  const csv=()=>{ const rows=[["email","signed up","pop-up"],...subs.map(s=>[s.email,s.at,((client.sitePopups||[]).find(p=>p.id===s.popup)||{}).title||""])];
+    const blob=new Blob([rows.map(r=>r.map(x=>`"${String(x||"").replace(/"/g,'""')}"`).join(",")).join("\n")],{type:"text/csv"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`${(client.name||"subscribers").replace(/[^\w]+/g,"-")}-email-list.csv`; a.click(); };
+  return (
+    <Card style={{borderColor:`${C.gold}2a`,marginBottom:12}}>
+      <Label>Pop-ups</Label>
+      <div style={{...S.note,margin:"4px 0 10px"}}>A box that pops up on {client.name}'s website: an email signup that gives a discount code, or a deal that's running. Change the words any time and press Save. It never shows on the Book or Contact page, a person who closes it doesn't see it again for the days you pick, and on phones it slides up from the bottom so it doesn't cover the whole screen. One shows at a time, the first one that's on.</div>
+      {list.length===0&&<div style={{fontSize:12,color:C.textMuted,marginBottom:8}}>No pop-ups yet.</div>}
+      {list.map((p,i)=>{ const isOpen=open===p.id, st=status(p);
+        return (
+        <div key={p.id} style={{border:`1px solid ${C.border}`,borderRadius:10,padding:10,marginBottom:8}}>
+          <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+            <button onClick={()=>setOpen(isOpen?null:p.id)} style={{flex:1,minWidth:180,textAlign:"left",background:"none",border:0,color:C.text,cursor:"pointer",fontSize:13,fontWeight:700,padding:0}}>
+              {isOpen?"▾":"▸"} {p.title||(p.kind==="signup"?"Email signup":"Deal")} <span style={{fontSize:10.5,fontWeight:600,color:C.textMuted,marginLeft:4}}>{p.kind==="signup"?"Email signup":"Deal"}</span></button>
+            <span style={{fontSize:10.5,fontWeight:800,color:st==="Showing"?C.gold:C.textMuted}}>{st}</span>
+            <label style={{display:"flex",alignItems:"center",gap:6,fontSize:11.5,color:C.textDim}}><input type="checkbox" checked={!!p.on} onChange={e=>{const l=list.map((x,j)=>j===i?{...x,on:e.target.checked}:x); save(l);}}/>On</label>
+          </div>
+          {isOpen&&<div style={{marginTop:10}}>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:8}}>
+              <div><div style={S.lbl}>Headline</div><input value={p.title} onChange={e=>setP(i,"title",e.target.value)} maxLength={80} placeholder={p.kind==="signup"?"Want a discount on your first visit?":"Holiday special: interior detail $99"} style={inp}/></div>
+              <div><div style={S.lbl}>{p.kind==="signup"?"What they get (shown as a badge)":"Badge (optional)"}</div><input value={p.offer} onChange={e=>setP(i,"offer",e.target.value)} maxLength={80} placeholder={p.kind==="signup"?"10% off":"This week only"} style={inp}/></div>
+            </div>
+            <div style={{marginTop:8}}><div style={S.lbl}>A line under the headline</div><input value={p.text} onChange={e=>setP(i,"text",e.target.value)} maxLength={260} style={inp}/></div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:8,marginTop:8}}>
+              <div><div style={S.lbl}>Button words</div><input value={p.button} onChange={e=>setP(i,"button",e.target.value)} maxLength={28} placeholder={p.kind==="signup"?"Send my code":"Book this deal"} style={inp}/></div>
+              {p.kind==="signup"
+                ? <div><div style={S.lbl}>Discount code they get (optional)</div><input value={p.code} onChange={e=>setP(i,"code",e.target.value.toUpperCase().replace(/[^\w-]/g,""))} maxLength={40} placeholder="WELCOME10" style={inp}/></div>
+                : <div><div style={S.lbl}>The button goes to</div><select value={p.go} onChange={e=>setP(i,"go",e.target.value)} style={inp}>
+                    <option value="book">{intake==="book"?"The Book page":"How they get started (book, form or call)"}</option><option value="call">Calls the business</option><option value="contact">The contact page</option><option value="link">A link I paste</option><option value="none">Nowhere, it just closes</option></select></div>}
+              {p.kind!=="signup"&&p.go==="link"&&<div><div style={S.lbl}>Link</div><input value={p.link} onChange={e=>setP(i,"link",e.target.value)} placeholder="https://" style={{...inp,borderColor:p.link&&!/^https:\/\//.test(p.link)?C.red:undefined}}/></div>}
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:8,marginTop:8}}>
+              <div><div style={S.lbl}>Photo (optional)</div><select value={p.photo} onChange={e=>setP(i,"photo",e.target.value)} style={inp}><option value="">No photo</option>{photos.map((m,j)=><option key={m.url} value={m.url}>{(m.label||`Photo ${j+1}`).slice(0,50)}</option>)}</select></div>
+              <div><div style={S.lbl}>When it pops up</div><select value={p.when} onChange={e=>setP(i,"when",e.target.value)} style={inp}><option value="delay">After a few seconds</option><option value="scroll">Halfway down the page</option><option value="exit">When they go to leave</option></select></div>
+              {p.when==="delay"&&<div><div style={S.lbl}>Seconds</div><input type="number" min={0} max={120} value={p.seconds} onChange={e=>setP(i,"seconds",Number(e.target.value))} style={inp}/></div>}
+              <div><div style={S.lbl}>Which pages</div><select value={p.pages} onChange={e=>setP(i,"pages",e.target.value)} style={inp}><option value="all">Every page</option><option value="home">Home page only</option></select></div>
+              <div><div style={S.lbl}>Starts (optional)</div><input type="date" value={p.start} onChange={e=>setP(i,"start",e.target.value)} style={inp}/></div>
+              <div><div style={S.lbl}>Ends (optional)</div><input type="date" value={p.end} onChange={e=>setP(i,"end",e.target.value)} style={inp}/></div>
+              <div><div style={S.lbl}>Show again after (days)</div><input type="number" min={1} max={365} value={p.again} onChange={e=>setP(i,"again",Number(e.target.value))} style={inp}/></div>
+            </div>
+            {p.photo&&<img src={p.photo} alt="" style={{width:120,height:68,objectFit:"cover",borderRadius:8,marginTop:8}}/>}
+            {p.when==="exit"&&<div style={{fontSize:11,color:C.textMuted,marginTop:6}}>Phones have no "leaving" moment, so there it shows a bit past halfway down the page.</div>}
+            <div style={{display:"flex",gap:8,marginTop:10}}><button onClick={()=>del(i)} style={{...S.small(false),color:C.red}}>Delete</button></div>
+          </div>}
+        </div>);})}
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+        <button onClick={()=>add("signup")} disabled={list.length>=6} style={S.small(false)}>+ Email signup with a discount</button>
+        <button onClick={()=>add("deal")} disabled={list.length>=6} style={S.small(false)}>+ A deal</button>
+        <button onClick={()=>save()} disabled={!dirty&&!saved} style={{...S.small(true),opacity:dirty||saved?1:.5}}>{saved?"✓ Saved":"Save pop-ups"}</button>
+        {dirty&&<span style={{fontSize:11,color:C.textMuted}}>Not saved yet.</span>}
+      </div>
+      <div style={S.sub}>Email signups ({subs.length})</div>
+      {subs.length===0?<div style={{fontSize:12,color:C.textMuted}}>Nobody yet. Emails from the signup pop-up collect here.</div>:<>
+        <div style={{display:"grid",gap:4,maxHeight:180,overflowY:"auto"}}>{subs.slice(0,50).map(s=><div key={s.email} style={{display:"flex",gap:8,fontSize:12,color:C.textDim}}><span style={{flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",color:C.text}}>{s.email}</span><span>{s.at?new Date(s.at).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"America/Phoenix"}):""}</span></div>)}</div>
+        <div style={{display:"flex",gap:8,marginTop:8,flexWrap:"wrap"}}><button onClick={copyAll} style={S.small(true)}>{copied?"✓ Copied":"Copy every email"}</button><button onClick={csv} style={S.small(false)}>Download the list</button></div>
+      </>}
+    </Card>
+  );
+}
+
 // ─── HOW CUSTOMERS PAY (KB payments-connect) ────────────────────────────────────────────────
 // Bryson, 2026-10-09: a business connects "whatever method the client (or my businesses use) to collect payment".
 // Mirrors netlify/lib/payments.mjs `payOf`. The connection (`payConnect`) and the paid log (`payLog`) are written
@@ -13558,7 +13709,7 @@ function BlogCard({client}){
 
 // ─── Website deal (mirror of netlify/lib/website-deal.mjs; pinned by tests/verify-website-deal.mjs) ───
 // The OS only READS cl.websiteDeal; the server owns it (SERVER_OWNED_KEYS). WD-MIRROR-START
-const SERVER_OWNED_KEYS=["websiteDeal","emailSenderStatus","customerEmailLog","emailOptOut","siteAiJob","websiteIntake","payConnect","payLog","googleLinkRequest","metaAccess","gbp","gbpDrafts","gbpLog","addOnBilling","pitchSite","siteBrand","completePrepay","siteBrandTried","portalUse","logoClean","websiteRequests","googleReviews","externalBusy"];   // externalBusy: KB booking-sync (the dashboard writes it); emails: KB business-emails; siteAiJob: KB site-editor; websiteIntake: KB website-needs (the client writes it in the portal); pay*: KB payments-connect
+const SERVER_OWNED_KEYS=["websiteDeal","emailSenderStatus","customerEmailLog","emailOptOut","siteAiJob","websiteIntake","payConnect","payLog","googleLinkRequest","metaAccess","gbp","gbpDrafts","gbpLog","addOnBilling","pitchSite","siteBrand","completePrepay","siteBrandTried","portalUse","logoClean","websiteRequests","googleReviews","externalBusy","siteSubscribers"];   // externalBusy: KB booking-sync (the dashboard writes it); emails: KB business-emails; siteAiJob: KB site-editor; websiteIntake: KB website-needs (the client writes it in the portal); pay*: KB payments-connect
 // Mirror of WEBSITE_OFFER in netlify/lib/pricing-shared.mjs (pinned by tests/verify-website-deal.mjs).
 const WEBSITE_OFFER={build:1500,care:100,pages:5,carePlanEdits:2,revisionRounds:2,extraPage:200,blogSetup:300,blogMonthly:150,blogPostsPerMonth:4,emailSetup:99,hosting:25,buyout:2500};
 const WD_DEFAULTS={price:WEBSITE_OFFER.build,plan:"full",care:WEBSITE_OFFER.care};
@@ -17052,6 +17203,8 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
         {/* No Website tab (ads + landing page only): how customers book still decides the landing page's buttons. */}
         {tab==="portal"&&bizRuns(client)==="ads"&&!TABS.some(([k])=>k==="website")&&<BookingCard client={client} onUpdate={onUpdate}/>}
         {tab==="website"&&<CustomerPayCard client={client} onUpdate={onUpdate}/>}
+        {tab==="website"&&<SiteChatCard client={client} onUpdate={onUpdate}/>}
+        {tab==="website"&&<SitePopupsCard client={client} onUpdate={onUpdate}/>}
         {tab==="website"&&<WebsiteTab client={client} onUpdate={onUpdate}/>}
 
         {tab==="portal"&&(
