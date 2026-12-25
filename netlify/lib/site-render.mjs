@@ -48,6 +48,7 @@ import { bookingWidgetHTML, bookingWidgetJS, BOOKING_WIDGET_CSS } from "./bookin
 import { brandFonts, withFont, fontLinks, brandAccents, beforeAfterPairs, beforeAfterHTML, BEFORE_AFTER_CSS, BEFORE_AFTER_JS } from "./brand-style.mjs";
 
 import { healthBlocks } from "./health-mode.mjs";
+import { siteExtras } from "./site-extras.mjs";
 import { tidyReview, reviewsOf } from "./review-format.mjs";
 // 🔴 NO ZOOM ON AN IPHONE (Bryson, 2026-10-08, screenshot of the contact page cut off after sending).
 // Safari on iPhone zooms the page in when someone taps a form box whose text is under 16px, and it
@@ -1777,18 +1778,20 @@ export function renderSite(cl, pageId = "home", opts = {}) {
   const canonical = post ? postHref(cbase, post.slug) : href(cbase, page);
   const ogImg = photos[0] ? `<meta property="og:image" content="${esc(photos[0].url)}">` : "";
   const hasGl = !!P.gl && /<canvas/.test(body);
+  // The website chat and this page's pop-ups, when the business has them on (KB site-chat-popups).
+  const X = siteExtras(cl, { page, base });
   const out = `<!doctype html><html lang="en" data-mode="${mode}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(canonical)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="${esc(canonical)}">${ogImg}
 <meta name="theme-color" content="${P.bg}">${opts.noindex ? '<meta name="robots" content="noindex">' : ""}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTS[theme]}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="${FONTS[theme]}"></noscript>
 ${fontLinks(typeOf(theme, cl).fontHrefs)}${typeOf(theme, cl).fontFaces ? `<style>${typeOf(theme, cl).fontFaces}</style>` : ""}
-<style>${css(theme, P, cl, alt)}${IOS_NO_ZOOM}</style><style>${HPH_CSS}${WG_CSS}${SVM_CSS}${PHONE_CSS}${C.bookOn ? BOOK_CSS : ""}${ba.length && page === "home" ? `.ba-sec{--ba-r:var(--r);--ba-mute:var(--mute)}${BEFORE_AFTER_CSS}` : ""}</style><script type="application/ld+json">${jsonLd(cl, C, base)}</script>${post ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: clean(post.title, 110), datePublished: post.publishAt, author: { "@type": "Organization", name: C.name }, mainEntityOfPage: canonical }).replace(/</g, "\\u003c")}</script>` : ""}</head>
+<style>${css(theme, P, cl, alt)}${IOS_NO_ZOOM}</style><style>${HPH_CSS}${WG_CSS}${SVM_CSS}${PHONE_CSS}${C.bookOn ? BOOK_CSS : ""}${X.css}${ba.length && page === "home" ? `.ba-sec{--ba-r:var(--r);--ba-mute:var(--mute)}${BEFORE_AFTER_CSS}` : ""}</style><script type="application/ld+json">${jsonLd(cl, C, base)}</script>${post ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: clean(post.title, 110), datePublished: post.publishAt, author: { "@type": "Organization", name: C.name }, mainEntityOfPage: canonical }).replace(/</g, "\\u003c")}</script>` : ""}</head>
 <body data-theme="${theme}" data-page="${page}" data-in="${M.entrance}" data-rv="${M.reveal}" data-tx="${M.transition}">
 ${header(cl, base, page, C, pages)}
 <main>${body}</main>
 ${footer(cl, base, C, pages)}
-<script>${motionScript(cl, M)}</script>${logoOf(cl) ? `<script>${logoFitJS(".hd .brand img", { keep: logoKeptOf(cl, logoEntryOf(cl)), proxy: logoCopyURL(cl) })}</script>` : ""}${C.bookOn && page === "book" ? `<script>${bookingWidgetJS(cl)}</script>` : ""}${ba.length && page === "home" ? `<script>${BEFORE_AFTER_JS}</script>` : ""}${hasGl ? `<script>${glScript(P, theme, M.gl)}</script>` : ""}${opts.track ? `<script>${hitScript(opts.track, base)}</script>` : ""}
+<script>${motionScript(cl, M)}</script>${logoOf(cl) ? `<script>${logoFitJS(".hd .brand img", { keep: logoKeptOf(cl, logoEntryOf(cl)), proxy: logoCopyURL(cl) })}</script>` : ""}${C.bookOn && page === "book" ? `<script>${bookingWidgetJS(cl)}</script>` : ""}${ba.length && page === "home" ? `<script>${BEFORE_AFTER_JS}</script>` : ""}${hasGl ? `<script>${glScript(P, theme, M.gl)}</script>` : ""}${opts.track ? `<script>${hitScript(opts.track, base)}</script>` : ""}${X.html}${X.js}
 </body></html>`;
   // A preview link has to stay a preview link as you click around, or Services lands on "coming soon".
   const q = String(opts.query || "");

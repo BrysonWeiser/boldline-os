@@ -142,7 +142,7 @@ ok("the website learns the packages, never anyone else's booking", Object.keys(B
 
 // 5. Reachable
 ok("/book reaches the OS endpoint", /from = "\/book"\n  to = "\/\.netlify\/functions\/book"\n  status = 200/.test(src("netlify.toml")));
-ok("a client domain served by the OS lets /book through", /const PASS_PATHS = \["\/lead", "\/site-hit", "\/book", "\/optout", "\/pay"\];/.test(src("netlify/lib/client-domain.mjs")));
+ok("a client domain served by the OS lets /book through", /const PASS_PATHS = \["\/lead", "\/site-hit", "\/book", "\/optout", "\/pay"(, "\/[\w-]+")*\];/.test(src("netlify/lib/client-domain.mjs")));
 ok("🔴 the websites site has its own /book, passed to the OS", /export const config = \{ path: "\/book" \};/.test(src("sites/functions/book.mjs")) && /fetch\(`\$\{base\}\/book\$\{u\.search\}`/.test(src("sites/functions/book.mjs")));
 ok("and it ships with that site", /"functions\/book\.mjs", "functions\/optout\.mjs"/.test(src("sites/deps.mjs")));
 ok("if the OS does not answer, the page says to call", /Online booking is down for a moment\. Please call us\./.test(src("sites/functions/book.mjs")));

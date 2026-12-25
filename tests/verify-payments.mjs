@@ -126,7 +126,7 @@ ok("🔴 every way the business takes payment is offered and the customer picks"
 ok("a business's own payment link opens in a new tab", /target="_blank" rel="noopener noreferrer"/.test(PAY));
 ok("the pay page speaks for the business: no BoldLine, no emojis, no dashes", !/BoldLine/i.test(PAY.replace(/^\s*\/\/.*$/gm, "")) && !/[\u2013\u2014]|\p{Extended_Pictographic}/u.test(PAY.replace(/^\s*\/\/.*$/gm, "")));
 ok("the websites site passes /pay through, redirect and all", /path: "\/pay"/.test(src("sites/functions/pay.mjs")) && /redirect: "manual"/.test(src("sites/functions/pay.mjs")) && /functions\/pay\.mjs/.test(src("sites/deps.mjs")));
-ok("a client domain served by the OS lets /pay through", /"\/optout", "\/pay"\]/.test(src("netlify/lib/client-domain.mjs")));
+ok("a client domain served by the OS lets /pay through", /"\/optout", "\/pay"(, "\/[\w-]+")*\]/.test(src("netlify/lib/client-domain.mjs")));
 ok("the OS routes /pay and /pay-connect/done", /from = "\/pay"\s+to = "\/\.netlify\/functions\/pay"/.test(src("netlify.toml")) && /from = "\/pay-connect\/done"/.test(src("netlify.toml")));
 ok("a sweep every 15 minutes catches payments whose page was closed early", /\[functions\."pay-sweep"\]\s+schedule = "4,19,34,49 \* \* \* \*"/.test(src("netlify.toml")));
 const BOOK = src("netlify/functions/book.mjs");

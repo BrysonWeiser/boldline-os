@@ -134,9 +134,10 @@ for (const [name, src] of writers) {
     // the actual CALL was deleted — a test that could not fail, guarding the thing this
     // whole suite exists for. Found by deliberately breaking generate-landing.
     const body = src.split("\n").filter((l) => !/^\s*import\s/.test(l)).join("\n");
+    // `cleanReply` (site-extras.mjs) is the website chat's: dashes and emojis out of every reply (verify-site-chat-popups).
     // `cleanResearch` is the Market Research equivalent of `cleanMeta`: it runs every
     // string the model returned through `humanize` before anything can read it.
-    const cleans = /\b(humanize|humanizeDeep|stripDashes|deDash|cleanGoogle|cleanMeta|cleanCreatives|cleanResearch)\s*\(/.test(body);
+    const cleans = /\b(humanize|humanizeDeep|stripDashes|deDash|cleanGoogle|cleanMeta|cleanCreatives|cleanResearch|cleanReply)\s*\(/.test(body);
     assert.ok(cleans, "model output reaches a reader without any dash cleaning");
   });
   // ── The OTHER standing wording rule, checked on the same discovered set ──────
