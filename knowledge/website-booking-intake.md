@@ -4,8 +4,8 @@ topic: Website
 task: set or change how a business takes customers through its website (quote form, online booking with packages and times, its own booking link like Square or Calendly, or call first), set up booking packages and hours, block time, see or cancel bookings
 keywords: [booking, book online, online booking, packages, time slots, book page, intake, how customers book, quote form, booking link, square, calendly, housecall pro, call first, intakeOf, bookingOn, booking.mjs, book.mjs, booking-widget.mjs, BookingCard, /book, travel time, buffer, block time, WA-3, two rounds of changes, deposit, mark paid, landing page booking, calendar bookings, address question, askAddress, bk-phone]
 status: verified
-summary: Bryson, 2026-10-07 - the detailing business should show its number for callers but let customers book by tapping a package, picking a day and time, and giving the address and their details; then "modify websites (my other businesses and my clients) to include whatever booking system they have ... and it won't count as one of the two client edits". Built one setting per business, `cl.intake.how` (quote | book | link | call), that decides where every main website button goes, plus a built-in Book page (packages, working hours, travel time between jobs, soonest-allowed window, blocked time, never double-booked), a "How customers book" card on every website's Website tab, and agreement WA-3 saying this setup is never a round of changes. 2026-10-08 ("do all those next"): landing pages follow the same choice with the same booking steps, packages can carry a deposit paid to the business's own payment link, and his own businesses' bookings show on the OS Calendar and in the morning digest.
-verified: 2026-10-08
+summary: 2026-12-25: "Upload a price list" in Packages - a PDF, photo of the menu, CSV or pasted text is read by the AI into packages (name, price, time, what is included; extras listed apart); he presses Add all or Replace, then Save booking setup. Bryson, 2026-10-07 - the detailing business should show its number for callers but let customers book by tapping a package, picking a day and time, and giving the address and their details; then "modify websites (my other businesses and my clients) to include whatever booking system they have ... and it won't count as one of the two client edits". Built one setting per business, `cl.intake.how` (quote | book | link | call), that decides where every main website button goes, plus a built-in Book page (packages, working hours, travel time between jobs, soonest-allowed window, blocked time, never double-booked), a "How customers book" card on every website's Website tab, and agreement WA-3 saying this setup is never a round of changes. 2026-10-08 ("do all those next"): landing pages follow the same choice with the same booking steps, packages can carry a deposit paid to the business's own payment link, and his own businesses' bookings show on the OS Calendar and in the morning digest.
+verified: 2026-12-25
 ---
 
 ## What he asked (2026-10-07, about 9:40pm Phoenix)
@@ -174,3 +174,12 @@ charged separately." Already-signed agreements keep their wording (DocuSign snap
   layouts plus hand-off and shop, the morning check, the Calendar and digest). Booking landing page driven
   in a browser at 390 / 768 / 1280 / 1600 in split and capture: package, time, details, booked, deposit
   button; no sideways scroll, no script errors. OS card ("Mark paid") and Calendar checked on laptop and phone.
+
+## 2026-12-25: price list file into packages (Bryson: "for the prices/packages section i want to be able to upload a file with everything in it")
+- OS: `PriceListImport` at the top of Packages in BookingCard. PDF/picture uploads to the business's own `price-list`
+  folder (bkUpload, not added to the media library); CSV/TXT is read in the browser and only its words are sent; "Or paste it".
+  Word/Excel are turned away with "save as PDF or CSV, or screenshot it".
+- Server: biz-email action `read-packages` (any signed-in business, like read-brand) -> `netlify/lib/package-read.mjs`
+  `readPackagesFile` (Sonnet 5.5, Sonnet 5 fallback; path must be `<clientId>/price-list/`), `parsePackages` (dedupe,
+  max 12, minutes snapped to the OS choices, no dashes/emojis since customers read them). Nothing saved server-side.
+- Unknown time becomes 2 hr in the OS; he sets it. Tests: tests/verify-price-list-import.mjs (23).

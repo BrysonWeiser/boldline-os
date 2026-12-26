@@ -111,7 +111,7 @@ ok("🔴 the card is on his businesses' Overview tab, and every client's Assets 
   && /\{!client\.internal&&<BrandKitCard client=\{client\} onUpdate=\{onUpdate\}/.test(UI) && (UI.match(/<BrandKitCard /g) || []).length === 2 && !/\{client\.internal&&!client\.owned&&<BrandKitCard/.test(UI));
 // Since 2026-11-06 the customer-email actions also open to clients whose website takes bookings (never health), per
 // customerEmailsSetupAllowed; pinned in tests/verify-client-customer-emails.mjs.
-ok("reading a brand file works for every client; the customer-email actions follow the customer-email rules", /if \(body\.action !== "read-brand" && !customerEmailsSetupAllowed\(row\.data\)\)/.test(src("netlify/functions/biz-email.mjs")));
+ok("reading a brand file works for every client; the customer-email actions follow the customer-email rules", /if \(body\.action !== "read-brand" (&& body\.action !== "read-packages" )?&& !customerEmailsSetupAllowed\(row\.data\)\)/.test(src("netlify/functions/biz-email.mjs")));
 ok("no emojis in the card", !/[\u{1F300}-\u{1FAFF}]/u.test(UI.slice(UI.indexOf("function BrandKitCard("), UI.indexOf("// ─── CUSTOMER EMAILS"))));
 
 // 🔴 Bryson, 2026-12-01: picked several photos on his phone, pressed the checkmark, and nothing uploaded. The picker's

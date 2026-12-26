@@ -3,10 +3,12 @@
 //   POST {action:"test-sender", clientId}      prove the business's own From address works (a real send to Bryson)
 //   POST {action:"sample", clientId, kind}     email Bryson a sample: confirmation | reminder | review | rebook
 //   POST {action:"read-brand", clientId, path, type}   read colours and typefaces out of an uploaded brand file (KB brand-kit)
+//   POST {action:"read-packages", clientId, path, type | text}   read booking packages out of a price list file
 // 🔴 Only the test send writes, and only `emailSenderStatus` (server-owned; the OS never saves over it).
 import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
 import { sniffBrand, readBrandFile } from "../lib/brand-read.mjs";
+import { readPackagesFile } from "../lib/package-read.mjs";
 import { humanize } from "../lib/humanize.mjs";
 import { SUPABASE_URL, sendEmail } from "../lib/report-shared.mjs";
 import { isOwned } from "../lib/owned.mjs";
@@ -39,7 +41,7 @@ export default async (req) => {
   if (error || !row || !row.data) return json({ ok: false, error: "That business could not be found." }, 404);
   // Reading a brand file works for every client's Brand kit. The customer-email actions are his own businesses, and
   // since 2026-11-06 clients whose website takes bookings (never a health business: lib/biz-email.mjs).
-  if (body.action !== "read-brand" && !customerEmailsSetupAllowed(row.data)) {
+  if (body.action !== "read-brand" && body.action !== "read-packages" && !customerEmailsSetupAllowed(row.data)) {
     const cl0 = row.data || {};
     if (customerEmailsHealthBlocked(cl0)) return json({ ok: false, error: "Customer emails are off for health businesses: a patient's email needs a signed privacy agreement first." }, 403);
     return json({ ok: false, error: "That business could not be found." }, 404);
@@ -75,6 +77,13 @@ export default async (req) => {
   // business's own storage folder a moment ago; only a path inside that folder is accepted.
   if (body.action === "read-brand") {
     const r = await readBrandFile(db, row.id, body.path, body.type);
+    const { status, ...rest } = r;
+    return json(rest, status || 200);
+  }
+
+  // A price list read into booking packages (KB website-booking-intake). Nothing is saved: the OS shows what was found.
+  if (body.action === "read-packages") {
+    const r = await readPackagesFile(db, row.id, { path: body.path, type: body.type, text: body.text });
     const { status, ...rest } = r;
     return json(rest, status || 200);
   }
