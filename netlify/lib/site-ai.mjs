@@ -25,6 +25,16 @@ const LISTS = {
   faqs: { max: 8, fields: { q: 160, a: 600 }, need: "q" },
 };
 const SPOTS = ["hero", "story", "about"];
+// Whole new pages (Bryson, 2026-12-26: "talk to the ai to be able to build my own custom website from there and add whatever
+// pages I want", clients too). Same shape and limits as the Extra pages card, so they render exactly the same way.
+export const MAX_EXTRA_PAGES = 12;
+const PAGE_RESERVED = ["", "home", "services", "about", "reviews", "contact", "blog", "site", "book"];
+const pageSlug = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+export function cleanPageContent(c0) {
+  const c = c0 || {};
+  return { headline: tidy(c.headline, 90), intro: tidy(c.intro, 260),
+    sections: (Array.isArray(c.sections) ? c.sections : []).slice(0, 8).map((x) => ({ heading: tidy(x && x.heading, 90), text: tidy(x && x.text, 900) })).filter((x) => x.heading && x.text) };
+}
 
 // House rules for anything a customer reads: no dashes (Bryson: the tell of AI writing), no emojis.
 export const tidy = (s, n) => String(s == null ? "" : s).replace(/\s*[—–]\s*/g, ", ").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").replace(/[ \t]+/g, " ").trim().slice(0, n);
@@ -45,7 +55,7 @@ export const SITE_AI_TOOL = {
         items: {
           type: "object",
           properties: {
-            op: { type: "string", enum: ["set_text", "set_list", "add_section", "update_section", "remove_section", "move_section", "hide_section", "show_section", "pick_photo"] },
+            op: { type: "string", enum: ["set_text", "set_list", "add_section", "update_section", "remove_section", "move_section", "hide_section", "show_section", "pick_photo", "add_page", "update_page", "remove_page"] },
             path: S("set_text: one of " + Object.keys(TEXT_PATHS).join(", ") + ", or about.story (paragraphs separated by a blank line). set_list: services, why, process, faqs or marquee."),
             value: S("set_text: the new words."),
             list: { type: "array", items: { type: "object" }, description: "set_list: the whole new list. services items {name, blurb, detail}; why and process items {title, text}; faqs items {q, a}; marquee items {word}." },
@@ -55,6 +65,9 @@ export const SITE_AI_TOOL = {
             block: { type: "object", description: "add_section / update_section fields: heading; text: body; gallery: photos (urls from the photo list); pricing: items [{name, price, text}], note; video: url (YouTube, Vimeo or an uploaded video url), text; areas: text, places [strings]; team: people [{name, role, photo}]." },
             spot: { type: "string", enum: SPOTS, description: "pick_photo: which spot." },
             url: S("pick_photo: a photo url from the list, or empty for automatic."),
+            title: S("add_page / update_page: the page's name in the menu, 1 to 3 words, like Fleet Services or Gift Cards."),
+            slug: S("update_page / remove_page: the slug of an existing extra page, from the list of extra pages."),
+            page: { type: "object", description: "add_page / update_page: {headline (3 to 8 words), intro (one or two sentences, under 220 characters), sections: [{heading (2 to 6 words), text (two to four sentences)}], 3 to 6 sections}. update_page replaces the whole page, so send all of it." },
           },
           required: ["op"],
         },
@@ -75,7 +88,8 @@ Your job, every message:
 2. If what he asks would hurt (fewer calls or bookings, a slower or more confusing page, something off brand, a claim the business cannot back up, a wall of text on a phone), do not just do it. Say plainly why it is a bad idea, and offer a better way. If he insists in a later message, do it and note the risk in one line.
 3. Offer up to three specific next ideas when they are worth it. Skip filler.
 
-What you can change: the words on the site, the order of the home page sections, hiding and showing them, adding sections (text, photo gallery, prices, video, areas we serve, team), and which photo goes in the top of the home page, next to the story, and on the About page. You cannot change the design style, fonts, colours or code from here: for colours and fonts, tell him to use the Brand kit on the Overview tab; for a whole new page, the Extra pages card on the Website tab.
+What you can change: the words on the site, the order of the home page sections, hiding and showing them, adding sections (text, photo gallery, prices, video, areas we serve, team), which photo goes in the top of the home page, next to the story, and on the About page, and whole new pages (add_page, update_page, remove_page) for anything he wants, like a page per service, fleet or commercial work, gift cards, careers, financing or a city. A new page gets its own link in the menu and the site's design. Only write a page that has something real to say for this business, never filler. You cannot change the design style, fonts, colours or code from here: for colours and fonts, tell him to use the Brand kit on the Overview tab.
+${ctx.pageRule || ""}
 
 Rules for every word a customer will read:
 NEVER use a dash of any kind between words, write two sentences or use a comma. No emojis. Use contractions and write how a person talks. Avoid the phrases that make writing sound machine made: it's not just X, it's Y; in today's world; unlock, elevate, leverage, seamless, robust, game changer. Never invent facts: no years in business, awards, certifications, guarantees, numbers of customers, prices or reviews he has not given you. Keep headlines short and specific to this business. Every button says something specific to this business. Phones come first: short paragraphs.
@@ -89,7 +103,7 @@ Photos you may use (url, then whether it is their own photo or a background phot
 ${ctx.photos.slice(0, 40).map((p) => `${p.url} ${p.own ? "own" : "background"}${p.label ? ` ${p.label}` : ""}`).join("\n") || "none yet"}
 
 The website as it is right now (a draft he may not have saved yet), as JSON:
-${JSON.stringify({ content: ctx.draft.content || {}, homeSections: ctx.layout, addedSections: ctx.draft.blocks || [], photoPicks: ctx.draft.photoPick || {} }).slice(0, 60000)}
+${JSON.stringify({ content: ctx.draft.content || {}, homeSections: ctx.layout, addedSections: ctx.draft.blocks || [], photoPicks: ctx.draft.photoPick || {}, extraPages: (ctx.draft.extraPages || []).map((p) => ({ slug: p.slug, title: p.title, page: p.content })) }).slice(0, 80000)}
 
 Answer only with the answer tool.`;
 }
@@ -119,6 +133,7 @@ const labelOf = (key, blocks) => {
 // `layout` is the resolved home order the draft renders with (site-render homeLayout), so a move always has a place.
 export function applySiteOps(draft0, ops, { layout = [], photos = [] } = {}) {
   const d = { content: JSON.parse(JSON.stringify(draft0.content || {})), blocks: JSON.parse(JSON.stringify(draft0.blocks || [])), photoPick: { ...(draft0.photoPick || {}) },
+    extraPages: JSON.parse(JSON.stringify(Array.isArray(draft0.extraPages) ? draft0.extraPages : [])),
     layout: { home: (layout.length ? layout : ((draft0.layout || {}).home || [])).map((x) => ({ key: x.key, hidden: !!x.hidden })) } };
   const L = d.layout.home;
   const done = [], skipped = [];
@@ -174,6 +189,26 @@ export function applySiteOps(draft0, ops, { layout = [], photos = [] } = {}) {
       const u = https(o.url);
       if (u && !photos.some((p) => p.url === u)) { skipped.push("That photo isn't one of the business's photos"); continue; }
       d.photoPick[o.spot] = u; done.push(u ? `Picked a new photo for ${o.spot === "hero" ? "the top of the page" : o.spot === "story" ? "your story" : "the About page"}` : `Set the ${o.spot} photo back to automatic`);
+    } else if (op === "add_page") {
+      const title = tidy(o.title, 40), content = cleanPageContent(o.page);
+      if (!title || !content.headline || content.sections.length < 2) { skipped.push("Didn't add a page that had nothing in it"); continue; }
+      if (d.extraPages.length >= MAX_EXTRA_PAGES) { skipped.push(`The site already has the most extra pages it can hold (${MAX_EXTRA_PAGES})`); continue; }
+      let slug = pageSlug(title) || "page", n = 2;
+      while (PAGE_RESERVED.includes(slug) || d.extraPages.some((p) => p.slug === slug)) slug = `${pageSlug(title) || "page"}-${n++}`;
+      d.extraPages.push({ slug, title, brief: "Written with the AI editor", content, by: "ai" });
+      done.push(`Added a new page: ${title}`);
+    } else if (op === "update_page") {
+      const pg = d.extraPages.find((p) => p.slug === String(o.slug || ""));
+      if (!pg) { skipped.push(`Couldn't find the page ${o.slug || ""}`.trim()); continue; }
+      const content = o.page ? cleanPageContent(o.page) : null;
+      if (content && (!content.headline || content.sections.length < 2)) { skipped.push(`Left ${pg.title} as it was`); continue; }
+      if (content) pg.content = content;
+      if (tidy(o.title, 40)) pg.title = tidy(o.title, 40);
+      done.push(`Updated the ${pg.title} page`);
+    } else if (op === "remove_page") {
+      const i = d.extraPages.findIndex((p) => p.slug === String(o.slug || ""));
+      if (i < 0) { skipped.push(`Couldn't find the page ${o.slug || ""}`.trim()); continue; }
+      done.push(`Removed the ${d.extraPages[i].title} page`); d.extraPages.splice(i, 1);
     } else skipped.push("Skipped a change I couldn't make");
   }
   // The top of the page always first.

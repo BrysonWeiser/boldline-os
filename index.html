@@ -12379,12 +12379,33 @@ function FilesCard({client,onUpdate}){
 const OF_DESIGN_NAMES = { cinematic:"Cinematic", editorial:"Editorial", showcase:"Showcase" };
 const ofHost = (u) => { try { return new URL(u).hostname.replace(/^www\./,""); } catch(e) { return ""; } };
 const ofHttps = (u) => { let s = String(u||"").trim(); if (s && !/^[a-z]+:\/\//i.test(s)) s = "https://"+s; try { const x = new URL(s); return x.protocol==="https:" && x.hostname.includes(".") ? x.href : ""; } catch(e) { return ""; } };
+// Still pictures from a screen recording, taken in the browser (Bryson, 2026-12-26: "videos of websites that i like"). The AI
+// reads pictures, not video, so these are what it studies. A video the browser can't play (some iPhone .mov files) gives none.
+const ofVideoFrames = (file, n=4) => new Promise((resolve) => {
+  const v = document.createElement("video"), url = URL.createObjectURL(file), out = [];
+  let done = false; const end = () => { if (done) return; done = true; URL.revokeObjectURL(url); resolve(out); };
+  setTimeout(end, 25000);
+  v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+  v.onerror = end;
+  v.onloadedmetadata = async () => {
+    const dur = v.duration; if (!isFinite(dur) || dur <= 0) return end();
+    const w = Math.min(1280, v.videoWidth || 1280), h = Math.round(w * ((v.videoHeight || 720) / (v.videoWidth || 1280)));
+    const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d");
+    for (let i = 0; i < n && !done; i++) {
+      await new Promise((r) => { v.onseeked = r; v.currentTime = Math.min(dur - 0.05, dur * (i + 0.5) / n); });
+      g.drawImage(v, 0, 0, w, h);
+      const b = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.82));
+      if (b) out.push(new File([b], `frame-${i + 1}.jpg`, { type: "image/jpeg" }));
+    }
+    end();
+  };
+});
 function SitesILikeCard({client,onUpdate}){
   const likes = Array.isArray(client.siteLikes) ? client.siteLikes : [];
   const cur = useRef(client); cur.current = client;
-  const [adding,setAdding] = useState(false); const [url,setUrl] = useState(""); const [note,setNote] = useState(""); const [shots,setShots] = useState([]);
+  const [adding,setAdding] = useState(false); const [url,setUrl] = useState(""); const [note,setNote] = useState(""); const [shots,setShots] = useState([]); const [vids,setVids] = useState([]);
   const [busy,setBusy] = useState(""); const [msg,setMsg] = useState(null); const [reading,setReading] = useState({});
-  const thumbs = useOfThumbs(client, likes.flatMap(l=>l.shots||[]));
+  const thumbs = useOfThumbs(client, likes.flatMap(l=>[...(l.shots||[]),...(l.frames||[])]));
   const using = likes.filter(l=>l.use!==false).length;
   const save = (next) => onUpdate({...cur.current, siteLikes: next});
   const study = async (like) => { setReading(r=>({...r,[like.id]:true}));
@@ -12392,17 +12413,25 @@ function SitesILikeCard({client,onUpdate}){
     catch (e) { setMsg({ t:e.message, ok:false }); }
     finally { setReading(r=>{ const n={...r}; delete n[like.id]; return n; }); } };
   const add = async () => { const u = ofHttps(url); if (url.trim() && !u) { setMsg({ t:"That link needs to be a website address, like example.com.", ok:false }); return; }
-    if (!u && !shots.length) { setMsg({ t:"Add a link, a screenshot, or both.", ok:false }); return; }
+    if (!u && !shots.length && !vids.length) { setMsg({ t:"Add a link, a screenshot or a screen recording.", ok:false }); return; }
     if (likes.length >= 12) { setMsg({ t:"That's 12. Remove one to add another.", ok:false }); return; }
     const paths = [];
     for (let i=0;i<shots.length;i++) { setBusy(`Uploading screenshot ${i+1} of ${shots.length}`);
       try { paths.push(await ofUpload(cur.current, await osShrinkPhoto(shots[i]), "likes")); } catch (e) { setBusy(""); setMsg({ t:e.message, ok:false }); return; } }
+    const videos = [], frames = []; let noFrames = false;
+    for (let i=0;i<vids.length;i++) { setBusy(`Taking pictures from video ${i+1} of ${vids.length}`);
+      const fr = await ofVideoFrames(vids[i], vids.length > 1 ? 4 : 8); if (!fr.length) noFrames = true;
+      try { setBusy(`Uploading video ${i+1} of ${vids.length}`); videos.push(await ofUpload(cur.current, vids[i], "likes"));
+        for (const f of fr) frames.push(await ofUpload(cur.current, f, "likes")); }
+      catch (e) { setBusy(""); setMsg({ t:e.message, ok:false }); return; } }
     setBusy("");
-    const like = { id: uid()+uid(), url: u, note: note.trim().slice(0,600), shots: paths, design:"", closest:"", use:true, addedAt: new Date().toISOString() };
-    save([like, ...likes]); setUrl(""); setNote(""); setShots([]); setAdding(false); setMsg(null);
+    const like = { id: uid()+uid(), url: u, note: note.trim().slice(0,600), shots: paths, videos, frames: frames.slice(0,8), design:"", closest:"", use:true, addedAt: new Date().toISOString() };
+    save([like, ...likes]); setUrl(""); setNote(""); setShots([]); setVids([]); setAdding(false);
+    setMsg(noFrames ? { t:"Saved. This phone couldn't take pictures from that video (some iPhone videos do this), so add a screenshot or two for the AI to read.", ok:false } : null);
     study(like); };
   const remove = async (l) => { if (!window.confirm(`Remove ${ofHost(l.url)||"this example"}?`)) return;
-    if ((l.shots||[]).length) await ofCall("delete", { clientId: client.id, paths: l.shots }).catch(()=>{});
+    const own = [...(l.shots||[]),...(l.videos||[]),...(l.frames||[])];
+    if (own.length) await ofCall("delete", { clientId: client.id, paths: own }).catch(()=>{});
     save((cur.current.siteLikes||[]).filter(x=>x.id!==l.id)); };
   const toggle = (l) => save((cur.current.siteLikes||[]).map(x=>x.id===l.id?{...x,use:x.use===false}:x));
   const lbl = {fontSize:9,fontWeight:700,textTransform:"uppercase",letterSpacing:".06em",color:C.textMuted,margin:"10px 0 4px"};
@@ -12412,7 +12441,7 @@ function SitesILikeCard({client,onUpdate}){
         <Label>Websites you like</Label>
         <span style={{fontSize:10.5,fontWeight:700,color:using?C.green:C.textMuted}}>{likes.length ? `${using} guiding the website` : "None yet"}</span>
       </div>
-      <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,marginBottom:10}}>Add sites whose look you love, with a link, screenshots, or both, and say what you like about them. The AI studies each one, and {client.name}'s website is written and edited in that direction, with its own words, photos and colours. It never copies another site.</div>
+      <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,marginBottom:10}}>Add sites whose look you love, with a link, screenshots or a screen recording, and say what you like about them. The AI studies each one, and {client.name}'s website is written and edited in that direction, with its own words, photos and colours. It never copies another site.</div>
       {!adding
         ? <button onClick={()=>{setAdding(true);setMsg(null);}} style={{...ofBtn(true),width:"100%",padding:"11px"}}>+ Add a website you like</button>
         : <div style={{padding:12,borderRadius:12,border:`1px solid ${C.borderAccent}`,backgroundColor:"rgba(200,168,75,.04)"}}>
@@ -12425,10 +12454,15 @@ function SitesILikeCard({client,onUpdate}){
               {shots.map((f,i)=><span key={i} style={{fontSize:11,color:C.textDim,padding:"5px 9px",borderRadius:20,border:`1px solid ${C.border}`,maxWidth:180,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.name} <button onClick={()=>setShots(s=>s.filter((_,j)=>j!==i))} aria-label="Remove screenshot" style={{background:"none",border:"none",color:C.textMuted,cursor:"pointer",padding:0,marginLeft:4}}>✕</button></span>)}
               {shots.length<4&&<label style={{...ofBtn(false),cursor:"pointer"}}>Add screenshots<input type="file" accept="image/*" multiple onChange={e=>{ const l=[...(e.target.files||[])]; e.target.value=""; setShots(s=>[...s,...l].slice(0,4)); }} style={{display:"none"}}/></label>}
             </div>
-            <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.5,marginTop:6}}>Screenshots give the best read. Some sites block automatic visits, and then a screenshot is the only way the AI can see it.</div>
+            <div style={lbl}>Screen recordings (optional, up to 2 videos)</div>
+            <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+              {vids.map((f,i)=><span key={i} style={{fontSize:11,color:C.textDim,padding:"5px 9px",borderRadius:20,border:`1px solid ${C.border}`,maxWidth:180,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>▶ {f.name} <button onClick={()=>setVids(s=>s.filter((_,j)=>j!==i))} aria-label="Remove" style={{background:"none",border:"none",color:C.textMuted,cursor:"pointer"}}>✕</button></span>)}
+              {vids.length<2&&<label style={{...ofBtn(false),cursor:"pointer"}}>Add a video<input type="file" accept="video/*" multiple onChange={e=>{ const l=[...(e.target.files||[])].filter(f=>{ if(f.size>OF_MAX_BYTES){ setMsg({t:`${f.name} is over 50 MB. Record a shorter clip.`,ok:false}); return false; } return true; }); e.target.value=""; setVids(s=>[...s,...l].slice(0,2)); }} style={{display:"none"}}/></label>}
+            </div>
+            <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.5,marginTop:6}}>A short screen recording scrolling down the site works great. The OS takes still pictures from it for the AI, since it reads pictures, not video. Screenshots give the best read. Some sites block automatic visits, and then a screenshot is the only way the AI can see it.</div>
             <div style={{display:"flex",gap:8,marginTop:12}}>
               <button onClick={add} disabled={!!busy} style={{...ofBtn(true),flex:1,padding:"10px"}}>{busy||"Save and study it"}</button>
-              <button onClick={()=>{setAdding(false);setShots([]);setMsg(null);}} disabled={!!busy} style={ofBtn(false)}>Cancel</button>
+              <button onClick={()=>{setAdding(false);setShots([]);setVids([]);setMsg(null);}} disabled={!!busy} style={ofBtn(false)}>Cancel</button>
             </div>
           </div>}
       {msg&&<div style={{fontSize:11.5,lineHeight:1.55,marginTop:8,color:msg.ok?C.green:C.red}}>{msg.t}</div>}
@@ -12437,12 +12471,16 @@ function SitesILikeCard({client,onUpdate}){
           <div key={l.id} style={{padding:12,borderRadius:12,border:`1px solid ${on?C.border:"rgba(255,255,255,.05)"}`,backgroundColor:"rgba(255,255,255,.02)",opacity:on?1:.6,minWidth:0,display:"flex",flexDirection:"column",gap:8}}>
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,minWidth:0}}>
               {host ? <a href={l.url} target="_blank" rel="noopener noreferrer" style={{fontSize:13,fontWeight:800,color:C.gold,textDecoration:"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{host} ↗</a>
-                    : <span style={{fontSize:13,fontWeight:800,color:C.text}}>Screenshots</span>}
+                    : <span style={{fontSize:13,fontWeight:800,color:C.text}}>{(l.videos||[]).length&&!(l.shots||[]).length?"Screen recording":"Screenshots"}</span>}
               {l.closest&&<span style={{fontSize:9.5,fontWeight:800,padding:"2px 8px",borderRadius:20,border:`1px solid ${C.borderAccent}`,color:C.gold,whiteSpace:"nowrap",flexShrink:0}}>Closest: {OF_DESIGN_NAMES[l.closest]}</span>}
             </div>
             {(l.shots||[]).length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:6}}>
               {l.shots.map(p=><button key={p} onClick={()=>ofOpen(client,p).catch(e=>setMsg({t:e.message,ok:false}))} title="Open the screenshot" style={{minWidth:0,aspectRatio:"4/3",borderRadius:8,overflow:"hidden",border:`1px solid ${C.border}`,padding:0,cursor:"pointer",background:"rgba(255,255,255,.04)"}}>
                 {thumbs[p]&&<img src={thumbs[p]} alt="Screenshot" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>}</button>)}
+            </div>}
+            {((l.videos||[]).length>0||(l.frames||[]).length>0)&&<div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:6}}>
+              {(l.videos||[]).map((p,i)=><button key={p} onClick={()=>ofOpen(client,p).catch(e=>setMsg({t:e.message,ok:false}))} title="Watch the recording" style={{minWidth:0,aspectRatio:"4/3",borderRadius:8,border:`1px solid ${C.borderAccent}`,background:"rgba(200,168,75,.08)",color:C.gold,fontSize:11,fontWeight:800,cursor:"pointer"}}>▶ Video{(l.videos||[]).length>1?` ${i+1}`:""}</button>)}
+              {(l.frames||[]).slice(0,8-(l.videos||[]).length).map(p=><div key={p} style={{minWidth:0,aspectRatio:"4/3",borderRadius:8,overflow:"hidden",border:`1px solid ${C.border}`,background:"rgba(255,255,255,.03)"}}>{thumbs[p]&&<img src={thumbs[p]} alt="A still from the recording" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>}</div>)}
             </div>}
             {l.note&&<div style={{fontSize:11.5,color:C.textDim,lineHeight:1.55}}><b style={{color:C.text}}>You like: </b>{l.note}</div>}
             <div style={{fontSize:11.5,lineHeight:1.55,color:l.design?C.textDim:C.textMuted}}>
@@ -14590,6 +14628,7 @@ const seLinkBtn={padding:0,border:"none",background:"none",color:C.gold,fontSize
 // What to call the person customers will work with, from the kind of business: health gets "doctor", otherwise "owner".
 const sePeopleWord=(cl)=>/chiro|doctor|dental|dentist|clinic|medical|physio|therap|wellness|health|med ?spa|optom|vet\b|veterin|orthodon|dermat|acupunct|massage/i.test(`${(cl&&cl.niche)||""} ${(cl&&cl.name)||""}`)?"doctor":"owner";
 const seDraftOf=(w,cl)=>({content:JSON.parse(JSON.stringify(w.content||{})),layout:{home:seLayout(w)},blocks:JSON.parse(JSON.stringify(w.blocks||[])),photoPick:{...(w.photoPick||{})},
+  extraPages:JSON.parse(JSON.stringify(Array.isArray(w.extraPages)?w.extraPages:[])),
   galleryPick:Array.isArray(w.galleryPick)?[...w.galleryPick]:null,galleryTitle:w.galleryTitle||"",reviews:seReviewsOf({...(cl||{}),website:w}),photoOff:Array.isArray(w.photoOff)?[...w.photoOff]:[],reviewMode:w.reviewMode==="recent"?"recent":"picked",
   people:((((cl||{}).landingPage||{}).people)||[]).map(x=>({photoPath:x.photoPath||"",name:x.name||"",role:x.role||"",bio:x.bio||""})),peopleTitle:(((cl||{}).landingPage||{}).peopleTitle)||""});
 // 🔴 Words on a website (KB site-words-in-os): a written site always has services and a story.
@@ -14698,6 +14737,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
   // Custom work (the AI editor and new sections) is his own businesses and Signature clients. A standard client's
   // site can still have any words, its sections shown, hidden or reordered, and its photos chosen (KB site-editor).
   const custom=isOwned(client)||wdTerms(client).tier==="signature";
+  const [pvPage,setPvPage]=useState("");   // which page the preview shows when the draft has extra pages
   const isClient=!client.internal;
   const [draft,setDraft]=useState(()=>seDraftOf(w,client));
   const [open,setOpen]=useState(pitch?"photos":custom?"ai":"sections");
@@ -14789,10 +14829,14 @@ function SiteEditorCard({client,onUpdate,pitch}){
       setMsg("✓ Saved. The preview link shows it now."); return; }
     // 🔴 A draft with no words at all never replaces a site that has them (the stale-draft bug above, KB site-words-in-os).
     const keepWords=!seHasWords(draft.content)&&seHasWords(w.content);
-    const snap={content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsHidden:w.reviewsHidden||[],photoOff:w.photoOff||[],at:new Date().toISOString()};
+    // Pages the AI added (Bryson, 2026-12-26). A client's pages past what their agreement includes are paid extras: ask first.
+    const xp=(draft.extraPages||[]).map(p=>({...p,title:siteDeDash(p.title||"").trim(),content:siteDeDash(p.content||{})}));
+    if(isClient){ const allow=wdExtraAllowance(wdTerms(client)), had=(w.extraPages||[]).length;
+      if(xp.length>allow&&xp.length>had&&!window.confirm(`${client.name}'s agreement includes ${allow} extra page${allow===1?"":"s"}, and this saves ${xp.length}. The extra ${xp.length-Math.max(allow,had)===1?"one is a paid page":"ones are paid pages"}${wdTerms(client).extraPagePrice?` ($${wdTerms(client).extraPagePrice} each)`:""}.\n\nSave it to the website anyway?`)) return; }
+    const snap={extraPages:w.extraPages||[],content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsHidden:w.reviewsHidden||[],photoOff:w.photoOff||[],at:new Date().toISOString()};
     const lp0=client.landingPage||{}, ppl=sePeopleClean(draft.people), pTitle=leNoDash(draft.peopleTitle||"").trim();
     const pplPatch=JSON.stringify(ppl)!==JSON.stringify(sePeopleClean(lp0.people||[]))||pTitle!==(lp0.peopleTitle||"")?{landingPage:{...lp0,people:ppl,peopleTitle:pTitle}}:{};
-    onUpdate&&onUpdate({...client,...pplPatch,website:{...w,content:keepWords?w.content:siteDeDash(draft.content),layout:draft.layout,blocks:seDeDashBlocks(draft.blocks),photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),reviewMode:draft.reviewMode,photoOff:draft.photoOff||[],...revPatch(),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
+    onUpdate&&onUpdate({...client,...pplPatch,website:{...w,content:keepWords?w.content:siteDeDash(draft.content),extraPages:xp,layout:draft.layout,blocks:seDeDashBlocks(draft.blocks),photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),reviewMode:draft.reviewMode,photoOff:draft.photoOff||[],...revPatch(),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
     setMsg((w.published?"✓ Saved. It's on the live site now.":"✓ Saved.")+(keepWords?" The words were blank here, so the saved ones were kept.":""));
   };
   // The words a stale draft blanked out, from the last save that still had them (or the preview they came from).
@@ -14802,7 +14846,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
     onUpdate&&onUpdate({...client,website:{...w,content:siteDeDash(back.content),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
     setMsg("✓ The words are back, here and on the website. Undo puts it back the way it was."); };
   const undo=()=>{ const h=(w.history||[])[0]; if(!h) return; if(!window.confirm("Put the website back the way it was before the last save?")) return;
-    onUpdate&&onUpdate({...client,website:{...w,content:h.content,layout:h.layout,blocks:h.blocks,photoPick:h.photoPick,...("galleryPick" in h?{galleryPick:h.galleryPick,galleryTitle:h.galleryTitle||""}:{}),...("reviews" in h?{reviews:h.reviews,reviewsHidden:h.reviewsHidden||[]}:{}),...("photoOff" in h?{photoOff:h.photoOff}:{}),history:(w.history||[]).slice(1)}}); setMsg("✓ Put back."); };
+    onUpdate&&onUpdate({...client,website:{...w,content:h.content,layout:h.layout,blocks:h.blocks,photoPick:h.photoPick,...("extraPages" in h?{extraPages:h.extraPages}:{}),...("galleryPick" in h?{galleryPick:h.galleryPick,galleryTitle:h.galleryTitle||""}:{}),...("reviews" in h?{reviews:h.reviews,reviewsHidden:h.reviewsHidden||[]}:{}),...("photoOff" in h?{photoOff:h.photoOff}:{}),history:(w.history||[]).slice(1)}}); setMsg("✓ Put back."); };
   const lbl={fontSize:9,fontWeight:700,textTransform:"uppercase",letterSpacing:".06em",color:C.textMuted,marginBottom:4};
   const small=(primary,dis)=>({padding:"7px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,cursor:dis?"default":"pointer",border:`1px solid ${primary?C.borderAccent:C.border}`,backgroundColor:primary?"rgba(200,168,75,.1)":"rgba(255,255,255,.04)",color:primary?C.gold:C.textDim,opacity:dis?.45:1,flexShrink:0});
   const tab=(k,l)=><button key={k} onClick={()=>setOpen(k)} style={{padding:"8px 13px",fontSize:12,fontWeight:800,borderRadius:20,cursor:"pointer",border:`1px solid ${open===k?C.gold:C.border}`,backgroundColor:open===k?C.goldDim:"transparent",color:open===k?C.gold:C.textDim}}>{l}</button>;
@@ -14846,7 +14890,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
       {b.type==="team"&&<><div style={lbl}>People</div>{rows("people",[["name","Name"],["role","Role"]],{name:"",role:"",photo:""},8)}</>}
     </div>);
   };
-  const preview={...client,website:{...w,content:draft.content,layout:draft.layout,blocks:draft.blocks,photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:draft.galleryTitle,photoOff:draft.photoOff||[],reviewMode:draft.reviewMode,...revPatch()}};
+  const preview={...client,website:{...w,content:draft.content,extraPages:draft.extraPages||w.extraPages||[],layout:draft.layout,blocks:draft.blocks,photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:draft.galleryTitle,photoOff:draft.photoOff||[],reviewMode:draft.reviewMode,...revPatch()}};
   preview.landingPage={...(client.landingPage||{}),people:sePeopleClean(draft.people),peopleTitle:draft.peopleTitle||""};
   if(pitch&&pc&&pc.content){ const had=new Set((client.mediaLibrary||[]).map(m=>m&&String(m.url||"").split("?")[0]));
     preview.mediaLibrary=[...(client.mediaLibrary||[]),...demoPhotosToLibrary(pc.media).filter(m=>!had.has(String(m.url).split("?")[0]))];
@@ -15053,7 +15097,10 @@ function SiteEditorCard({client,onUpdate,pitch}){
       {msg&&<div style={{fontSize:11.5,color:msg[0]==="✓"?C.green:C.amber,marginTop:8}}>{msg}</div>}
       <div style={{marginTop:12}}><div style={lbl}>Preview of the {open==="people"?"About":open==="reviews"?"Reviews":"Home"} page{dirty?" (with your changes)":""}</div>
         {pitch&&!(pc&&pc.content)?<div style={{padding:16,fontSize:12,color:C.textMuted}}>{pc&&pc.err?pc.err:"Loading the preview…"}</div>
-          :<SiteFrame client={preview} page={open==="people"?"about":open==="reviews"?"reviews":"home"} theme={siteTheme} height={1400} scale={0.42} title="Website preview"/>}</div>
+          :<>{!pitch&&(draft.extraPages||[]).length>0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",padding:"8px 10px",borderBottom:`1px solid ${C.border}`}}>
+            {[["","Home"],...(draft.extraPages||[]).map(p=>["x-"+p.slug,p.title])].map(([id,label])=>(
+              <button key={id||"home"} onClick={()=>setPvPage(id)} style={{padding:"5px 10px",fontSize:11,fontWeight:700,borderRadius:999,border:`1px solid ${(pvPage===id)?C.gold:C.border}`,background:pvPage===id?"rgba(200,168,75,.12)":"transparent",color:pvPage===id?C.gold:C.textDim,cursor:"pointer"}}>{label}</button>))}</div>}
+          <SiteFrame client={preview} page={pvPage&&(draft.extraPages||[]).some(p=>"x-"+p.slug===pvPage)?pvPage:open==="people"?"about":open==="reviews"?"reviews":"home"} theme={siteTheme} height={1400} scale={0.42} title="Website preview"/></>}</div>
     </div>
   );
 }
