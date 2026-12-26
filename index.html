@@ -12605,7 +12605,7 @@ const osIntake = (cl) => {
 function BookingCard({client,onUpdate}){
   const b0 = client.booking || {};
   const tz = b0.tz || "America/Phoenix";
-  const [cfg,setCfg] = useState(()=>({ packages:(b0.packages||[]).map(p=>({...p})), hours:(Array.isArray(b0.hours)&&b0.hours.length===7?b0.hours:BK_DEFAULT_HOURS).map(h=>h?[...h]:null),
+  const [cfg,setCfg] = useState(()=>({ packages:(b0.packages||[]).map(p=>({...p})), addons:(b0.addons||[]).map(a=>({...a,only:[...(a.only||[])]})), hours:(Array.isArray(b0.hours)&&b0.hours.length===7?b0.hours:BK_DEFAULT_HOURS).map(h=>h?[...h]:null),
     buffer:b0.buffer!=null?b0.buffer:30, leadHours:b0.leadHours!=null?b0.leadHours:12, daysAhead:b0.daysAhead||21, note:b0.note||"", cta:b0.cta||"",
     askAddress:b0.askAddress!==false, addressLabel:b0.addressLabel||"" }));
   const [saved,setSaved] = useState(false);
@@ -12615,14 +12615,21 @@ function BookingCard({client,onUpdate}){
   const setPkg = (i,k,v)=>setCfg(c=>({...c,packages:c.packages.map((p,j)=>j===i?{...p,[k]:v}:p)}));
   const addPkg = ()=>setCfg(c=>({...c,packages:[...c.packages,{id:uid().slice(0,8),name:"",price:"",minutes:120,desc:""}]}));
   const delPkg = (i)=>setCfg(c=>({...c,packages:c.packages.filter((_,j)=>j!==i)}));
+  // Add-ons (Bryson, 2026-12-26): extras ticked after a package, never packages of their own. KB website-booking-intake.
+  const setAdd = (i,k,v)=>setCfg(c=>({...c,addons:c.addons.map((a,j)=>j===i?{...a,[k]:v}:a)}));
+  const addAdd = ()=>setCfg(c=>({...c,addons:[...c.addons,{id:uid().slice(0,8),name:"",price:"",minutes:0,desc:"",only:[]}]}));
+  const delAdd = (i)=>setCfg(c=>({...c,addons:c.addons.filter((_,j)=>j!==i)}));
   const depBad = cfg.packages.some(p=>String(p.depositLink||"").trim()&&!bkHttps(p.depositLink));
   // The business's own photos, for the picture on each package's card (leIsPhoto: photos, and a logo marked as both).
   const bkPhotos = (client.mediaLibrary||[]).filter(m=>leIsPhoto(m)&&bkHttps(m.url));
   const setHr = (i,v)=>setCfg(c=>({...c,hours:c.hours.map((h,j)=>j===i?v:h)}));
   const save = (extra={}) => {
-    const packages = cfg.packages.map(p=>({...p,name:String(p.name||"").trim(),price:String(p.price||"").trim(),desc:String(p.desc||"").trim(),minutes:Number(p.minutes)||120,
+    const packages = cfg.packages.map(p=>({...p,name:String(p.name||"").trim(),price:String(p.price||"").trim(),desc:String(p.desc||"").trim(),minutes:Number(p.minutes)||120,group:String(p.group||"").trim(),
       deposit:String(p.deposit||"").trim(),depositLink:bkHttps(p.depositLink)?String(p.depositLink).trim():"",photo:bkHttps(p.photo)?String(p.photo).trim():""})).filter(p=>p.name);
-    onUpdate({...client, booking:{...b0, ...cfg, packages, cta:String(cfg.cta||"").trim(), note:String(cfg.note||"").trim(), addressLabel:String(cfg.addressLabel||"").trim(), tz, ...extra}});
+    const ids = new Set(packages.map(p=>p.id));
+    const addons = (cfg.addons||[]).map(a=>({id:a.id,name:String(a.name||"").trim(),price:String(a.price||"").trim(),minutes:Number(a.minutes)||0,desc:String(a.desc||"").trim(),
+      only:(a.only||[]).filter(x=>ids.has(x))})).filter(a=>a.name);
+    onUpdate({...client, booking:{...b0, ...cfg, packages, addons, cta:String(cfg.cta||"").trim(), note:String(cfg.note||"").trim(), addressLabel:String(cfg.addressLabel||"").trim(), tz, ...extra}});
     setSaved(true); setTimeout(()=>setSaved(false),1500);
   };
   const I = osIntake(client);
@@ -12702,8 +12709,13 @@ function BookingCard({client,onUpdate}){
 
       {I.wanted==="book"&&<>
       <div style={sub}>Packages</div>
-      <PriceListImport client={client} lbl={lbl} small={small} onAdd={(list,replace)=>setCfg(c=>{ const made=list.map(p=>({id:uid().slice(0,8),name:p.name,price:p.price,minutes:p.minutes||120,desc:p.desc}));
-        return {...c,packages:(replace?made:[...c.packages,...made]).slice(0,12)}; })}/>
+      <PriceListImport client={client} lbl={lbl} small={small} onAdd={(found,replace)=>setCfg(c=>{
+        const made=(found.packages||[]).map(p=>({id:uid().slice(0,8),name:p.name,price:p.price,minutes:p.minutes||120,desc:p.desc,group:p.group||"",plan:!!p.plan}));
+        const packages=(replace?made:[...c.packages,...made]).slice(0,12);
+        // An add-on limited to some packages is matched to them by name, among the packages it will sit beside.
+        const byName=(n)=>{ const k=String(n||"").trim().toLowerCase(); const p=packages.find(x=>String(x.name||"").trim().toLowerCase()===k); return p&&p.id; };
+        const madeA=(found.addons||[]).map(a=>({id:uid().slice(0,8),name:a.name,price:a.price,minutes:a.minutes||0,desc:a.desc||"",only:(a.for||[]).map(byName).filter(Boolean)}));
+        return {...c,packages,addons:(replace?madeA:[...(c.addons||[]),...madeA]).slice(0,20)}; })}/>
       {cfg.packages.length===0&&<div style={{fontSize:11.5,color:C.textMuted,marginBottom:8}}>No packages yet. Add the ones customers can pick, like "Full Detail" or "Interior Only".</div>}
       {cfg.packages.map((p,i)=>(
         <div key={p.id||i} style={{padding:10,borderRadius:10,border:`1px solid ${C.border}`,backgroundColor:"rgba(255,255,255,.02)",marginBottom:8,display:"grid",gap:8}}>
@@ -12716,6 +12728,7 @@ function BookingCard({client,onUpdate}){
             <div style={{flex:1,minWidth:0}}><div style={lbl}>What's included (optional)</div><input value={p.desc} onChange={e=>setPkg(i,"desc",e.target.value)} placeholder="Hand wash, wax, interior vacuum and wipe down" style={inp}/></div>
             <button onClick={()=>delPkg(i)} style={small(false)}>Remove</button>
           </div>
+          <div><div style={lbl}>Group on the booking page (optional)</div><input value={p.group||""} onChange={e=>setPkg(i,"group",e.target.value)} placeholder="Interior, Exterior, Memberships..." style={inp}/></div>
           <div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
             {p.photo&&<img src={p.photo} alt="" style={{width:64,height:40,objectFit:"cover",borderRadius:6,flexShrink:0}}/>}
             <div style={{flex:1,minWidth:0}}><div style={lbl}>Photo on its card (optional)</div>
@@ -12734,6 +12747,24 @@ function BookingCard({client,onUpdate}){
           <label style={{display:"flex",alignItems:"center",gap:8,fontSize:12,color:C.textDim,cursor:"pointer"}}><input type="checkbox" checked={!!p.plan} onChange={e=>setPkg(i,"plan",e.target.checked)}/>This is a subscription or membership (its customers never get "time for another" emails)</label>
         </div>))}
       <button onClick={addPkg} style={small(true)}>+ Add a package</button>
+      <div style={{...sub,marginTop:18}}>Add-ons</div>
+      <div style={{fontSize:11.5,color:C.textMuted,marginBottom:8,lineHeight:1.55}}>Extras customers can tick after picking a package, like pet hair removal. Their time is added to the job, so only times long enough show up.</div>
+      {(cfg.addons||[]).map((a,i)=>(
+        <div key={a.id||i} style={{padding:10,borderRadius:10,border:`1px solid ${C.border}`,backgroundColor:"rgba(255,255,255,.02)",marginBottom:8,display:"grid",gap:8}}>
+          <div style={{display:"grid",gridTemplateColumns:"minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)",gap:8}}>
+            <div><div style={lbl}>Name</div><input value={a.name} onChange={e=>setAdd(i,"name",e.target.value)} placeholder="Pet hair removal" style={inp}/></div>
+            <div><div style={lbl}>Price</div><input value={a.price} onChange={e=>setAdd(i,"price",e.target.value)} placeholder="$30" style={inp}/></div>
+            <div><div style={lbl}>Adds</div><select value={a.minutes||0} onChange={e=>setAdd(i,"minutes",Number(e.target.value))} style={sel}>{[0,15,30,45,60,90,120,180,240].map(m=><option key={m} value={m}>{m?bkDur(m):"No extra time"}</option>)}</select></div>
+          </div>
+          <div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
+            <div style={{flex:1,minWidth:0}}><div style={lbl}>What it is (optional)</div><input value={a.desc||""} onChange={e=>setAdd(i,"desc",e.target.value)} placeholder="For seats and carpets with a lot of pet hair" style={inp}/></div>
+            <button onClick={()=>delAdd(i)} style={small(false)}>Remove</button>
+          </div>
+          {cfg.packages.filter(p=>p.name).length>1&&<div><div style={lbl}>Works with {(a.only||[]).length?"only these":"every package"} (tick to limit it)</div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:"6px 14px"}}>{cfg.packages.filter(p=>p.name).map(p=>(
+              <label key={p.id} style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:C.textDim,cursor:"pointer"}}><input type="checkbox" checked={(a.only||[]).includes(p.id)} onChange={e=>setAdd(i,"only",e.target.checked?[...(a.only||[]),p.id]:(a.only||[]).filter(x=>x!==p.id))}/>{p.name}</label>))}</div></div>}
+        </div>))}
+      <button onClick={addAdd} style={small(false)}>+ Add an add-on</button>
       {cfg.packages.length>0&&payOn&&<div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:8}}>Deposits are optional. Right after booking, customers pay the deposit {osPay(client).charge==="full"?"(or the full price) ":""}whichever way they pick from How customers pay below, straight into the business's own account. Card payments mark themselves paid; payment links you mark. Use an exact amount like $50.</div>}
       {cfg.packages.length>0&&!payOn&&<div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:8}}>Deposits are optional. Paste a payment link from the business's own Stripe, Square or PayPal, and after booking the customer gets a "Pay the deposit" button. The money goes straight to the business, never through BoldLine. Mark it paid below once it lands.</div>}
       {depBad&&<div style={{fontSize:11,color:C.red,marginTop:6}}>A deposit link needs to start with https:// (copy it from the payment page's address bar). Until it does, that package has no deposit.</div>}
@@ -12830,7 +12861,7 @@ const bsInstructions = (cl) => `Connect this dashboard's bookings to the website
 
 1. RECEIVE website bookings. Add an endpoint (POST, JSON) and give me its https address. BoldLine sends:
    {"event":"booking.created" | "booking.cancelled" | "booking.test", "source":"boldline-website", "sentAt": ISO,
-    "business": "${cl.name}", "booking": {"id","status","packageId","packageName","price","minutes","start","end"
+    "business": "${cl.name}", "booking": {"id","status","packageId","packageName","price","minutes" (the add-ons' time included),"addons":[{"id","name","price","minutes"}],"start","end"
     (ISO, UTC),"timezone","name","phone","email","address","notes","deposit":{"amount","kind","paid","link"} or null,"createdAt"}}
    - Save booking.created as a job, keyed by booking.id so a resend never makes a duplicate.
    - booking.cancelled: cancel the job with that booking.id.
@@ -12877,7 +12908,9 @@ function PriceListImport({client,onAdd,lbl,small}){
     setBusy(true); setMsg(null);
     try{ const up=await bkUpload(client,f,"price-list",{confirm:false}); await read({path:up.path,type}); }
     catch(err){ setMsg(err.message||"The upload didn't go through."); setBusy(false); } };
-  const add=(replace)=>{ onAdd(found.packages,replace); setFound(null); setMsg("Added. Check each one, set how long it takes, then press Save booking setup."); };
+  const add=(replace)=>{ onAdd(found,replace); setFound(null); setMsg("Added. Check each one, set how long it takes, then press Save booking setup."); };
+  const np=(found&&found.packages||[]).length, na=(found&&found.addons||[]).length;
+  const dur=(m)=>m>=60?`${m/60} hr`:`${m} min`;
   return (<div style={{padding:10,borderRadius:10,border:`1px dashed ${C.borderAccent}`,marginBottom:10}}>
     <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
       <label style={{...small(true),display:"inline-flex",alignItems:"center",cursor:busy?"default":"pointer",opacity:busy?.6:1}}>
@@ -12890,15 +12923,22 @@ function PriceListImport({client,onAdd,lbl,small}){
       <button onClick={()=>read({text})} disabled={busy||!text.trim()} style={{...small(true),marginTop:6,opacity:text.trim()?1:.5}}>Read these</button></div>}
     {msg&&<div style={{fontSize:11.5,color:found?C.green:C.amber,marginTop:8,lineHeight:1.5}}>{msg}</div>}
     {found&&<div style={{marginTop:10}}>
-      <div style={lbl}>Found {found.packages.length} package{found.packages.length===1?"":"s"}</div>
+      <div style={lbl}>Found {np} package{np===1?"":"s"}{na?` and ${na} add-on${na===1?"":"s"}`:""}</div>
       <div style={{display:"grid",gap:6}}>{found.packages.map((p,i)=>(
         <div key={i} style={{fontSize:12,lineHeight:1.45,padding:"7px 9px",borderRadius:8,background:"rgba(255,255,255,.03)"}}>
-          <b style={{color:C.text}}>{p.name}</b>{p.price&&<span style={{color:C.gold}}> {p.price}</span>}<span style={{color:C.textMuted}}>{p.minutes?` · ${p.minutes>=60?`${p.minutes/60} hr`:`${p.minutes} min`}`:" · time not in the file"}</span>
+          {(p.group||p.plan)&&<div style={{fontSize:9.5,fontWeight:700,textTransform:"uppercase",letterSpacing:".04em",color:C.textMuted}}>{[p.group,p.plan?"membership":""].filter(Boolean).join(" · ")}</div>}
+          <b style={{color:C.text}}>{p.name}</b>{p.price&&<span style={{color:C.gold}}> {p.price}</span>}<span style={{color:C.textMuted}}>{p.minutes?` · ${dur(p.minutes)}`:" · time not in the file"}</span>
           {p.desc&&<div style={{color:C.textDim}}>{p.desc}</div>}</div>))}</div>
-      {found.addons&&found.addons.length>0&&<div style={{fontSize:11,color:C.textMuted,marginTop:8,lineHeight:1.5}}>Extras it found (not added as packages, mention them in a package's "What's included" if you like): {found.addons.join("; ")}</div>}
+      {na>0&&<><div style={{...lbl,marginTop:10}}>Add-ons (go in the Add-ons section, not as packages)</div>
+        <div style={{display:"grid",gap:6}}>{found.addons.map((a,i)=>(
+          <div key={i} style={{fontSize:12,lineHeight:1.45,padding:"7px 9px",borderRadius:8,background:"rgba(255,255,255,.03)"}}>
+            <b style={{color:C.text}}>{a.name}</b>{a.price&&<span style={{color:C.gold}}> {a.price}</span>}{a.minutes>0&&<span style={{color:C.textMuted}}> · adds {dur(a.minutes)}</span>}
+            {(a.for||[]).length>0&&<span style={{color:C.textMuted}}> · only with {a.for.join(", ")}</span>}
+            {a.desc&&<div style={{color:C.textDim}}>{a.desc}</div>}</div>))}</div></>}
+      {(found.notes||[]).length>0&&<div style={{fontSize:11,color:C.textMuted,marginTop:10,lineHeight:1.55}}><b style={{color:C.textDim}}>Also in the file</b> (not added, so put any you want in the booking page note or the chat's "things it should know"): {found.notes.join(" ")}</div>}
       <div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap"}}>
-        <button onClick={()=>add(false)} style={small(true)}>Add {found.packages.length===1?"it":`all ${found.packages.length}`}</button>
-        <button onClick={()=>{ if(window.confirm("Replace every package you have now with these?")) add(true); }} style={small(false)}>Replace my packages with these</button>
+        <button onClick={()=>add(false)} style={small(true)}>{np+na===1?"Add it":"Add them all"}</button>
+        <button onClick={()=>{ if(window.confirm("Replace every package and add-on you have now with these?")) add(true); }} style={small(false)}>Replace mine with these</button>
         <button onClick={()=>setFound(null)} style={small(false)}>Cancel</button>
       </div></div>}
   </div>);

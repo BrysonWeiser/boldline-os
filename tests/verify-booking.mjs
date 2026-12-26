@@ -52,7 +52,7 @@ ok("Sundays are closed by default", labels(base(), "2026-10-11").length === 0);
   ok("it looks ahead the set number of days (21 by default)", B.bookingDays(base(), "full", NOW).length === 21);
 }
 ok("🔴 off, or on with no package yet, means no booking at all", !B.bookingOn(base({ booking: { on: false, packages: [PKG] } })) && !B.bookingOn(base({ booking: { on: true, packages: [] } })) && B.bookingOn(base()));
-ok("the website learns the packages, never anyone else's booking", Object.keys(B.publicBooking(base({ bookings: [{ name: "Secret" }] }))).sort().join(",") === "cta,note,on,packages,tz" && !JSON.stringify(B.publicBooking(base())).includes("Secret"));
+ok("the website learns the packages, never anyone else's booking", Object.keys(B.publicBooking(base({ bookings: [{ name: "Secret" }] }))).sort().join(",") === "addons,cta,note,on,packages,tz" && !JSON.stringify(B.publicBooking(base())).includes("Secret"));
 
 // 2. The server's own check
 {
@@ -107,7 +107,7 @@ ok("the website learns the packages, never anyone else's booking", Object.keys(B
   ok("🔴 a preview never books: inside the OS (about:) or on a ?preview= link", script.includes("var BKP=String(location.href).indexOf('about:')===0||/[?&]preview=/.test(location.search)") && script.includes("if(BKP){bdone('Preview only. Nothing was booked.');return;}")
     && script.indexOf("if(BKP)") < script.indexOf("fetch('/book?token=TOKEN1',{method:'POST'"));
   ok("the shipped script carries no internal comments", !/\/\/ /.test(script.replace(/\/\^https:\//g, "")));
-  ok("open times are asked for the chosen package only", script.includes("fetch('/book?token=TOKEN1&pkg='+encodeURIComponent(BS.pkg))"));
+  ok("open times are asked for the chosen package only", script.includes("fetch('/book?token=TOKEN1&pkg='+encodeURIComponent(BS.pkg)+(BS.add.length?"));
   ok("🔴 one booking widget for the website and the landing page, so they can never work differently", /import \{ bookingWidgetHTML, bookingWidgetJS, BOOKING_WIDGET_CSS \} from "\.\/booking-widget\.mjs";/.test(S)
     && /import \{ bookingWidgetHTML, bookingWidgetJS, BOOKING_WIDGET_CSS \} from "\.\.\/lib\/booking-widget\.mjs";/.test(src("netlify/functions/landing.mjs")));
   ok("the booking script only ships on the Book page of a site that takes bookings", S.includes('${C.bookOn && page === "book" ? `<script>${bookingWidgetJS(cl)}</script>` : ""}')

@@ -93,6 +93,10 @@ export function chatBrief(cl, C, base) {
   if (intake.how === "book" && bk.packages.length) {
     L.push("- Packages you can book online:");
     for (const p of bk.packages) L.push(`  * ${p.name}${p.price ? `, ${p.price}` : ""}${p.minutes ? `, about ${p.minutes >= 60 ? `${Math.round(p.minutes / 6) / 10} hours` : `${p.minutes} minutes`}` : ""}${p.desc ? `: ${str(p.desc, 200)}` : ""}`);
+    if (bk.addons.length) {
+      L.push("- Add-ons, extras added to a package when booking (never booked on their own):");
+      for (const a of bk.addons) L.push(`  * ${a.name}${a.price ? `, ${a.price}` : ""}${a.minutes ? `, adds about ${a.minutes} minutes` : ""}${a.only.length ? `, only with ${a.only.map((id) => (bk.packages.find((p) => p.id === id) || {}).name).filter(Boolean).join(" or ")}` : ""}${a.desc ? `: ${str(a.desc, 160)}` : ""}`);
+    }
   }
   const hrs = hoursLines(cl);
   if (hrs.length) L.push(`- Hours: ${hrs.join("; ")}`);
