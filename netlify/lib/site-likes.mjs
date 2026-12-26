@@ -5,6 +5,8 @@
 //   url      the site's address (optional when he only has screenshots)
 //   note     what HE likes about it, in his words
 //   shots    screenshots he uploaded, stored PRIVATELY (owner-files bucket), never on a public address
+//   videos   screen recordings of the site he uploaded (same private folder), kept for him to watch
+//   frames   still pictures the OS took from those recordings, in order; the AI studies these
 //   design   what the AI saw: layout, colours, type, feel, in plain words (written by "study")
 //   closest  which of our website designs is nearest to it
 //   use      false = keep it on the board but leave it out of the website writer
@@ -14,6 +16,9 @@
 const dash = (s) => String(s == null ? "" : s).replace(/\s*[—–]\s*/g, ", ").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "");
 const clip = (s, n) => dash(s).replace(/[ \t]+/g, " ").trim().slice(0, n);
 export const LIKE_MAX = 12, SHOT_MAX = 4;
+// Screen recordings of a site (Bryson, 2026-12-26: "upload example websites and videos of websites that i like"). The AI
+// reads pictures, not video, so the OS takes still frames from each recording in the browser and those are studied.
+export const VIDEO_MAX = 2, FRAME_MAX = 8;
 export const DESIGN_IDS = ["cinematic", "editorial", "showcase"];
 
 export const httpsUrl = (u) => {
@@ -26,9 +31,11 @@ export const siteHost = (u) => { try { return new URL(u).hostname.replace(/^www\
 export function cleanLike(e, clientId) {
   const o = e || {};
   const shots = (Array.isArray(o.shots) ? o.shots : []).map(String).filter((p) => p.startsWith(`${clientId}/likes/`) && !p.includes("..")).slice(0, SHOT_MAX);
+  const own = (a, n) => (Array.isArray(a) ? a : []).map(String).filter((p) => p.startsWith(`${clientId}/likes/`) && !p.includes("..")).slice(0, n);
+  const videos = own(o.videos, VIDEO_MAX), frames = own(o.frames, FRAME_MAX).filter((p) => /\.(png|jpe?g|webp)$/i.test(p));
   return {
     id: String(o.id || "").replace(/[^a-z0-9-]/gi, "").slice(0, 40) || Math.random().toString(36).slice(2, 10),
-    url: httpsUrl(o.url), note: clip(o.note, 600), shots,
+    url: httpsUrl(o.url), note: clip(o.note, 600), shots, videos, frames,
     design: clip(o.design, 900), closest: DESIGN_IDS.includes(o.closest) ? o.closest : "",
     use: o.use !== false, addedAt: String(o.addedAt || new Date().toISOString()).slice(0, 30),
   };

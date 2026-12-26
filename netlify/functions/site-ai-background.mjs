@@ -9,7 +9,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { isOwned } from "../lib/owned.mjs";
-import { termsOf } from "../lib/website-deal.mjs";
+import { termsOf, extraPageAllowance } from "../lib/website-deal.mjs";
 import { homeLayout } from "../lib/site-render.mjs";
 import { humanize, humanizeDeep, NO_DASH_RULE } from "../lib/humanize.mjs";
 import { SITE_AI_MODEL, SITE_AI_TOOL, siteAISystem, applySiteOps, cleanAnswer } from "../lib/site-ai.mjs";
@@ -38,7 +38,12 @@ export default async (req) => {
   if (!isOwned(row.data) && termsOf(row.data).tier !== "signature") return json({ ok: false, error: "The AI editor comes with the Signature website." }, 403);
   const cl = { ...row.data, id: clientId };
   const d0 = body.draft || {};
-  const draft = { content: d0.content || (cl.website || {}).content || {}, layout: d0.layout || {}, blocks: Array.isArray(d0.blocks) ? d0.blocks : [], photoPick: d0.photoPick || {} };
+  const draft = { content: d0.content || (cl.website || {}).content || {}, layout: d0.layout || {}, blocks: Array.isArray(d0.blocks) ? d0.blocks : [], photoPick: d0.photoPick || {},
+    extraPages: Array.isArray(d0.extraPages) ? d0.extraPages : (((cl.website || {}).extraPages) || []) };
+  // A client's extra pages are paid for (KB website-builder): past what their agreement includes, a new page is a paid
+  // extra. The AI says so and still builds it in the draft when asked; the OS asks again before it is saved.
+  const owned = isOwned(cl), allow = owned ? Infinity : extraPageAllowance(termsOf(cl)), price = termsOf(cl).extraPagePrice;
+  const pageRule = owned ? "" : `This is a client's website. Their agreement includes ${allow} extra page${allow === 1 ? "" : "s"} and the site has ${draft.extraPages.length}. If he asks for a page past that, tell him in one line that it's a paid extra page${price ? ` (${"$" + price} each on their agreement)` : ""} and needs adding to what they pay before it goes live, then build it if he still wants it.`;
   const photos = [
     ...((cl.mediaLibrary || []).filter((m) => isPhotoImg(m) && /^https:\/\//.test(m.url || "")).map((m) => ({ url: m.url, own: true, label: String(m.label || "").slice(0, 60) }))),
     ...((((cl.website || {}).stock) || []).filter((x) => x && /^https:\/\//.test(x.url || "")).map((x) => ({ url: x.url, own: false, label: String(x.alt || "").slice(0, 60) }))),
@@ -55,7 +60,7 @@ export default async (req) => {
   try {
     const msg = await new Anthropic().messages.create({
       model: SITE_AI_MODEL, max_tokens: 8000,
-      system: `${siteAISystem(cl, { draft, layout, photos })}\n\n${NO_DASH_RULE}`,
+      system: `${siteAISystem(cl, { draft, layout, photos, pageRule })}\n\n${NO_DASH_RULE}`,
       tools: [SITE_AI_TOOL], tool_choice: { type: "tool", name: "answer" },
       messages: turns,
     });
@@ -69,6 +74,9 @@ export default async (req) => {
       ...(b.text != null ? { text: humanize(b.text) } : {}), ...(b.note != null ? { note: humanize(b.note) } : {}),
       ...(b.items ? { items: b.items.map((i) => ({ ...i, name: humanize(i.name), text: humanize(i.text) })) } : {}), ...(b.places ? { places: b.places.map((x) => humanize(x)) } : {}),
       ...(b.people ? { people: b.people.map((x) => ({ ...x, name: humanize(x.name), role: humanize(x.role) })) } : {}) }));
+    applied.draft.extraPages = applied.draft.extraPages.map((p) => ({ ...p, title: humanize(p.title), content: humanizeDeep(p.content) }));
+    const over = !owned && applied.draft.extraPages.length > allow && applied.draft.extraPages.length > draft.extraPages.length;
+    if (over) applied.skipped.push(`Heads up: that's ${applied.draft.extraPages.length} extra pages and their agreement includes ${allow}. The extra one is a paid page${price ? ` (${"$" + price} each)` : ""}, so add it to their agreement before you save.`);
     await writeJob(db, clientId, { id: jobId, status: "done", finishedAt: new Date().toISOString(),
       reply: humanize(a.reply), suggestions: a.suggestions.map((x) => humanize(x)), done: applied.done, skipped: applied.skipped,
       draft: a.changes.length ? applied.draft : null });

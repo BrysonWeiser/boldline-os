@@ -16,7 +16,7 @@
 import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
-import { cleanFile, cleanLike, STUDY_PROMPT, parseStudy, pageSummary, SHOT_MAX } from "../lib/site-likes.mjs";
+import { cleanFile, cleanLike, STUDY_PROMPT, parseStudy, pageSummary, SHOT_MAX, FRAME_MAX } from "../lib/site-likes.mjs";
 import { fetchPage } from "../lib/brand-read.mjs";
 
 export const BUCKET = "owner-files";
@@ -96,14 +96,16 @@ export default async (req) => {
   if (action === "study") {
     const like = cleanLike(body.like, id);
     const content = [];
-    for (const p of like.shots.slice(0, SHOT_MAX)) {
+    for (const p of [...like.shots.slice(0, SHOT_MAX), ...like.frames.slice(0, FRAME_MAX)]) {
       const { data } = await db.storage.from(BUCKET).createSignedUrl(p, 600);
       if (data && data.signedUrl && /\.(png|jpe?g|webp|gif)$/i.test(p)) content.push({ type: "image", source: { type: "url", url: data.signedUrl } });
     }
+    // Frames from a screen recording come in order, so the model can tell how the page moves and scrolls.
+    const framesNote = like.frames.length ? `\nThe last ${Math.min(like.frames.length, FRAME_MAX)} pictures are stills taken in order from a screen recording of the site, scrolling from top to bottom. Use them to describe how it moves and how the sections flow too.` : "";
     let summary = "";
     if (like.url) { const page = await fetchPage(like.url); if (!page.error) summary = pageSummary(page.html); }
     if (!content.length && !summary) return json({ ok: false, error: like.url ? "That site doesn't let us look at it automatically. Add a screenshot or two and it can be read from those." : "Add a link or a screenshot first." }, 400);
-    content.push({ type: "text", text: `${STUDY_PROMPT}${like.url ? `\n\nThe site: ${like.url}` : ""}${summary ? `\nWhat the page says about itself:\n${summary}` : ""}${like.note ? `\nWhat the owner likes about it: ${like.note}` : ""}${content.length ? "" : "\nThere are no screenshots, so go on the page's own words and say only what they tell you."}` });
+    content.push({ type: "text", text: `${STUDY_PROMPT}${like.url ? `\n\nThe site: ${like.url}` : ""}${summary ? `\nWhat the page says about itself:\n${summary}` : ""}${like.note ? `\nWhat the owner likes about it: ${like.note}` : ""}${framesNote}${content.length ? "" : "\nThere are no screenshots, so go on the page's own words and say only what they tell you."}` });
     const ai = new Anthropic();
     const t0 = Date.now();
     for (const model of ["claude-sonnet-5-5", "claude-sonnet-5"]) {

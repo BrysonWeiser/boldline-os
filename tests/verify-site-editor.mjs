@@ -116,7 +116,7 @@ ok("an added section with no place goes just before the closing call to action",
   const P = A.siteAISystem(base(), { draft, layout: L, photos });
   ok("🔴 it is told to push back on bad ideas and say why", /do not just do it\. Say plainly why it is a bad idea/.test(P) && /offer a better way/.test(P));
   ok("🔴 it is told never to invent facts or mention BoldLine, and never to use dashes", /Never invent facts/.test(P) && /Never mention BoldLine anywhere on the site/.test(P) && /NEVER use a dash/.test(P) && !/[—–]/.test(P));
-  ok("it knows what it can't do and where he does it instead", /Brand kit on the Overview tab/.test(P) && /Extra pages card/.test(P));
+  ok("it knows what it can't do (colours, fonts) and that it can add whole pages", /Brand kit on the Overview tab/.test(P) && /whole new pages \(add_page/.test(P));
   const F = src("netlify/functions/site-ai-background.mjs");
   ok("🔴 the AI never writes the website: its one write is its answer, on its own server-owned key", (F.match(/\.update\(/g) || []).length === 1 && /\.update\(\{ data: \{ \.\.\.row\.data, siteAiJob: job \}/.test(F) && /"siteAiJob"[,\]]/.test(UI));
   ok("🔴 signed in", /db\.auth\.getUser\(jwt\)/.test(F));
@@ -136,7 +136,7 @@ ok("an added section with no place goes just before the closing call to action",
   ok("a standard client sees what Signature adds and how to offer it", /The AI editor comes with the Signature website/.test(UI));
   ok("for a client, it says their changes count toward their rounds", /count toward their rounds of changes/.test(UI));
   ok("🔴 every save keeps the version before it, and Undo puts it back", /history:\[snap,\.\.\.\(w\.history\|\|\[\]\)\]\.slice\(0,15\)/.test(UI) && /content:h\.content,layout:h\.layout,blocks:h\.blocks,photoPick:h\.photoPick/.test(UI));
-  ok("🔴 the preview shows the draft; the AI's changes go into the draft, not the site", /const preview=\{\.\.\.client,website:\{\.\.\.w,content:draft\.content,layout:draft\.layout,blocks:draft\.blocks,photoPick:draft\.photoPick[,}]/.test(UI) && /if\(job\.draft\) setDraft\(d=>\(\{\.\.\.d,\.\.\.job\.draft\}\)\)/.test(UI));
+  ok("🔴 the preview shows the draft; the AI's changes go into the draft, not the site", /const preview=\{\.\.\.client,website:\{\.\.\.w,content:draft\.content,(extraPages:draft\.extraPages\|\|w\.extraPages\|\|\[\],)?layout:draft\.layout,blocks:draft\.blocks,photoPick:draft\.photoPick[,}]/.test(UI) && /if\(job\.draft\) setDraft\(d=>\(\{\.\.\.d,\.\.\.job\.draft\}\)\)/.test(UI));
   ok("links and photo addresses are never rewritten by the dash cleaner", /blocks:seDeDashBlocks\(draft\.blocks\)/.test(UI) && !/blocks:siteDeDash\(/.test(UI));
   ok("the conversation stays on his device only", /localStorage\.setItem\(store,JSON\.stringify\(msgs\.slice\(-30\)\)\)/.test(UI));
 }
