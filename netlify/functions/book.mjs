@@ -1,6 +1,7 @@
 // Online booking for a business's website (see ../lib/booking.mjs). The OS is the only writer.
 // GET  /book?token=<leadToken>&pkg=<packageId>   the packages, the phone, and open times for that package
-// POST /book?token=<leadToken>                     {packageId, start, name, phone, email, address, notes, page}
+// POST /book?token=<leadToken>                     {packageId, addons:[ids], start, name, phone, email, address, notes, page}
+// GET  ...&add=<id,id>                             open times long enough for the package plus those add-ons
 // The website on a client's own domain reaches this through its own /book (sites/functions/book.mjs).
 import { sendAsBusiness } from "../lib/biz-email.mjs";
 import { createClient } from "@supabase/supabase-js";
@@ -33,7 +34,7 @@ export default async (req) => {
 
   if (req.method === "GET") {
     const pkg = String(url.searchParams.get("pkg") || "");
-    return json({ ok: true, booking: publicBooking(row.data), phone: phoneOf(row.data), days: pkg ? bookingDays(row.data, pkg) : [] });
+    return json({ ok: true, booking: publicBooking(row.data), phone: phoneOf(row.data), days: pkg ? bookingDays(row.data, pkg, Date.now(), String(url.searchParams.get("add") || "").slice(0, 900)) : [] });
   }
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
 
