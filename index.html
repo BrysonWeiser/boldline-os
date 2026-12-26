@@ -12702,6 +12702,8 @@ function BookingCard({client,onUpdate}){
 
       {I.wanted==="book"&&<>
       <div style={sub}>Packages</div>
+      <PriceListImport client={client} lbl={lbl} small={small} onAdd={(list,replace)=>setCfg(c=>{ const made=list.map(p=>({id:uid().slice(0,8),name:p.name,price:p.price,minutes:p.minutes||120,desc:p.desc}));
+        return {...c,packages:(replace?made:[...c.packages,...made]).slice(0,12)}; })}/>
       {cfg.packages.length===0&&<div style={{fontSize:11.5,color:C.textMuted,marginBottom:8}}>No packages yet. Add the ones customers can pick, like "Full Detail" or "Interior Only".</div>}
       {cfg.packages.map((p,i)=>(
         <div key={p.id||i} style={{padding:10,borderRadius:10,border:`1px solid ${C.border}`,backgroundColor:"rgba(255,255,255,.02)",marginBottom:8,display:"grid",gap:8}}>
@@ -12844,13 +12846,73 @@ const bsInstructions = (cl) => `Connect this dashboard's bookings to the website
 3. SEND this dashboard's own jobs to BoldLine so the website never offers a time that is already taken:
    POST ${bsInbound(cl)}
    Same two headers, signed the same way with the same key, JSON body, one of:
-   {"action":"replace","busy":[{"id":"job_1","start":ISO,"end":ISO,"note":"optional"}]}   every upcoming job (simplest; send after any change, or every few minutes)
+   {"action":"replace","busy":[{"id":"job_1","start":ISO,"end":ISO,"note":"optional"}]}   every upcoming job (simplest)
    {"action":"add","busy":[...]}     add or update by id
    {"action":"remove","ids":["job_1"]}
    {"action":"cancel","ids":["<website booking id>"]}   cancel a website booking from the dashboard (frees the time on the website)
    Don't include jobs that came from the website (they're skipped anyway). Answer is {"ok":true,"busy":N}.
+   SEND RIGHT AWAY, NOT ON A TIMER: the moment a job is created, moved or cancelled in this dashboard, send it (or a
+   fresh "replace") in that same request, so the website stops offering that time within seconds. A timer alone
+   (every 15 or 30 minutes) leaves a gap where a customer can book a time that's already taken. A timer may stay
+   as a backup (once an hour is plenty), never as the only way. If the send fails, retry once a few seconds later.
 
 Times are ISO 8601 with a zone (UTC "Z" is easiest). The business clock is ${(cl.booking&&cl.booking.tz)||"America/Phoenix"}.`;
+// ─── A PRICE LIST FILE INTO PACKAGES (Bryson, 2026-12-25: "for the prices/packages section i want to be able to upload a
+// file with everything in it"). A PDF or picture is uploaded to the business's own "price-list" folder and read by the
+// AI; a CSV or text file is read here and only its words are sent. Nothing is saved until he adds them and presses Save
+// booking setup. The server side is netlify/lib/package-read.mjs (KB website-booking-intake).
+function PriceListImport({client,onAdd,lbl,small}){
+  const [busy,setBusy]=useState(false); const [msg,setMsg]=useState(null); const [found,setFound]=useState(null);
+  const [paste,setPaste]=useState(false); const [text,setText]=useState("");
+  const read=async(payload)=>{ setBusy(true); setMsg(null); setFound(null);
+    try{ const r=await bizEmailCall("read-packages",{clientId:client.id,...payload});
+      if(r&&r.ok) setFound(r); else setMsg((r&&r.error)||"That file could not be read."); }
+    catch(e){ setMsg(e.message||"That file could not be read."); }
+    setBusy(false); };
+  const pick=async(e)=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return;
+    const type=f.type||"", name=(f.name||"").toLowerCase();
+    if(/^text\//.test(type)||/\.(csv|txt|tsv|md)$/.test(name)) return read({text:(await f.text()).slice(0,30000)});
+    if(/\.(docx?|xlsx?|pages|numbers)$/.test(name)) return setMsg("Word and Excel files can't be read directly. Save it as a PDF or CSV first, or take a screenshot of it.");
+    if(!/^(application\/pdf|image\/(png|jpeg|webp|gif))$/.test(type)) return setMsg("Use a PDF, a picture (PNG or JPG), a CSV or a text file.");
+    setBusy(true); setMsg(null);
+    try{ const up=await bkUpload(client,f,"price-list",{confirm:false}); await read({path:up.path,type}); }
+    catch(err){ setMsg(err.message||"The upload didn't go through."); setBusy(false); } };
+  const add=(replace)=>{ onAdd(found.packages,replace); setFound(null); setMsg("Added. Check each one, set how long it takes, then press Save booking setup."); };
+  return (<div style={{padding:10,borderRadius:10,border:`1px dashed ${C.borderAccent}`,marginBottom:10}}>
+    <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+      <label style={{...small(true),display:"inline-flex",alignItems:"center",cursor:busy?"default":"pointer",opacity:busy?.6:1}}>
+        {busy?"Reading the price list...":"Upload a price list"}
+        <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt,application/pdf,image/*,text/*" onChange={pick} disabled={busy} style={{display:"none"}}/></label>
+      <button onClick={()=>setPaste(v=>!v)} disabled={busy} style={small(false)}>{paste?"Hide":"Or paste it"}</button>
+      <span style={{fontSize:11,color:C.textMuted,flex:"1 1 220px"}}>A PDF, a photo of the menu, or a spreadsheet saved as CSV. It finds every package, price and what's included.</span>
+    </div>
+    {paste&&<div style={{marginTop:8}}><textarea value={text} onChange={e=>setText(e.target.value)} rows={5} placeholder={"Full Detail $199, 3 hours, inside and out\nInterior Only $129, 2 hours"} style={{...inp,resize:"vertical",lineHeight:1.5}}/>
+      <button onClick={()=>read({text})} disabled={busy||!text.trim()} style={{...small(true),marginTop:6,opacity:text.trim()?1:.5}}>Read these</button></div>}
+    {msg&&<div style={{fontSize:11.5,color:found?C.green:C.amber,marginTop:8,lineHeight:1.5}}>{msg}</div>}
+    {found&&<div style={{marginTop:10}}>
+      <div style={lbl}>Found {found.packages.length} package{found.packages.length===1?"":"s"}</div>
+      <div style={{display:"grid",gap:6}}>{found.packages.map((p,i)=>(
+        <div key={i} style={{fontSize:12,lineHeight:1.45,padding:"7px 9px",borderRadius:8,background:"rgba(255,255,255,.03)"}}>
+          <b style={{color:C.text}}>{p.name}</b>{p.price&&<span style={{color:C.gold}}> {p.price}</span>}<span style={{color:C.textMuted}}>{p.minutes?` · ${p.minutes>=60?`${p.minutes/60} hr`:`${p.minutes} min`}`:" · time not in the file"}</span>
+          {p.desc&&<div style={{color:C.textDim}}>{p.desc}</div>}</div>))}</div>
+      {found.addons&&found.addons.length>0&&<div style={{fontSize:11,color:C.textMuted,marginTop:8,lineHeight:1.5}}>Extras it found (not added as packages, mention them in a package's "What's included" if you like): {found.addons.join("; ")}</div>}
+      <div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap"}}>
+        <button onClick={()=>add(false)} style={small(true)}>Add {found.packages.length===1?"it":`all ${found.packages.length}`}</button>
+        <button onClick={()=>{ if(window.confirm("Replace every package you have now with these?")) add(true); }} style={small(false)}>Replace my packages with these</button>
+        <button onClick={()=>setFound(null)} style={small(false)}>Cancel</button>
+      </div></div>}
+  </div>);
+}
+// Bryson, 2026-12-25: his dashboard was built to send its jobs every 30 minutes. This note asks that session to send on
+// every change instead (the dashboard code lives in its own repo; never changed from here). KB booking-sync.
+const bsSendNowNote = (cl) => `The connection between this dashboard and BoldLine's website booking for ${cl.name} works, but this dashboard only sends its jobs to BoldLine on a timer (every 30 minutes or so). Change it to send right away.
+
+- Whenever a job is created, moved, or cancelled here, send it to BoldLine in that same request (POST ${bsInbound(cl)}, signed the same way as now with BOLDLINE_BOOKING_KEY). Sending a fresh {"action":"replace","busy":[every upcoming job]} is the simplest.
+- Keep the timer only as a backup, once an hour is plenty.
+- If a send fails, retry once a few seconds later, and log it.
+- Website bookings already arrive here instantly; nothing to change on that side.
+
+When it's done, create a test job in the dashboard and check BoldLine shows "Your dashboard last sent its jobs" with that time.`;
 // ─── EXAMPLES OF THE BOOKING PAGE HE WANTS (Bryson, 2026-12-22: "i also want the option to be able to send pictrues or
 // video examples of what i want for the booking system on the webistes"). Pictures and videos go to the business's
 // private file store (owner-files, folder "booking"); the AI describes the pictures in plain words so he can check it
@@ -12952,13 +13014,14 @@ function BookingSyncSection({client,onUpdate,sub,lbl,small}){
       </div></div>
     <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}>
       <button onClick={()=>copy("how",bsInstructions(client))} style={small(true)}>{copied==="how"?"✓ Copied":"Copy setup steps for your dashboard"}</button>
+      {s0.url&&<button onClick={()=>copy("now",bsSendNowNote(client))} style={small(false)}>{copied==="now"?"✓ Copied":"Copy: make my dashboard send right away"}</button>}
       <button onClick={test} disabled={!ready||busy==="test"} style={{...small(false),opacity:ready?1:.5}}>{busy==="test"?"Sending...":"Send a test booking"}</button>
       {s0.url&&<label style={{display:"flex",alignItems:"center",gap:6,fontSize:11.5,color:C.textDim}}><input type="checkbox" checked={s0.on!==false} onChange={e=>save({on:e.target.checked})}/>Sending is on</label>}
     </div>
     {note&&<div style={{fontSize:11.5,marginTop:8,color:note.ok?C.green:C.amber}}>{note.ok?"✓ ":""}{note.t}</div>}
     <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginTop:8}}>
       {s0.lastAt?<>Last booking sent {ago(s0.lastAt)}: <b style={{color:s0.lastOk?C.green:C.amber}}>{s0.lastOk?"it arrived":`it didn't arrive (${s0.lastError||"no answer"})`}</b>. </>:ready?"Nothing sent yet. ":"Not connected yet. "}
-      {s0.inboundAt?<>Your dashboard last sent its jobs {ago(s0.inboundAt)} ({(client.externalBusy||[]).length} upcoming).</>:"Your dashboard hasn't sent its jobs yet."}
+      Website bookings go to your dashboard the moment someone books. {s0.inboundAt?<>Your dashboard last sent its own jobs here {ago(s0.inboundAt)} ({(client.externalBusy||[]).length} upcoming).</>:"Your dashboard hasn't sent its own jobs here yet."} If that only happens every 30 minutes or so, press "Copy: make my dashboard send right away" and paste it into your dashboard's Claude session.
     </div>
   </>);
 }
