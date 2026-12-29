@@ -58,10 +58,11 @@ const Babel = require("@babel/standalone");
 const palette = S.slice(S.indexOf("const C = {"), S.indexOf("};", S.indexOf("const C = {")) + 2);
 const thumbSrc = S.slice(S.indexOf("const osThumb = "), S.indexOf("const bkUpload = "));
 const ed = S.slice(S.indexOf("const LANDING_KEEP_ON_REGEN"), S.indexOf("// ─── HOME SCREEN"));
-const app = `const {useState,useEffect}=React;${palette}${thumbSrc}
+const who = S.slice(S.indexOf("const SE_DOCTOR_RE="), S.indexOf("const seDraftOf="));
+const app = `const {useState,useEffect}=React;${palette}${thumbSrc}${who}
 function LandingPreview({overrideLanding}){ return <pre id="pv">{JSON.stringify(overrideLanding.sectionOrder||null)}</pre>; }
 ${ed}
-function Harness(){ const [c,setC]=useState({id:"c1",name:"Springbok Wellness",landingSlug:"springbok",
+function Harness(){ const [c,setC]=useState({id:"c1",name:"Springbok Wellness",niche:"Chiropractic",landingSlug:"springbok",
   mediaLibrary:["a","b","c","d","e"].map(n=>({path:"c1/"+n,url:"https://x.example/"+n+".jpg",category:"photo",label:n,...(n==="e"?{subject:"place"}:{})})),
   landingPage:{headline:"Chiropractic care in Gilbert",published:true,mix:true,mixLive:true,liveMixSeed:"z",bullets:["Same week visits: no long waits"],steps:["Call","Visit","Plan"],faqs:[{q:"Q?",a:"A."}]}});
   window.__client=c; return <LandingEditor client={c} onUpdate={setC}/>; }

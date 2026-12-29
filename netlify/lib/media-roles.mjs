@@ -117,7 +117,43 @@ export const isPhotoImg = (m) => !!m && (catOf(m) === "photo" || (catOf(m) === "
 export const imageUseOf = (m) => (catOf(m) !== "photo" && catOf(m) !== "logo") ? "" : m.both ? "both" : catOf(m);
 export function logoEntryOf(cl) {
   const logos = ((cl && cl.mediaLibrary) || []).filter((m) => isLogoImg(m) && m.url);
-  return logos.find((m) => cl.brandLogo && m.url === cl.brandLogo) || logos[0] || null;
+  const icon = iconUrlOf(cl);
+  // With nothing chosen, the newest logo that is not the icon: the icon is never promoted to main by accident.
+  return logos.find((m) => cl.brandLogo && m.url === cl.brandLogo) || logos.find((m) => m.url !== icon) || logos[0] || null;
+}
+
+// ─── MAIN LOGO, ICON LOGO, OTHER LOGOS ────────────────────────────────────────
+//
+// Bryson, 2026-12-29: "in assets i need a way to select primary logo and secondary logo. I also need the os to be able to
+// distinguish between a main logo and other logos used for other things ... i have a big logo that says the full name and
+// everything and then also other logos that are just the icon". KB logo-roles.
+//   main   THE logo (brandLogo): website and landing page headers, the pay page, the full logo in emails.
+//   icon   the small logo (brand.iconUrl, the same one the email setting uses, KB email-logo-icon): the browser tab icon
+//          on the website and landing page, and the top of customer emails.
+//   other  kept in the library for him, used automatically nowhere.
+export const LOGO_ROLES = ["main", "icon", "other"];
+export const iconUrlOf = (cl) => { const u = String(((cl && cl.brand) || {}).iconUrl || ""); return /^https:\/\//i.test(u) ? u : ""; };
+export function logoRoleOf(cl, m) {
+  if (!isLogoImg(m) || !m.url) return "";
+  if (iconUrlOf(cl) === m.url) return "icon";
+  const main = logoEntryOf(cl);
+  return main && main.url === m.url ? "main" : "other";
+}
+// Square-ish, like an app icon or a badge, rather than a wide logo with the full name in it.
+export const looksLikeIcon = (m) => { const w = Number(m && m.w), h = Number(m && m.h); return w > 0 && h > 0 && w / h >= 0.75 && w / h <= 1.33; };
+const withIcon = (c, url) => { const brand = { ...(c.brand || {}) }; if (url) brand.iconUrl = url; else delete brand.iconUrl; return { ...c, brand }; };
+// Give one logo a job. Returns the next record, or { error }.
+export function applyLogoRole(cl, path, role) {
+  const c = cl || {};
+  if (!LOGO_ROLES.includes(role)) return { error: "Pick main logo, icon or other." };
+  const m = (c.mediaLibrary || []).find((x) => x && x.path === path);
+  if (!m || !isLogoImg(m) || !m.url) return { error: "Mark it as a logo first." };
+  let next = c;
+  const wasIcon = iconUrlOf(c) === m.url, wasMain = logoRoleOf(c, m) === "main";
+  if (role === "main") { if (wasIcon) next = withIcon(next, ""); return pointLogoAt(next, m.url); }
+  if (role === "icon") { next = withIcon(next, m.url); return wasMain ? dropLogo(next, m.url) : next; }
+  if (wasIcon) next = withIcon(next, "");
+  return wasMain ? dropLogo(next, m.url) : next;
 }
 
 // Change what one image is used for. Returns the next record, or { error }.
@@ -132,8 +168,11 @@ export function applyImageUse(cl, path, use, subject) {
   // What the photo shows (KB photo-subjects). Only a real subject is kept; a logo-only image has none.
   if (use === "logo") delete nextEntry.subject;
   else if (subject !== undefined) { if (SUBJECT_KEYS.includes(subject)) nextEntry.subject = subject; else delete nextEntry.subject; }
-  const next = { ...c, mediaLibrary: lib.map((m) => (m === cur ? nextEntry : m)) };
-  if (use !== "photo") return pointLogoAt(next, nextEntry.url);
+  let next = { ...c, mediaLibrary: lib.map((m) => (m === cur ? nextEntry : m)) };
+  // An image that stops being a logo stops being the icon too.
+  if (use === "photo" && iconUrlOf(c) === cur.url) next = withIcon(next, "");
+  // Marking the icon as Both keeps it the icon; anything else marked a logo becomes the main logo, as before.
+  if (use !== "photo") return iconUrlOf(c) === cur.url ? next : pointLogoAt(next, nextEntry.url);
   return c.brandLogo === cur.url ? dropLogo(next, cur.url) : next;
 }
 
@@ -141,7 +180,9 @@ export function applyImageUse(cl, path, use, subject) {
 const pointLogoAt = (c, url) => ({ ...c, brandLogo: url, brand: { ...(c.brand || {}), logoUrl: url } });
 // An image that WAS the logo stops being one: the next logo in the library takes over, or there is none.
 export function dropLogo(c, url) {
-  const nextLogo = (c.mediaLibrary || []).find((m) => isLogoImg(m) && m.url && m.url !== url);
+  const cands = (c.mediaLibrary || []).filter((m) => isLogoImg(m) && m.url && m.url !== url && m.url !== iconUrlOf(c));
+  // A wide logo with the name in it before a square icon-looking one (KB logo-roles).
+  const nextLogo = cands.find((m) => !looksLikeIcon(m)) || cands[0];
   if (nextLogo) return pointLogoAt(c, nextLogo.url);
   const out = { ...c }; delete out.brandLogo;
   if (out.brand && out.brand.logoUrl === url) { out.brand = { ...out.brand }; delete out.brand.logoUrl; }

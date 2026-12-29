@@ -38,7 +38,7 @@
 //  5. NO INVENTED PROOF. Reviews are only ever real ones he typed in, or a link to Google. No
 //     fabricated testimonials, counts, ratings or years in business.
 
-import { isPhotoImg, logoEntryOf, subjectOf } from "./media-roles.mjs";
+import { iconUrlOf, isPhotoImg, logoEntryOf, subjectOf } from "./media-roles.mjs";
 import { isCallOnly, callOnlyDeep } from "./call-only.mjs";
 import { logoSourceOf, logoKeptOf, logoCopyURL, logoFitJS, LOGO_FIT_CSS } from "./logo-cutout.mjs";
 import { areaList, joinAreas, completeAreas } from "./service-areas.mjs";
@@ -1781,7 +1781,7 @@ export function renderSite(cl, pageId = "home", opts = {}) {
   // The website chat and this page's pop-ups, when the business has them on (KB site-chat-popups).
   const X = siteExtras(cl, { page, base });
   const out = `<!doctype html><html lang="en" data-mode="${mode}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(canonical)}">
+<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(canonical)}">${iconUrlOf(cl) ? `<link rel="icon" href="${esc(iconUrlOf(cl))}"><link rel="apple-touch-icon" href="${esc(iconUrlOf(cl))}">` : ""}
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="${esc(canonical)}">${ogImg}
 <meta name="theme-color" content="${P.bg}">${opts.noindex ? '<meta name="robots" content="noindex">' : ""}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTS[theme]}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="${FONTS[theme]}"></noscript>

@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { gbpReady, loadConn, accessToken, addPhoto, photoAllowed, PHOTO_CATS } from "../lib/gbp.mjs";
 import { dispatchAlert } from "../lib/alerts-shared.mjs";
-import { applyImageUse, dropLogo, SUBJECT_KEYS } from "../lib/media-roles.mjs";
+import { applyImageUse, applyLogoRole, dropLogo, iconUrlOf, looksLikeIcon, logoEntryOf, SUBJECT_KEYS } from "../lib/media-roles.mjs";
 import { applyLogoClean } from "../lib/logo-cutout.mjs";
 
 const BUCKET = "client-media";
@@ -115,6 +115,15 @@ export default async (req) => {
     return json({ ok: true, mediaLibrary: next.mediaLibrary, brandLogo: next.brandLogo || "", brand: next.brand || {} }, 200);
   }
 
+  // Main logo, icon logo or other (KB logo-roles).
+  if (action === "logo-role") {
+    const next = applyLogoRole(data.data || {}, path, String(body.role || ""));
+    if (next.error) return json({ ok: false, error: next.error }, 400);
+    const { error: roleErr } = await supabaseAdmin.from("clients").update({ data: next, updated_at: new Date().toISOString() }).eq("id", data.id);
+    if (roleErr) { console.error("Media logo-role save failed:", roleErr); return json({ ok: false, error: "save failed" }, 500); }
+    return json({ ok: true, mediaLibrary: next.mediaLibrary, brandLogo: next.brandLogo || "", brand: next.brand || {} }, 200);
+  }
+
   if (action === "delete") {
     const { error: removeError } = await supabaseAdmin.storage.from(BUCKET).remove([path]);
     if (removeError) console.error("Media storage remove failed (entry still unlinked):", removeError);
@@ -123,6 +132,7 @@ export default async (req) => {
     let nextData = { ...client, mediaLibrary: (client.mediaLibrary || []).filter((m) => m.path !== path) };
     // Deleting the logo hands the job to the next logo, or leaves none, never a link to a file that no longer exists.
     if (gone && gone.url && client.brandLogo === gone.url) nextData = dropLogo(nextData, gone.url);
+    if (gone && gone.url && iconUrlOf(nextData) === gone.url) { nextData = { ...nextData, brand: { ...(nextData.brand || {}) } }; delete nextData.brand.iconUrl; }
     const { error: updateError } = await supabaseAdmin.from("clients").update({ data: nextData, updated_at: new Date().toISOString() }).eq("id", data.id);
     if (updateError) {
       console.error("Media delete save failed:", updateError);
@@ -154,12 +164,20 @@ export default async (req) => {
   const client = data.data;
   const nextData = { ...client, mediaLibrary: [entry, ...(client.mediaLibrary || [])] };
   // A logo becomes THE logo everywhere one is read (website, landing page, emails), the same as the OS Brand kit does.
-  if (category === "logo" && /^image\//.test(String(body.contentType || "image/")) ) { nextData.brandLogo = entry.url; nextData.brand = { ...(client.brand || {}), logoUrl: entry.url }; }
+  // 🔴 TELLING THE MAIN LOGO FROM THE ICON (KB logo-roles). Every logo upload used to become the main logo, so uploading
+  // the small icon replaced the full logo on the website. Now: a role picked in the OS wins; otherwise a square image
+  // uploaded next to an existing main logo becomes the icon (when there isn't one), and anything else is the main logo.
+  if (category === "logo" && /^image\//.test(String(body.contentType || "image/")) ) {
+    const main = logoEntryOf(client), role = ["main", "icon", "other"].includes(body.role) ? body.role
+      : main && looksLikeIcon(entry) && !looksLikeIcon(main) && !iconUrlOf(client) ? "icon" : "main";
+    if (role === "main") { nextData.brandLogo = entry.url; nextData.brand = { ...(client.brand || {}), logoUrl: entry.url }; }
+    if (role === "icon") nextData.brand = { ...(client.brand || {}), iconUrl: entry.url };
+  }
   const { error: updateError } = await supabaseAdmin.from("clients").update({ data: nextData, updated_at: new Date().toISOString() }).eq("id", data.id);
   if (updateError) {
     console.error("Media save failed:", updateError);
     return json({ ok: false, error: "save failed" }, 500);
   }
 
-  return json({ ok: true, mediaLibrary: nextData.mediaLibrary }, 200);
+  return json({ ok: true, mediaLibrary: nextData.mediaLibrary, brandLogo: nextData.brandLogo || "", brand: nextData.brand || {} }, 200);
 };
