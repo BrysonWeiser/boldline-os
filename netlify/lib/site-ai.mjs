@@ -126,6 +126,12 @@ export function businessFacts(cl, ctx = {}) {
     ["Online booking", cfg.packages.length ? (I.how === "book" ? "on, with the packages below" : "packages are set up, but online booking is off") : ""],
     ["Booking packages", pk ? `\n${pk}` : ""],
     ["Add-ons customers can tick after picking a package", ad ? `\n${ad}` : ""],
+    ["Booking steps (set in the OS Booking card, not by you; you can only style them)", I.how === "book" && cfg.packages.length ? [
+      cfg.vehicle.on ? `vehicle size first (${cfg.vehicle.sizes.map((z) => line(z.name, 40)).join(", ")}), each package priced for the size` : "",
+      cfg.vip.on ? `How often: ${line(cfg.vip.once, 40)} or ${cfg.vip.options.map((o) => `${line(o.label, 40)}${o.off ? ` (${line(o.off, 20)} off every visit)` : ""}`).join(", ")}` : "",
+      cfg.addons.some((a) => a.oneOf) ? "some add-ons are pick one" : "",
+      cfg.questions.length ? `extra questions: ${cfg.questions.map((q) => line(q.label, 80)).join("; ")}` : "",
+      cfg.depositPct ? `deposit ${cfg.depositPct}% of the total` : ""].filter(Boolean).join(". ") : ""],
     ["Booking hours", I.how === "book" ? cfg.hours.map((h, i) => (h ? `${DN[i]} ${t12(h[0])} to ${t12(h[1])}` : "")).filter(Boolean).join(", ") : ""],
     ["Note on the Book page", line(cfg.note, 300)],
     ["Opening hours", line(w.hours || (c.websiteIntake || {}).hours, 300)],
@@ -165,6 +171,7 @@ Your job, every message:
 2. If what he asks would hurt (fewer calls or bookings, a slower or more confusing page, something off brand, a claim the business cannot back up, a wall of text on a phone), do not just do it. Say plainly why it is a bad idea, and offer a better way. If he insists in a later message, do it and note the risk in one line.
 3. When he refers to his examples, look at the pictures again and say in a line what you are taking from them.
 4. Offer up to three specific next steps when they are worth it. Skip filler.
+5. The booking steps, their fields, prices, vehicle sizes, How often (VIP) choices, questions and deposit are set in the OS, on the Website tab in the Booking card, never by you. If he asks to change them, tell him exactly which part of that card to fill in, and style the steps to match if he wants a new look.
 
 ${pics.likes || pics.booking || pics.photos ? `THE PICTURES IN HIS FIRST MESSAGE
 ${pics.likes ? `Screenshots of websites he likes, each labelled with the site. Study their layout, type, colour, photo treatment, spacing, motion and mood, and build in that direction for this business. Never copy their words, names, logos or offers.\n` : ""}${pics.booking ? `Pictures of booking pages he likes. Style the Book page and the booking widget in that direction.\n` : ""}${pics.photos ? `Small copies of the business's own photos, each labelled with its address, so you know what every photo shows before you place it.\n` : ""}` : ""}

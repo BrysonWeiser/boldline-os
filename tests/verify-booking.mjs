@@ -52,7 +52,7 @@ ok("Sundays are closed by default", labels(base(), "2026-10-11").length === 0);
   ok("it looks ahead the set number of days (21 by default)", B.bookingDays(base(), "full", NOW).length === 21);
 }
 ok("🔴 off, or on with no package yet, means no booking at all", !B.bookingOn(base({ booking: { on: false, packages: [PKG] } })) && !B.bookingOn(base({ booking: { on: true, packages: [] } })) && B.bookingOn(base()));
-ok("the website learns the packages, never anyone else's booking", Object.keys(B.publicBooking(base({ bookings: [{ name: "Secret" }] }))).sort().join(",") === "addons,cta,note,on,packages,tz" && !JSON.stringify(B.publicBooking(base())).includes("Secret"));
+ok("the website learns the packages, never anyone else's booking", Object.keys(B.publicBooking(base({ bookings: [{ name: "Secret" }] }))).sort().join(",") === "addons,cta,note,on,packages,questions,tz,vehicle,vip" && !JSON.stringify(B.publicBooking(base())).includes("Secret"));
 
 // 2. The server's own check
 {
@@ -70,7 +70,7 @@ ok("the website learns the packages, never anyone else's booking", Object.keys(B
   ok("booking off refuses even a valid slot", /not open/.test(B.makeBooking(base({ booking: { on: false, packages: [PKG] } }), body, NOW).error));
   const F = src("netlify/functions/book.mjs");
   ok("🔴 it reads the record again and checks the time against it right before writing", F.indexOf("fresh = await load(db, token)") > 0 && F.indexOf("makeBooking(fresh.data, body)") > F.indexOf("fresh = await load(db, token)") && F.indexOf("makeBooking(fresh.data") < F.indexOf(".update({ data: next"));
-  ok("a taken time answers 409 so the page offers fresh times", /made\.taken \? 409 : 400/.test(F) && /if\(o\.s===409\)\{d\.getElementById\('bkf'\)\.hidden=true;bdays\(\);\}/.test(src("netlify/lib/booking-widget.mjs")));
+  ok("a taken time answers 409 so the page offers fresh times", /made\.taken \? 409 : 400/.test(F) && /if\(o\.s===409\)\{bstep\('bkd'\);\}/.test(src("netlify/lib/booking-widget.mjs")));
 
   // 3. Saved, then told
   ok("🔴 saved before any email", F.indexOf(".update({ data: next") < F.indexOf("notifyOwnerOfLead(next"));

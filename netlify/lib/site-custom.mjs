@@ -83,7 +83,7 @@ export const TOKEN_MARKUP = `{{logo}} <img class="x-logo">
 {{contact_form}} <div class="x-form"><form class="form"><label>Your name<input></label>...<button class="btn">send</button></form><div class="thanks">..</div></div>
 {{contact_info}} <dl class="info x-info"><dt>Call</dt><dd><a>number</a></dd>...</dl>
 {{map}} <iframe class="map x-map">   {{hours}} <p class="x-hours">Mon 8am to 5pm<br>...</p>
-{{booking}} <div class="x-booking"><div class="bk">the booking steps: .bk-step, .bk-g headings, package cards .bk-p, add-ons .bk-ads, calendar, times, details form</div></div>`;
+{{booking}} <div class="x-booking"><div class="bk">the booking steps, one at a time under a progress bar (.bk-prog, .bk-bar), each with Back (.bk-back) and Continue (.bk-next): vehicle size cards .bk-s (when the business asks), package cards .bk-p, How often choices .bk-o, add-ons .bk-a (pick-one groups .bk-one), calendar .bk-d, times .bk-t, details form. Headings .bk-h, sub-headings .bk-g</div></div>`;
 
 // Links it may write as href: a page of the site, a section on the same page, or one of these.
 export const HREF_TOKENS = ["book_link", "phone_link", "email_link"];

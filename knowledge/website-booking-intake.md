@@ -2,10 +2,10 @@
 name: website-booking-intake
 topic: Website
 task: set or change how a business takes customers through its website (quote form, online booking with packages and times, its own booking link like Square or Calendly, or call first), set up booking packages and hours, block time, see or cancel bookings
-keywords: [booking, book online, online booking, packages, time slots, book page, intake, how customers book, quote form, booking link, square, calendly, housecall pro, call first, intakeOf, bookingOn, booking.mjs, book.mjs, booking-widget.mjs, BookingCard, /book, travel time, buffer, block time, WA-3, two rounds of changes, deposit, mark paid, landing page booking, calendar bookings, address question, askAddress, bk-phone]
+keywords: [booking, vehicle size, size pricing, vip, how often, pick one, oneOf, questions, depositPct, progress bar, back button, verify-booking-steps, book online, online booking, packages, time slots, book page, intake, how customers book, quote form, booking link, square, calendly, housecall pro, call first, intakeOf, bookingOn, booking.mjs, book.mjs, booking-widget.mjs, BookingCard, /book, travel time, buffer, block time, WA-3, two rounds of changes, deposit, mark paid, landing page booking, calendar bookings, address question, askAddress, bk-phone]
 status: verified
-summary: 2026-12-26: ADD-ONS + GROUPS - booking.addons (name, price, extra minutes, desc, only:[package ids]) ticked after a package on the Book page, time added so only long-enough slots show, on the booking/lead/email/dashboard payload, full online payment adds priced add-ons; packages have a group heading; the price-list reader sorts packages/add-ons/memberships/notes as the file does. 2026-12-25: "Upload a price list" in Packages - a PDF, photo of the menu, CSV or pasted text is read by the AI into packages (name, price, time, what is included; extras listed apart); he presses Add all or Replace, then Save booking setup. Bryson, 2026-10-07 - the detailing business should show its number for callers but let customers book by tapping a package, picking a day and time, and giving the address and their details; then "modify websites (my other businesses and my clients) to include whatever booking system they have ... and it won't count as one of the two client edits". Built one setting per business, `cl.intake.how` (quote | book | link | call), that decides where every main website button goes, plus a built-in Book page (packages, working hours, travel time between jobs, soonest-allowed window, blocked time, never double-booked), a "How customers book" card on every website's Website tab, and agreement WA-3 saying this setup is never a round of changes. 2026-10-08 ("do all those next"): landing pages follow the same choice with the same booking steps, packages can carry a deposit paid to the business's own payment link, and his own businesses' bookings show on the OS Calendar and in the morning digest.
-verified: 2026-12-25
+summary: 2026-12-29: STEPS ONE AT A TIME + VEHICLE SIZE PRICING + VIP + PICK-ONE ADD-ONS + QUESTIONS + DEPOSIT % (Covet spec) - progress bar, Back/Continue on every step; booking.vehicle (sizes with examples, unsure line, optional year/make/model/color), package prices per size (set, else read from the description "Truck $280"), booking.vip (How often: One time / weekly / every-2-weeks / monthly, money off only, first visit full price, hides plan packages), add-on oneOf groups, booking.questions, booking.depositPct (half of total). All off unless set. 2026-12-26: ADD-ONS + GROUPS - booking.addons (name, price, extra minutes, desc, only:[package ids]) ticked after a package on the Book page, time added so only long-enough slots show, on the booking/lead/email/dashboard payload, full online payment adds priced add-ons; packages have a group heading; the price-list reader sorts packages/add-ons/memberships/notes as the file does. 2026-12-25: "Upload a price list" in Packages - a PDF, photo of the menu, CSV or pasted text is read by the AI into packages (name, price, time, what is included; extras listed apart); he presses Add all or Replace, then Save booking setup. Bryson, 2026-10-07 - the detailing business should show its number for callers but let customers book by tapping a package, picking a day and time, and giving the address and their details; then "modify websites (my other businesses and my clients) to include whatever booking system they have ... and it won't count as one of the two client edits". Built one setting per business, `cl.intake.how` (quote | book | link | call), that decides where every main website button goes, plus a built-in Book page (packages, working hours, travel time between jobs, soonest-allowed window, blocked time, never double-booked), a "How customers book" card on every website's Website tab, and agreement WA-3 saying this setup is never a round of changes. 2026-10-08 ("do all those next"): landing pages follow the same choice with the same booking steps, packages can carry a deposit paid to the business's own payment link, and his own businesses' bookings show on the OS Calendar and in the morning digest.
+verified: 2026-12-29
 ---
 
 ## What he asked (2026-10-07, about 9:40pm Phoenix)
@@ -196,3 +196,50 @@ charged separately." Already-signed agreements keep their wording (DocuSign snap
 - Price list reader: packages{group,plan}, addons{for:[package names] matched to ids on add}, notes (shown, never added).
   An add-on that also came back as a package stays only an add-on. Website chat brief lists add-ons.
 - Tests: verify-price-list-import (43). Browser: Book page in all 4 designs x 4 widths, OS import at 4 widths.
+
+
+## 2026-12-29: the Covet booking steps (vehicle size, VIP, pick-one add-ons, questions, half deposit)
+
+**Asked** (Bryson, typed to the website AI, which rightly said it can't change booking): "Change the booking steps to this
+order. Keep the look, progress bar and back buttons you already built. 1. Your car: required size choice (Coupe / Sedan,
+Small SUV, Truck, Large SUV, Van / Minivan) with the "Ex." examples and the "Not sure?" line. Then optional Year, Make,
+Model, Color. 2. Package ... showing the exact price for the size they picked and how long it takes. When they pick Full
+Detail, show "How often?" ... VIP weekly: $100 off ... Never show a price per visit for VIP, only the $ off ... Remove the
+separate "Maintenance Plans" cards. 3. Add ons ... Stain removal is pick one level only. 4. Day and time ... 5. Details ...
+Gate code or parking notes, Any pets?, Is there water and power..., Anything else we should know? Then the deposit: half
+the total." Plus the dashboard fields (KB booking-sync).
+
+**Gotcha:** the "progress bar and back buttons you already built" did NOT exist in code. The AI's custom page had drawn
+them as static decoration. They are now real, in the shared widget, for every business (website Book page + landing page).
+
+**Built (all generic; each part is off until set in the OS Booking card on the Website tab):**
+- Steps are now one at a time: progress bar (`.bk-prog`, step names, `#bkbar` width) + Back (`[data-back]`) on every step
+  after the first + Continue (`[data-next]`) where there is more to fill in. Order: `#bkv` car (when on), `#bkp` package
+  (+ `#bkpl` How often), `#bka` add-ons (own step now, skipped when none fit the package), `#bkd` day/time, `#bkf` details.
+  Picking a package with no How often jumps on; a time jumps to details. 409 (time taken) goes back to `#bkd`.
+- `booking.vehicle {on, sizes:[{id,name,ex}], note, details}`; size required server-side. "Use the usual car sizes" button
+  fills the 5 sizes with examples (`BK_CAR_SIZES`).
+- `package.prices {sizeId: "$x"}`; blank falls back to `sizePriceOf()` reading "Truck $280" from the description (slash
+  spacing ignored), else the package price. The OS shows the read price as each box's placeholder. Cards carry
+  `data-prices` and swap their price line when a size is picked.
+- `booking.vip {on, packages:[ids], options:[{key weekly|every-2-weeks|monthly, label, off}], note}`. Only money off is
+  ever shown ("$100 off every Full Detail"); note default "Your first visit is a full Full Detail. After that, every Full
+  Detail is $X off, on a set schedule. Cancel anytime." First visit = normal price. While on, packages with `plan:true`
+  are hidden from the page and refused by makeBooking (they are what VIP replaces).
+- `addon.oneOf` (group name): same group = levels, radio-like in the page, and `pickAddons` keeps only the first per group.
+- `booking.questions [{id,label}]` replace the single "Anything we should know?" box; answers -> `booking.details
+  [{label,value}]` (blank left out), and a one-line copy in `notes`.
+- `booking.depositPct` (20/25/30/40/50): deposit = that share of (size price + priced add-ons), only when there is a way
+  to pay online or a payment link, never when the business charges the full price. Stored on the booking, so pay.mjs
+  charges it as-is. Cards say "50% deposit".
+- Booking record gains `packagePrice`, `price` = total, `vehicle`, `vip`/`vipLabel`/`vipOff`, `details`; `plan` true for
+  VIP (no "time for another" emails). Lead message and confirmation email list vehicle, plan and total.
+- The website AI is told which steps are set (facts row "Booking steps") and rule 5: booking steps/fields/prices are set in
+  the OS Booking card, never by it; it may only style them (new classes listed in site-custom's token help).
+- Tests: `verify-booking-steps` (176: server rules, payload, markup, OS wiring, and a browser drive of the website Book page
+  AND the landing page at 390/768/1280/1600, plus a plain business). Harness for the OS card:
+  scratchpad `bkos/run.mjs` pattern (cut `const BK_DAYS` .. `const bsHttps`, stub Card/Label/PriceListImport etc).
+
+**What Bryson still has to do:** fill the Booking card for Covet (tick Vehicle first + Use the usual car sizes, tick How
+often + Full Detail + the three $ off amounts, Pick-one group "Stain removal" on both stain add-ons, the four questions,
+Deposit = Half), Save; and paste the dashboard steps into his detailing session (KB booking-sync).

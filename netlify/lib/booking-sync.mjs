@@ -83,6 +83,11 @@ export function syncPayload(cl, booking, event, nowMs = Date.now()) {
       id: str(b.id, 80), status: event === "booking.cancelled" ? "cancelled" : str(b.status, 20) || "booked",
       packageId: str(b.packageId, 40), packageName: str(b.packageName, 80), price: str(b.price, 30),
       addons: (Array.isArray(b.addons) ? b.addons : []).map((a) => ({ id: str(a && a.id, 40), name: str(a && a.name, 80), price: str(a && a.price, 30), minutes: Number(a && a.minutes) || 0 })),
+      // The car, the VIP plan and the answers to the business's own questions (Bryson, 2026-12-29, for the Covet
+      // dashboard). Each is left out when the booking has none; "price" is the total.
+      ...(b.vehicle ? { vehicle: { size: str(b.vehicle.size, 60), year: str(b.vehicle.year, 12), make: str(b.vehicle.make, 40), model: str(b.vehicle.model, 40), color: str(b.vehicle.color, 30) } } : {}),
+      ...(b.vip ? { vip: str(b.vip, 20) } : {}),
+      ...(Array.isArray(b.details) && b.details.length ? { details: b.details.map((x) => ({ label: str(x && x.label, 100), value: str(x && x.value, 500) })) } : {}),
       minutes: Number(b.minutes) || 0, start: str(b.start, 40), end: str(b.end, 40), timezone: tz,
       name: str(b.name, 120), phone: str(b.phone, 40), email: str(b.email, 160), address: str(b.address, 240), notes: str(b.notes, 800),
       deposit: dep ? { amount: str(dep.amount, 20), kind: str(dep.kind, 10) || "deposit", paid: !!dep.paid, link: str(dep.link, 500) } : null,
