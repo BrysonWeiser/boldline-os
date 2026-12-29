@@ -1341,7 +1341,8 @@ const videoEmbed = (u) => {
   if (m) return { kind: "frame", src: `https://www.youtube-nocookie.com/embed/${m[1]}?rel=0` };
   m = t.match(/^https:\/\/(?:www\.)?(?:player\.)?vimeo\.com\/(?:video\/)?(\d{5,12})/);
   if (m) return { kind: "frame", src: `https://player.vimeo.com/video/${m[1]}` };
-  return t ? { kind: "file", src: t } : null;
+  // An uploaded file: "#t=0.1" makes iPhones show the first frame instead of a black box before it plays (KB website-videos).
+  return t ? { kind: "file", src: t.includes("#") ? t : t + "#t=0.1" } : null;
 };
 // An added section. One with nothing in it is not drawn, so an empty frame never reaches the live site.
 function renderBlock(theme, b, C, base, photos) {

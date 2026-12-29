@@ -11360,6 +11360,68 @@ async function bkPackEntries(items) {
   }
   return out;
 }
+// ─── BEFORE AND AFTERS FROM ONE FILE (Bryson, 2026-12-29: "make it so i can upload a file with before and after images").
+// A .zip, a folder, a pile of photos picked at once, or one side-by-side picture. Pairs are worked out from the names
+// ("truck-before.jpg" + "truck-after.jpg", or Before/ and After/ folders), then in order (1st before, 2nd after), and a
+// photo left on its own is split down the middle when it is a side-by-side or top-and-bottom picture. He sees every
+// pair, can swap or drop one, and nothing is uploaded until he presses Add. KB before-after-upload.
+const BA_BEFORE = /(^|[^a-z])(before|pre|b4|dirty|old)([^a-z]|$)/i, BA_AFTER = /(^|[^a-z])(after|post|clean(ed)?|done|finished|result|new)([^a-z]|$)/i;
+const BA_WORDS = /(^|[^a-z])(before|after|pre|post|b4|dirty|clean(ed)?|done|finished|result|old|new|and|vs|x)(?=[^a-z]|$)/gi;
+const baSide = (path) => { const p = String(path || "").replace(/\\/g, "/"), base = bkBase(p).replace(/\.[^.]+$/, ""), dir = p.slice(0, p.length - bkBase(p).length);
+  const both = BA_BEFORE.test(base) && BA_AFTER.test(base);
+  if (both) return "both";
+  if (BA_BEFORE.test(base)) return "before"; if (BA_AFTER.test(base)) return "after";
+  const last = dir.split("/").filter(Boolean).pop() || "";
+  return BA_BEFORE.test(last) ? "before" : BA_AFTER.test(last) ? "after" : ""; };
+const baKey = (path) => bkBase(path).replace(/\.[^.]+$/, "").toLowerCase().replace(BA_WORDS, " ").replace(/[^a-z0-9]+/g, " ").trim();
+const baNat = (a, b) => String(a.path).localeCompare(String(b.path), undefined, { numeric: true, sensitivity: "base" });
+// Caption from the shared part of the names, only when it reads like words ("ford f150 interior", not "img 4031").
+const baCaption = (k) => { const t = String(k || "").trim(); if (!t || /^(img|dsc|pxl|image|photo|pic|screenshot|file)?\s*\d*$/i.test(t) || !/[a-z]{3}/i.test(t)) return "";
+  return (t.charAt(0).toUpperCase() + t.slice(1)).slice(0, 120); };
+function baPairFiles(entries, room = 6) {
+  const out = { pairs: [], split: [], skipped: [] };
+  const imgs = [];
+  for (const e of entries || []) {
+    const path = String(e.path || "").replace(/\\/g, "/"), base = bkBase(path);
+    if (!base || base.startsWith(".") || /(^|\/)__MACOSX\//.test(path)) continue;
+    if (BK_EXT.heic.test(base)) { out.skipped.push({ name: path, why: "an iPhone HEIC photo; save it as a JPG" }); continue; }
+    if (!BK_EXT.image.test(base)) { out.skipped.push({ name: path, why: "not a photo" }); continue; }
+    imgs.push({ ...e, path, side: baSide(path), key: baKey(path) });
+  }
+  imgs.sort(baNat);
+  const used = new Set(), push = (b, a, k) => { used.add(b); used.add(a); out.pairs.push({ before: b, after: a, caption: baCaption(k) }); };
+  // 1) Same name apart from before/after.
+  const afters = imgs.filter((x) => x.side === "after");
+  for (const b of imgs.filter((x) => x.side === "before")) { const a = afters.find((x) => !used.has(x) && x.key && x.key === b.key); if (a) push(b, a, b.key); }
+  // 2) Labelled but unmatched: in order.
+  const lb = imgs.filter((x) => x.side === "before" && !used.has(x)), la = imgs.filter((x) => x.side === "after" && !used.has(x));
+  while (lb.length && la.length) { const b = lb.shift(), a = la.shift(); push(b, a, b.key === a.key ? b.key : ""); }
+  // 3) Pictures named as both, or nothing: one on its own is split; the rest pair up in order.
+  const both = imgs.filter((x) => x.side === "both");
+  const plain = imgs.filter((x) => !used.has(x) && x.side === "");
+  const leftovers = [...lb, ...la];
+  if (plain.length === 1 && !out.pairs.length && !both.length) both.push(plain.shift());
+  while (plain.length >= 2) { const b = plain.shift(), a = plain.shift(); push(b, a, ""); }
+  for (const x of both) { used.add(x); out.split.push({ file: x, caption: baCaption(x.key) }); }
+  for (const x of [...plain, ...leftovers]) out.skipped.push({ name: x.path, why: "no photo to pair it with" });
+  // Room left on the page (6 pairs at most).
+  let left = Math.max(0, room);
+  out.pairs = out.pairs.filter((p) => (left-- > 0) || (out.skipped.push({ name: p.before.path, why: "past the 6 pairs a page shows" }), false));
+  out.split = out.split.filter((p) => (left-- > 0) || (out.skipped.push({ name: p.file.path, why: "past the 6 pairs a page shows" }), false));
+  return out;
+}
+// One side-by-side (or top-and-bottom) picture cut into its two halves. Returns [before, after] or null when it isn't one.
+async function baSplitImage(file) {
+  const bm = await createImageBitmap(file);
+  const wide = bm.width >= bm.height * 1.2, tall = bm.height >= bm.width * 1.2;
+  if (!wide && !tall) return null;
+  const hw = wide ? Math.floor(bm.width / 2) : bm.width, hh = wide ? bm.height : Math.floor(bm.height / 2);
+  const k = Math.min(1, 1600 / Math.max(hw, hh)), base = String(file.name || "photo").replace(/\.[^.]+$/, "");
+  const half = async (sx, sy, tag) => { const cv = document.createElement("canvas"); cv.width = Math.round(hw * k); cv.height = Math.round(hh * k);
+    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bm, sx, sy, hw, hh, 0, 0, cv.width, cv.height);
+    const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.88)); return new File([blob], `${base}-${tag}.jpg`, { type: "image/jpeg" }); };
+  return [await half(0, 0, "before"), await half(wide ? bm.width - hw : 0, wide ? 0 : bm.height - hh, "after")];
+}
 // BRAND-PACK-END
 // A LOGO IS JUST THE LOGO, NEVER A BOX (Bryson, 2026-12-07; KB logo-cutout). A copy of netlify/lib/logo-cutout.mjs between
 // the same markers (the portal runs the same text); tests/verify-logo-cutout.mjs checks they are identical.
@@ -11557,6 +11619,33 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
       onUpdate({...client, mediaLibrary: a.mediaLibrary || b.mediaLibrary || lib, beforeAfter:[...pairs, { id: uid().slice(0,8), before: b.url, after: a.url, caption: baCap.trim().slice(0,120), addedAt: new Date().toISOString() }].slice(-6)});
       setBaB(null); setBaA(null); setBaCap(""); say("ba","Added. It's on the website and landing page now.",true);
     } catch(e){ say("ba", e.message, false); } setBusy(""); };
+  // A whole file of before and afters at once (KB before-after-upload): read, shown as pairs, added on one press.
+  const [baFound,setBaFound] = useState(null);
+  const readBaFile = async (files) => { const list=[...(files||[])]; if(!list.length) return; setBusy("bafile");
+    try { const entries = await bkPackEntries(list.map(f=>({ path: f.webkitRelativePath || f.name, file: f })));
+      const plan = baPairFiles(entries, 6 - pairs.length);
+      const rows = [];
+      for (const p of plan.pairs) rows.push({ id: uid().slice(0,8), before: await p.before.get(), after: await p.after.get(), caption: p.caption });
+      for (const sp of plan.split) { const f = await sp.file.get(); let two = null; try { two = await baSplitImage(f); } catch(e){}
+        if (two) rows.push({ id: uid().slice(0,8), before: two[0], after: two[1], caption: sp.caption, split: true });
+        else plan.skipped.push({ name: sp.file.path, why: "one photo that isn't a side-by-side picture; add its partner too" }); }
+      rows.forEach(r=>{ r.bUrl=URL.createObjectURL(r.before); r.aUrl=URL.createObjectURL(r.after); });
+      setBaFound({ rows, skipped: plan.skipped });
+      if(!rows.length) say("bafile", plan.skipped.length?`No pairs found. ${plan.skipped.slice(0,3).map(x=>`${bkBase(x.name)}: ${x.why}`).join(". ")}.`:"No photos found in that.", false);
+    } catch(e){ say("bafile", e.message, false); } setBusy(""); };
+  const swapBa = (id) => setBaFound(f=>({...f, rows: f.rows.map(r=>r.id===id?{...r,before:r.after,after:r.before,bUrl:r.aUrl,aUrl:r.bUrl}:r)}));
+  const dropBa = (id) => setBaFound(f=>({...f, rows: f.rows.filter(r=>r.id!==id)}));
+  const capBa = (id,v) => setBaFound(f=>({...f, rows: f.rows.map(r=>r.id===id?{...r,caption:v}:r)}));
+  const addBaFound = async () => { const rows=(baFound&&baFound.rows)||[]; if(!rows.length) return; setBusy("bafile");
+    let latestLib = lib, added = [], failed = 0;
+    for (let i=0;i<rows.length;i++) { const r=rows[i]; say("bafile",`Uploading pair ${i+1} of ${rows.length}...`,true);
+      try { const b = await bkUpload(client, await osShrinkPhoto(r.before), "before-after"); const a = await bkUpload(client, await osShrinkPhoto(r.after), "before-after");
+        latestLib = a.mediaLibrary || b.mediaLibrary || latestLib;
+        added.push({ id: r.id, before: b.url, after: a.url, caption: String(r.caption||"").trim().slice(0,120), addedAt: new Date().toISOString() }); } catch(e){ failed++; } }
+    if (added.length) onUpdate({...client, mediaLibrary: latestLib, beforeAfter:[...pairs, ...added].slice(-6)});
+    rows.forEach(r=>{ try{ URL.revokeObjectURL(r.bUrl); URL.revokeObjectURL(r.aUrl); }catch(e){} });
+    setBaFound(null); setBusy("");
+    say("bafile", added.length ? `Added ${added.length} pair${added.length===1?"":"s"}. They're on the website and landing page now.${failed?` ${failed} didn't upload; try those again.`:""}` : "None of them uploaded. Try again.", !!added.length); };
   const delPair = (id) => { if(!window.confirm("Take this before and after off the website? The photos stay in the library.")) return; onUpdate({...client, beforeAfter: pairs.filter(p=>p.id!==id)}); };
   const [upSubject,setUpSubject] = useState("results");
   const uploadMedia = async (files) => { const list = [...(files||[])]; if(!list.length) return; let latest = null, n = 0;
@@ -11761,7 +11850,35 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
           <div style={{flex:1,minWidth:0,fontSize:11.5,color:C.textDim,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.caption||"No caption"}</div>
           <button onClick={()=>delPair(p.id)} style={small(false)}>Remove</button>
         </div>))}
-      {pairs.length<6&&<div style={{padding:10,borderRadius:10,border:`1px dashed ${C.border}`}}>
+      {pairs.length<6&&!baFound&&<div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:8}}>
+        {fileBtn("Upload a file of before and afters","image/*,.zip,application/zip",readBaFile,"bafile",true)}
+        <span style={{fontSize:10.5,color:C.textMuted,lineHeight:1.5,flex:"1 1 200px"}}>A .zip, several photos at once, or one side-by-side picture. Name them like "truck-before" and "truck-after" and they pair up; otherwise they pair in order.</span>
+      </div>}
+      {note("bafile")}
+      {baFound&&baFound.rows.length>0&&<div style={{padding:10,borderRadius:10,border:`1px solid ${C.gold}44`,marginBottom:8}}>
+        <div style={{fontSize:11.5,fontWeight:800,color:C.text,marginBottom:6}}>Found {baFound.rows.length} pair{baFound.rows.length===1?"":"s"}. Check each one, then add them.</div>
+        {baFound.rows.map(r=>(
+          <div key={r.id} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:6,padding:"8px 0",borderTop:`1px solid ${C.border}`}}>
+            {[["Before",r.bUrl],["After",r.aUrl]].map(([l,src])=>(
+              <div key={l} style={{position:"relative",aspectRatio:"4/3",borderRadius:8,overflow:"hidden",backgroundColor:"rgba(255,255,255,.03)"}}>
+                <img src={src} alt={l} style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"}}/>
+                <span style={{position:"absolute",top:5,left:5,padding:"2px 7px",borderRadius:20,backgroundColor:"rgba(0,0,0,.6)",color:"#fff",fontSize:10,fontWeight:700}}>{l}</span>
+              </div>))}
+            <input value={r.caption} onChange={e=>capBa(r.id,e.target.value)} placeholder="Caption (optional)" style={{...inp,gridColumn:"1 / -1"}}/>
+            <div style={{gridColumn:"1 / -1",display:"flex",gap:6,flexWrap:"wrap"}}>
+              <button onClick={()=>swapBa(r.id)} style={small(false)}>Swap before and after</button>
+              <button onClick={()=>dropBa(r.id)} style={small(false)}>Leave this one out</button>
+              {r.split&&<span style={{fontSize:10.5,color:C.textMuted,alignSelf:"center"}}>Cut from one side-by-side picture</span>}
+            </div>
+          </div>))}
+        {baFound.skipped.length>0&&<div style={{fontSize:10.5,color:C.amber,lineHeight:1.55,marginTop:6}}>Left out: {baFound.skipped.slice(0,6).map(x=>`${bkBase(x.name)} (${x.why})`).join(", ")}{baFound.skipped.length>6?`, and ${baFound.skipped.length-6} more`:""}.</div>}
+        <div style={{display:"flex",gap:6,marginTop:8,flexWrap:"wrap"}}>
+          <button onClick={addBaFound} disabled={!!busy} style={{...small(true),flex:"1 1 160px",padding:"10px"}}>{busy==="bafile"?"Uploading...":`Add ${baFound.rows.length} pair${baFound.rows.length===1?"":"s"}`}</button>
+          <button onClick={()=>{ baFound.rows.forEach(r=>{ try{URL.revokeObjectURL(r.bUrl);URL.revokeObjectURL(r.aUrl);}catch(e){} }); setBaFound(null); }} disabled={!!busy} style={small(false)}>Cancel</button>
+        </div>
+      </div>}
+      {pairs.length<6&&!baFound&&<div style={{padding:10,borderRadius:10,border:`1px dashed ${C.border}`}}>
+        <div style={{fontSize:10.5,color:C.textMuted,marginBottom:6}}>Or add one pair by hand:</div>
         <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:8}}>
           {[["Before",baB,setBaB,bUrl],["After",baA,setBaA,aUrl]].map(([l,f,set,src])=>(
             <label key={l} style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:4,aspectRatio:"4/3",borderRadius:9,cursor:"pointer",overflow:"hidden",backgroundColor:"rgba(255,255,255,.03)",border:`1px solid ${C.border}`,position:"relative"}}>
@@ -14629,6 +14746,20 @@ function reviewsOf(cl, max = 12, opts) {
 // REVIEW-FORMAT-MIRROR-END
 const seReviewsOf=(cl)=>reviewsOf(cl||{},60,{site:true});
 const seRevKey=(r)=>(r&&r.from)||reviewKey((r&&r.text)||"");
+// ─── VIDEOS ON THE WEBSITE (Bryson, 2026-12-29: "a place to upload videos for the website ... videos of a detail ... and
+// also a video of me talking to the camera ... move them wherever i want ... show or not show different photos or videos
+// even if they are in the assets tab"). Each video he shows becomes its own Video section, so the Sections tab moves it
+// anywhere on the home page; Hide keeps its spot for next time. Nothing in Assets reaches the site until he shows it.
+// KB website-videos.
+const SE_VIDEO_KINDS={work:{label:"Our work",heading:"See the work"},talk:{label:"Me talking to the camera",heading:"A quick hello"}};
+// Tall (phone, 9:16) or wide, read from the video itself; anything it can't read counts as wide.
+const seVideoTall=(url)=>new Promise((res)=>{ try{ const v=document.createElement("video"); let done=false; const end=(t)=>{ if(done) return; done=true; v.removeAttribute("src"); try{v.load();}catch(e){} res(t); };
+  v.preload="metadata"; v.muted=true; v.onloadedmetadata=()=>end(v.videoHeight>v.videoWidth*1.1); v.onerror=()=>end(false); setTimeout(()=>end(false),12000); v.src=url; }catch(e){ res(false); } });
+// Where a newly shown video goes: talking to the camera near the top (after the story, or right under the top of the page);
+// work clips just above the closing call to action, like any added section.
+const seVideoSpot=(lay,kind)=>{ const at=(k)=>lay.findIndex(x=>x.key===k);
+  if(kind==="talk"){ const st=at("story"); return st>=0?st+1:Math.min(1,lay.length); }
+  const c=at("cta"); return c<0?lay.length:c; };
 const seNewBlock=(type)=>({id:uid().replace(/[^a-z0-9]/gi,"").slice(0,10),type,heading:{text:"",gallery:"Our work",pricing:"Prices",video:"See us in action",areas:"Areas we serve",team:"Meet the team"}[type]||"",
   ...(type==="text"?{body:""}:type==="gallery"?{photos:[]}:type==="pricing"?{items:[{name:"",price:"",text:""}],note:""}:type==="video"?{url:"",text:""}:type==="areas"?{text:"",places:[]}:type==="team"?{people:[{name:"",role:"",photo:""}]}:{})});
 // The dash rule on the words only: a link or a photo address can contain "same-day" and must never be rewritten.
@@ -14759,6 +14890,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
   // site can still have any words, its sections shown, hidden or reordered, and its photos chosen (KB site-editor).
   const custom=isOwned(client)||wdTerms(client).tier==="signature";
   const [pvPage,setPvPage]=useState("");   // which page the preview shows when the draft has extra pages
+  const [vBusy,setVBusy]=useState("");    // the Videos tab's upload (KB website-videos)
   const isClient=!client.internal;
   const [draft,setDraft]=useState(()=>seDraftOf(w,client));
   const [open,setOpen]=useState(pitch?"photos":custom?"ai":"sections");
@@ -14934,7 +15066,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
         <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:9}}>A bug (now fixed) left these boxes blank. The words you had {back.from==="pitch"?"in the preview":`saved ${back.when}`} are kept: {back.has.join(", ")}. Anything you wrote since stays as it is.</div>
         <button onClick={bringBack} style={{...small(true),padding:"9px 14px",fontSize:12}}>Bring the words back</button>
       </div>}
-      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>{!pitch&&<>{tab("ai","Ask the AI")}{tab("sections","Sections")}{tab("text","Words")}</>}{tab("photos","Photos")}{tab("reviews","Reviews")}{tab("people","Meet the "+sePeopleWord(client))}</div>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>{!pitch&&<>{tab("ai","Ask the AI")}{tab("sections","Sections")}{tab("text","Words")}</>}{tab("photos","Photos")}{tab("reviews","Reviews")}{tab("people","Meet the "+sePeopleWord(client))}{!pitch&&tab("videos","Videos")}</div>
       <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,padding:"8px 11px",borderRadius:9,background:C.bg3,border:`1px solid ${C.border}`,marginBottom:12}}>
         <b style={{color:C.text}}>{pitch?"On the preview now: ":"On the website now: "}</b>
         {!chk?"checking…":chk.err?<span style={{color:C.amber}}>couldn't check just now ({chk.err})</span>:<>
@@ -14948,6 +15080,50 @@ function SiteEditorCard({client,onUpdate,pitch}){
 
       {open==="ai"&&(custom?<SiteAIChat client={client} draft={draft} setDraft={setDraft}/>:<SignatureUpsell client={client}/>)}
 
+      {open==="videos"&&(()=>{
+        const vids=(client.mediaLibrary||[]).filter(m=>m&&m.category==="video"&&/^https:/.test(m.url||""));
+        const secOf=(u)=>blocks.find(b=>b.type==="video"&&(b.url===u||(b.clips||[]).some(c=>c.url===u)));
+        const hiddenOf=(b)=>!!(b&&(lay.find(x=>x.key==="b:"+b.id)||{}).hidden);
+        const show=async(m,kind)=>{ const b0=secOf(m.url);
+          if(b0){ setLay(lay.map(x=>x.key==="b:"+b0.id?{...x,hidden:false}:x)); return; }
+          if(blocks.length>=12){ setMsg("That's the most sections a page can hold (12). Remove one in Sections first."); return; }
+          setVBusy("add "+m.url); const tall=await seVideoTall(m.url); setVBusy("");
+          const b={...seNewBlock("video"),heading:SE_VIDEO_KINDS[kind].heading,url:m.url,text:"",...(tall?{tall:true}:{}),kind};
+          setDraft(d=>{ const L=d.layout.home, i=seVideoSpot(L,kind); return {...d,blocks:[...(d.blocks||[]),b],layout:{home:[...L.slice(0,i),{key:"b:"+b.id,hidden:false},...L.slice(i)]}}; }); };
+        const hide=(b)=>setLay(lay.map(x=>x.key==="b:"+b.id?{...x,hidden:true}:x));
+        const upload=async(files)=>{ const list=[...(files||[])]; if(!list.length) return; let latest=client.mediaLibrary||[], n=0, bad=[];
+          for(let i=0;i<list.length;i++){ const f=list[i];
+            if(f.size>50*1024*1024){ bad.push(`${f.name} is over 50 MB (trim it or send a shorter clip)`); continue; }
+            setVBusy(`up ${i+1} of ${list.length}`);
+            try{ const r=await bkUpload(client,f,"video"); latest=r.mediaLibrary||latest; n++; }catch(e){ bad.push(`${f.name}: ${e.message}`); } }
+          setVBusy(""); if(n) onUpdate&&onUpdate({...client,mediaLibrary:latest});
+          setMsg(`${n?`Uploaded ${n} video${n===1?"":"s"}. Press "Show it" on each one you want on the website.`:""}${bad.length?` ${bad.join(". ")}.`:""}`.trim()); };
+        return (<div>
+          <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:10}}>Every video in Assets is listed here, and none of them is on the website until you press Show it. Each one you show becomes its own section, so you can move it anywhere on the home page in <button onClick={()=>setOpen("sections")} style={{...seLinkBtn,fontSize:11}}>Sections</button>. Hide takes it off and keeps its spot for next time. Photos work the same way in the <button onClick={()=>setOpen("photos")} style={{...seLinkBtn,fontSize:11}}>Photos</button> tab.</div>
+          {custom?<label style={{...small(true),display:"inline-block",cursor:vBusy?"default":"pointer",marginBottom:10,opacity:vBusy&&!vBusy.startsWith("up")?.6:1}}>{vBusy.startsWith("up")?`Uploading ${vBusy.slice(3)}...`:"Upload videos"}
+            <input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.mov,.m4v,.webm" multiple disabled={!!vBusy} onChange={e=>{ const f=[...(e.target.files||[])]; e.target.value=""; upload(f); }} style={{display:"none"}}/></label>
+          :<div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:10}}>Video sections are part of the Signature website. See "Ask the AI" for how to offer it.</div>}
+          {!vids.length&&<div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6}}>No videos yet. Upload a clip of a job, or one of you talking to the camera. Up to 50 MB each; a short clip filmed on a phone is perfect.</div>}
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(220px,1fr))",gap:10}}>
+            {vids.map(m=>{ const b=secOf(m.url), on=!!b&&!hiddenOf(b), busyAdd=vBusy==="add "+m.url; return (
+              <div key={m.url} style={{borderRadius:10,border:`1px solid ${on?C.green+"66":C.border}`,overflow:"hidden",backgroundColor:"rgba(255,255,255,.02)"}}>
+                <video src={m.url+"#t=0.1"} controls playsInline muted preload="metadata" style={{width:"100%",aspectRatio:"16/9",objectFit:"contain",display:"block",backgroundColor:"#000"}}/>
+                <div style={{padding:"8px 9px"}}>
+                  <div style={{fontSize:10.5,color:on?C.green:C.textMuted,fontWeight:700,marginBottom:6}}>{on?"On the website":b?"Hidden (keeps its spot)":"Not on the website"}</div>
+                  {b?<>
+                    <input value={b.heading||""} onChange={e=>setBlock(b.id,{heading:e.target.value})} placeholder="Heading above the video" aria-label="Heading above the video" style={{...inp,marginBottom:6,padding:"7px 10px"}}/>
+                    <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+                      {on?<button onClick={()=>hide(b)} style={small(false)}>Hide</button>:<button onClick={()=>show(m)} style={small(true)}>Show it</button>}
+                      <button onClick={()=>setOpen("sections")} style={small(false)}>Move it</button>
+                    </div></>
+                  :custom&&<div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+                    {Object.entries(SE_VIDEO_KINDS).map(([k,v])=><button key={k} onClick={()=>show(m,k)} disabled={!!vBusy} style={{...small(k==="work"),flex:"1 1 auto"}}>{busyAdd?"Adding...":`Show it: ${v.label.toLowerCase()}`}</button>)}
+                  </div>}
+                </div>
+              </div>); })}
+          </div>
+          <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:8}}>Changes show in the preview right away and go live when you press Save. Phone videos (tall) show tall; wide ones fill the width.</div>
+        </div>); })()}
       {open==="sections"&&<div>
         {lay.map((x,i)=>{ const b=x.key.startsWith("b:")?blockFor(x.key):null; const name=b?`${SE_BLOCKS[b.type]}${b.heading?`: ${b.heading}`:""}`:(SE_SECTIONS.find(s=>s[0]===x.key)||[0,x.key])[1];
           return (<div key={x.key} style={{padding:"8px 10px",borderRadius:10,border:`1px solid ${b?C.borderAccent:C.border}`,marginBottom:6,opacity:x.hidden?.55:1}}>
