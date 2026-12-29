@@ -2,9 +2,9 @@
 name: logo-roles
 topic: Brand
 task: tell the main logo (full name) from the icon logo and other logos, pick each in Assets, and use each in the right place
-keywords: [main logo, primary logo, secondary logo, icon logo, logo icon, favicon, browser tab icon, other logos, logo role, Assets, applyLogoRole, logoRoleOf, iconUrl, brandLogo, Meet the doctor, Meet the owner, sePeopleWord]
+keywords: [LogoSlots, headerLogo, set_logo, header logo icon, main logo, primary logo, secondary logo, icon logo, logo icon, favicon, browser tab icon, other logos, logo role, Assets, applyLogoRole, logoRoleOf, iconUrl, brandLogo, Meet the doctor, Meet the owner, sePeopleWord]
 status: verified
-summary: 🔴 2026-12-29 (latest): every Main logo / Icon / Other press said "Invalid action" - media.mjs's action gate never listed "logo-role"; now MEDIA_ACTIONS, and verify-logo-roles checks every handled and every OS-called action passes the gate. 2026-12-29 (later): "under assets it doesnt let me change the main logo, icons" - the landing page's own logo field (often copied from the old website) won over every Assets choice; now choosing a main logo moves it too, and Assets has a Logos panel at the top (Main logo + Icon slots showing what the pages really show, Upload, Choose from Assets incl. pictures filed as photos). 2026-12-29. Bryson - "in assets i need a way to select primary logo and secondary logo ... a big logo that says the full name and everything and then also other logos that are just the icon". Every logo in Assets (Client Media) now has Main logo / Icon / Other. Main = website + landing headers, pay page, full logo in emails (brandLogo). Icon = browser tab icon on the website AND landing page (new) + top of customer emails (brand.iconUrl, same as KB email-logo-icon). Other = kept, used nowhere automatically. A square logo uploaded next to a wide main logo becomes the icon instead of replacing the main one. Same day - "Meet the doctor" showed for Covet Detailing because "vet" matched "Covet"; fixed (sePeopleWord).
+summary: 🔴 2026-12-29 (newest): "im trying to have the ai replace the logo from the main logo to the icon logo but its saying it cant because the only one on overview tab is the main one so those have to sinc" - Overview and Assets now share ONE panel (LogoSlots: Main logo + Icon + "In the header: Main logo | Icon"), and website.headerLogo="icon" puts the icon in the header of the website AND landing page (logoSourceOf/headerLogoRaw); the AI knows both logos and swaps with set_logo. 2026-12-29 (earlier): every Main logo / Icon / Other press said "Invalid action" - media.mjs's action gate never listed "logo-role"; now MEDIA_ACTIONS, and verify-logo-roles checks every handled and every OS-called action passes the gate. 2026-12-29 (later): "under assets it doesnt let me change the main logo, icons" - the landing page's own logo field (often copied from the old website) won over every Assets choice; now choosing a main logo moves it too, and Assets has a Logos panel at the top (Main logo + Icon slots showing what the pages really show, Upload, Choose from Assets incl. pictures filed as photos). 2026-12-29. Bryson - "in assets i need a way to select primary logo and secondary logo ... a big logo that says the full name and everything and then also other logos that are just the icon". Every logo in Assets (Client Media) now has Main logo / Icon / Other. Main = website + landing headers, pay page, full logo in emails (brandLogo). Icon = browser tab icon on the website AND landing page (new) + top of customer emails (brand.iconUrl, same as KB email-logo-icon). Other = kept, used nowhere automatically. A square logo uploaded next to a wide main logo becomes the icon instead of replacing the main one. Same day - "Meet the doctor" showed for Covet Detailing because "vet" matched "Covet"; fixed (sePeopleWord).
 verified: 2026-12-29
 ---
 
@@ -53,3 +53,20 @@ verified: 2026-12-29
 - Fix: `MEDIA_ACTIONS` list; verify-logo-roles parses the handlers (`if (action === "...")`) and the OS calls
   (`functions/media?action=...`) and fails if any is missing from the list. Lesson: when adding an action to a function
   with an allow-list gate, add it to the gate and pin it.
+
+## 🔴 2026-12-29: the AI couldn't swap to the icon, Overview only showed the main logo
+- Bryson: "im trying to have the ai replace the logo from the main logo to the icon logo but its saying it cant because the
+  only one on overview tab is the main one so those have to sinc". Causes: the AI was told only "Logo: yes" and "the logo
+  stays exactly as it is", with no way to change it; the Overview brand card had its own single-logo box that worked out
+  the logo differently from the Assets panel.
+- Now: `LogoSlots({client,onUpdate,onUploaded})` in index.html is the ONE panel, used by the Overview brand card and the
+  Assets media card (Main logo slot, Icon slot, Upload, Choose from Assets, and "In the header of the website and landing
+  page: Main logo | Icon", Icon disabled until one exists). Overview passes `onUploaded` to offer colours from a new main logo.
+- `website.headerLogo: "icon"`: `headerLogoRaw` in logo-cutout.mjs puts `brand.iconUrl` first, so `logoSourceOf` and
+  `logoKeptOf` (website header, landing header, {{logo}}) all show the icon; no icon = the main logo. Emails unchanged
+  (they have their own choice, KB email-logo-icon). The icon is now in `blLogoUrls` so its background gets cleaned too.
+- AI: facts say whether there is a main logo and an icon; op `set_logo {value: main|icon}` sets `draft.headerLogo`
+  (skipped with "Upload one in Assets under Logos" when there is no icon); state says which the header shows. The editor
+  previews it, Save writes it, the undo snapshot keeps it.
+- Tests: verify-logo-roles (45), verify-site-custom-pages (126). Panel driven at 390 and 1400: picking an icon in Assets
+  shows in the Overview panel at once; the header choice sets website.headerLogo; no side scroll.

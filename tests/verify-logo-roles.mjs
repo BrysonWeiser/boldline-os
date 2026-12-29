@@ -81,10 +81,22 @@ ok("a cropped logo keeps its job", /osLogoRole\(client, media\)/.test(ui) && /lR
   ok("the gate refuses anything else", /if \(!MEDIA_ACTIONS\.includes\(action\)\) return json\(\{ ok: false, error: "Invalid action" \}, 400\)/.test(MS)); }
 
 // The Logos panel at the top of Assets (Bryson, 2026-12-29: "under assets it doesnt let me change the main logo, icons").
-ok("Assets has a Main logo slot and an Icon slot, each with Upload and Choose from Assets", /\["main","Main logo",/.test(ui) && /\["icon","Icon","The small logo\./.test(ui) && /uploadLogoRole\(f,role\)/.test(ui) && /Choose from Assets/.test(ui));
+ok("Assets has a Main logo slot and an Icon slot, each with Upload and Choose from Assets", /\["main","Main logo",/.test(ui) && /\["icon","Icon","The small logo\./.test(ui) && /upload\(f,role\)/.test(ui) && /Choose from Assets/.test(ui));
+// 🔴 Overview and Assets show the SAME panel (Bryson, 2026-12-29: "the only one on overview tab is the main one so those have
+// to sinc"), with the header's choice of main logo or icon.
+ok("🔴 Overview and Assets use the one logo panel, so they always match", (ui.match(/<LogoSlots client=\{client\} onUpdate=\{onUpdate\}/g) || []).length === 2 && /function LogoSlots\(/.test(ui));
+ok("the panel picks which logo the headers show, the icon only once there is one", /In the header of the website and landing page:/.test(ui) && /website:\{\.\.\.\(client\.website\|\|\{\}\),headerLogo:v\}/.test(ui) && /disabled=\{!hasIcon\}/.test(ui));
+{
+  const LC = await import("../netlify/lib/logo-cutout.mjs");
+  const MAIN = "https://x.supabase.co/storage/v1/object/public/client-media/c/main.png", ICON = "https://x.supabase.co/storage/v1/object/public/client-media/c/icon.png";
+  const base = { brandLogo: MAIN, brand: { logoUrl: MAIN, iconUrl: ICON }, landingPage: { logo: MAIN }, mediaLibrary: [] };
+  ok("🔴 Header logo: Icon puts the icon in the header (website and landing page read the same function)", LC.logoSourceOf({ ...base, website: { headerLogo: "icon" } }) === ICON && LC.logoSourceOf({ ...base, website: {} }) === MAIN);
+  ok("no icon uploaded: the header keeps the main logo", LC.logoSourceOf({ ...base, brand: { logoUrl: MAIN }, website: { headerLogo: "icon" } }) === MAIN);
+  ok("the icon is cleaned of its background like the main logo", LC.logoUrlsOf(base).includes(ICON));
+}
 ok("🔴 the slot shows the logo the pages really show (landing page field first)", ui.slice(ui.indexOf("const osShownLogo = "), ui.indexOf("const osShownLogo = ") + 600).includes("return h((c.landingPage || {}).logo) || h(c.brandLogo)"));
 ok("🔴 the OS keeps the server's logo answer, landing page field included, so a later save can't undo it", /next\.landingPage = \{ \.\.\.next\.landingPage, logo: d\.landingLogo \|\| "" \}/.test(ui) && (ui.match(/onUpdate\(osTakeLogo\(client,/g) || []).length >= 3);
-ok("uploading into a slot sends its job", /bkUpload\(client, file, "logo", \{ role \}\)/.test(ui));
+ok("uploading into a slot sends its job", /bkUpload\(client,file,"logo",\{role\}\)/.test(ui));
 
 // "Meet the doctor" only where a customer sees a doctor (Bryson, 2026-12-29). The old check read "Covet" as a vet.
 {

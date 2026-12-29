@@ -164,7 +164,8 @@ export default async (req) => {
   const d0 = body.draft || {};
   const draft = { content: d0.content || (cl.website || {}).content || {}, layout: d0.layout || {}, blocks: Array.isArray(d0.blocks) ? d0.blocks : [], photoPick: d0.photoPick || {},
     extraPages: Array.isArray(d0.extraPages) ? d0.extraPages : (((cl.website || {}).extraPages) || []),
-    ...((d0.design || (cl.website || {}).design) ? { design: d0.design || cl.website.design } : {}) };
+    ...((d0.design || (cl.website || {}).design) ? { design: d0.design || cl.website.design } : {}),
+    headerLogo: (d0.headerLogo || (cl.website || {}).headerLogo) === "icon" ? "icon" : "main" };
   // A client's extra pages are paid for (KB website-builder): past what their agreement includes, a new page is a paid
   // extra. The AI says so and still builds it in the draft when asked; the OS asks again before it is saved. (The count
   // of pages the site has now is in the state below, so this line stays the same from one message to the next.)

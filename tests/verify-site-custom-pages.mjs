@@ -256,6 +256,28 @@ const HTML = Object.fromEntries(["home", "services", "about", "reviews", "contac
   console.error = quiet;
 }
 
+// ── 5b. Swapping the header logo (Bryson, 2026-12-29: "im trying to have the ai replace the logo from the main logo to the icon
+// logo but its saying it cant") ─────────────────────────────────────────────────────────────────────────────
+{
+  const MAIN = `${U}logo-main.png`, ICON = `${U}logo-icon.png`;
+  const withIcon = base({ brandLogo: MAIN, brand: { logoUrl: MAIN, iconUrl: ICON } }), noIcon = base({ brandLogo: MAIN, brand: { logoUrl: MAIN } });
+  const sys = A.siteAISystem(withIcon, { photos: [] });
+  ok("🔴 it knows there is a main logo AND an icon, and how to swap them", /main logo \(the full logo with the name\): yes; icon \(the small logo\): yes/.test(sys) && /use set_logo \(value main or icon\)/.test(sys)
+    && /icon \(the small logo\): none yet, he uploads one in Assets/.test(A.siteAISystem(noIcon, { photos: [] })));
+  const r = A.applySiteOps({ content: {} }, [{ op: "set_logo", value: "icon" }], { cl: withIcon });
+  ok("🔴 asked for the icon, it puts the icon in the header", r.draft.headerLogo === "icon" && /Put the icon logo in the header/.test(r.done[0]));
+  const n = A.applySiteOps({ content: {} }, [{ op: "set_logo", value: "icon" }], { cl: noIcon });
+  ok("no icon yet: it says where to upload one, and changes nothing", !n.draft.headerLogo && /Upload one in Assets under Logos/.test(n.skipped[0]));
+  ok("it sees which logo the header shows now", /Header logo: the icon\./.test(A.siteAIState({ draft: { headerLogo: "icon" } })) && /Header logo: the main logo\./.test(A.siteAIState({ draft: {} })));
+  ok("set_logo is on its menu", A.SITE_AI_TOOL.input_schema.properties.changes.items.properties.op.enum.includes("set_logo"));
+  const page = R.renderSite({ ...withIcon, website: { ...withIcon.website, headerLogo: "icon" } }, "home", { base: BASE });
+  const hd = page.slice(page.indexOf("<header"), page.indexOf("</header>"));
+  ok("🔴 the website header then shows the icon, not the main logo", hd.includes("logo-icon.png") && !hd.includes("logo-main.png"));
+  ok("the job keeps the choice it was sent", /headerLogo: \(d0\.headerLogo \|\| \(cl\.website \|\| \{\}\)\.headerLogo\) === "icon" \? "icon" : "main"/.test(BGS));
+  ok("🔴 the editor previews it, Save keeps it, Undo puts it back", /\.\.\.\(draft\.design\?\{design:draft\.design\}:\{\}\),\.\.\.\(draft\.headerLogo\?\{headerLogo:draft\.headerLogo\}:\{\}\)\}\};/.test(UI)
+    && /history:seHistory\(snap,w\.history\),\.\.\.\(draft\.headerLogo\?\{headerLogo:draft\.headerLogo\}:\{\}\)/.test(UI) && /at:new Date\(\)\.toISOString\(\),headerLogo:w\.headerLogo\|\|"main"\}/.test(UI) && /\.\.\.\("headerLogo" in h\?\{headerLogo:h\.headerLogo\}:\{\}\)/.test(UI));
+}
+
 // ── 6. The OS ─────────────────────────────────────────────────────────────────────────────────────────────────
 {
   ok("🔴 the first idea is a full custom build, then the next page", /built\?"Build the next page":"Build my website from scratch"/.test(UI) && /fully custom, not one of the templates/.test(UI));

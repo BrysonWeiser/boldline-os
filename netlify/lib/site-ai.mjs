@@ -19,6 +19,7 @@ import { reviewsOf } from "./review-format.mjs";
 import { areaList, streetAddressOf } from "./service-areas.mjs";
 import { beforeAfterPairs } from "./brand-style.mjs";
 import { logoSourceOf } from "./logo-cutout.mjs";
+import { iconUrlOf } from "./media-roles.mjs";
 
 // 🔴 The newest Opus (Bryson, 2026-12-29: "the ai honestly sucks"); the one before it if this one is turned down. Same price.
 export const SITE_AI_MODEL = "claude-opus-5-6";
@@ -68,12 +69,12 @@ export const SITE_AI_TOOL = {
         items: {
           type: "object",
           properties: {
-            op: { type: "string", enum: ["set_design", "set_page", "clear_page", "set_text", "set_list", "add_section", "update_section", "remove_section", "move_section", "hide_section", "show_section", "pick_photo", "add_page", "update_page", "remove_page"] },
+            op: { type: "string", enum: ["set_design", "set_page", "clear_page", "set_text", "set_list", "add_section", "update_section", "remove_section", "move_section", "hide_section", "show_section", "pick_photo", "set_logo", "add_page", "update_page", "remove_page"] },
             target: S("set_page and clear_page: which page. home, services, about, reviews, contact, book, or x-<slug> for an extra page (from the list of extra pages)."),
             html: S(`set_page: the whole HTML inside the page's main area, up to ${MAX_PAGE_HTML} characters: your own sections, built for this business. Tokens like {{booking}} draw the working parts. set_page replaces the page, so send all of it every time.`),
             design: { type: "object", description: `set_design: the site's look. {name (2 or 3 words, what you'd call this look), base (${DESIGN_BASES.join(", ")}: the design underneath, used for any page you have not built yet), colors: {bg, surface, ink, muted, accent, accent2} as #RRGGBB, headingFont and bodyFont (from the font list), radius (corner roundness in px, 0 to 40), css (ONE stylesheet for the whole site, every page, the header, the footer and the booking widget, up to ${MAX_DESIGN_CSS} characters)}. A later set_design may send only what changes; send the whole css whenever you change any of it.` },
             path: S("set_text: one of " + Object.keys(TEXT_PATHS).join(", ") + ", or about.story (paragraphs separated by a blank line). set_list: services, why, process, faqs or marquee."),
-            value: S("set_text: the new words."),
+            value: S("set_text: the new words. set_logo: main (the full logo) or icon (the small logo), for the header of the website and the landing page."),
             list: { type: "array", items: { type: "object" }, description: "set_list: the whole new list. services items {name, blurb, detail}; why and process items {title, text}; faqs items {q, a}; marquee items {word}." },
             key: S("Template sections only: hero, marquee, services, story, beforeafter, why, steps, faq, reviews, cta, or b:<id> for an added section."),
             after: S("move_section and add_section: put it right after this section key. Use top to put it right under the top of the page."),
@@ -133,7 +134,9 @@ export function businessFacts(cl, ctx = {}) {
     ["People on the site", people.join("; ")],
     ["Brand colours", [k.primary, k.secondary, k.accent].filter(Boolean).join(", ")],
     ["Brand fonts", [k.headingFont, k.bodyFont].filter(Boolean).join(", ")],
-    ["Logo", logoSourceOf(c) ? "yes, {{logo}} draws it and the header shows it" : "none yet, the header shows the name"],
+    ["Logos", (() => { const main = logoSourceOf({ ...c, website: { ...w, headerLogo: "main" } }), icon = iconUrlOf(c);
+      if (!main && !icon) return "none yet, the header shows the name";
+      return `main logo (the full logo with the name): ${main ? "yes" : "none yet"}; icon (the small logo): ${icon ? "yes" : "none yet, he uploads one in Assets under Logos, in the Icon slot"}. The header and {{logo}} show the one picked for the header (see the website right now); set_logo switches it, on the landing page too so the two match.`; })()],
     ["Before and after pairs", ba.length ? `${ba.length}${ba.some((p) => p.caption) ? `: ${ba.map((p) => line(p.caption, 60)).filter(Boolean).join(", ")}` : ""}` : ""],
     ["Their videos (use with a video tag)", vids.map((m) => `\n  ${m.url}${m.label ? ` ${line(m.label, 60)}` : ""}`).join("")],
     ["Their services and prices, in their words", line(wi.services, 900)],
@@ -197,7 +200,7 @@ THE DESIGN BAR
 Premium and current: a strong, confident layout with real hierarchy, generous space, big type where it matters, his real photos used large and well, and sections that each have their own composition (split screens, overlapping photo and text, asymmetric grids, a featured service, a bold reviews moment, a closing call to action that earns the tap). It must not look like a template: avoid three identical cards in a row as the answer to everything.
 Motion that feels expensive and stays light: hover states on every link and card, gentle reveals with rv, keyframe and transition animation on transform and opacity only, nothing that blocks reading.
 Mobile first, every time: picture every section at 390 pixels wide before you write it, then at 768, 1280 and 1600. Use clamp() and media queries, flexible grids and min() widths. Never a fixed width wider than the screen; nothing may ever scroll sideways, and never a strip of photos or cards you swipe sideways. A list of any length (1 item or 12) wraps and stays centred, never hugging one side.
-Keep the brand: use their own brand colours when they have them, and the logo stays exactly as it is (never a box, border or background behind it, in the header or anywhere else).
+Keep the brand: use their own brand colours when they have them, and the logo stays exactly as it is (never a box, border or background behind it, in the header or anywhere else). The header shows either the main logo or the icon: when he asks to swap them, use set_logo (value main or icon), never a picture of the logo placed in a page.
 No hard edges: a change of background between sections fades, and no lines are drawn across the page between sections, the header and footer included.
 Words stay readable: strong contrast for every word, at least 16 pixel body text on phones, buttons at least 44 pixels tall.
 Keep every way to get in touch visible: the phone number, the booking and quote buttons, the menu and the footer.
@@ -228,6 +231,7 @@ export function siteAIState(ctx) {
   const all = ["home", "services", "about", "reviews", "contact", ...(ctx.bookOn ? ["book"] : []), ...extra.map((p) => `x-${p.slug}`)];
   const built = all.filter((id) => typeof pages[id] === "string" && pages[id].trim());
   return `THE WEBSITE RIGHT NOW (a draft he may not have saved yet)
+Header logo: ${d.headerLogo === "icon" ? "the icon" : "the main logo"}.
 Pages on the site: ${all.join(", ")}. Built by you: ${built.length ? built.join(", ") : "none yet"}. ${built.length < all.length ? `Still drawn by the base design: ${all.filter((x) => !built.includes(x)).join(", ")}.` : "Every page is yours."}
 ${D ? `The custom look (${D.on === false ? "saved, but the live site is on a template right now" : "in use"}), as JSON without the pages:\n${JSON.stringify({ ...D, pages: undefined }).slice(0, 70000)}\n` : "There is no custom look yet: the site uses a template. Building pages starts with set_design.\n"}
 ${built.map((id) => `The ${id} page you built:\n${pages[id].slice(0, 60000)}`).join("\n\n")}
@@ -272,6 +276,7 @@ export function applySiteOps(draft0, ops, { layout = [], photos = [], videos = [
   const d = { content: JSON.parse(JSON.stringify(draft0.content || {})), blocks: JSON.parse(JSON.stringify(draft0.blocks || [])), photoPick: { ...(draft0.photoPick || {}) },
     extraPages: JSON.parse(JSON.stringify(Array.isArray(draft0.extraPages) ? draft0.extraPages : [])),
     ...(draft0.design ? { design: JSON.parse(JSON.stringify(draft0.design)) } : {}),
+    ...(draft0.headerLogo ? { headerLogo: draft0.headerLogo === "icon" ? "icon" : "main" } : {}),
     layout: { home: (layout.length ? layout : ((draft0.layout || {}).home || [])).map((x) => ({ key: x.key, hidden: !!x.hidden })) } };
   const L = d.layout.home;
   const done = [], skipped = [];
@@ -332,6 +337,12 @@ export function applySiteOps(draft0, ops, { layout = [], photos = [], videos = [
       const u = https(o.url);
       if (u && !photos.some((p) => p.url === u)) { skipped.push("That photo isn't one of the business's photos"); continue; }
       d.photoPick[o.spot] = u; done.push(u ? `Picked a new photo for ${o.spot === "hero" ? "the top of the page" : o.spot === "story" ? "your story" : "the About page"}` : `Set the ${o.spot} photo back to automatic`);
+    } else if (op === "set_logo") {
+      // Which logo the headers show (website.headerLogo, read by logoSourceOf for the website AND the landing page).
+      const v = String(o.value || "").trim().toLowerCase();
+      if (v !== "main" && v !== "icon") { skipped.push("Couldn't tell which logo to put in the header"); continue; }
+      if (v === "icon" && cl && !iconUrlOf(cl)) { skipped.push("There's no icon logo yet. Upload one in Assets under Logos (the Icon slot), then ask again."); continue; }
+      d.headerLogo = v; done.push(v === "icon" ? "Put the icon logo in the header (the landing page uses it too, so they match)" : "Put the main logo back in the header");
     } else if (op === "add_page") {
       const title = tidy(o.title, 40), content = cleanPageContent(o.page);
       if (!title || !content.headline || content.sections.length < 2) { skipped.push("Didn't add a page that had nothing in it"); continue; }
