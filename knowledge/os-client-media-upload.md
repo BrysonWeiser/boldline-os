@@ -4,7 +4,7 @@ topic: OS app
 task: work on client media uploads, deletes, the owner-side media gallery, and how the AI picks media
 keywords: [media.mjs, mediaLibrary, signed-url, autoCat, option-background, category-select, action-delete, heroPath, heroIndex, media-del, client-media-gallery]
 status: verified
-summary: Portal My-Info media upload — media.mjs action=sign → browser PUTs to the signed URL → action=confirm appends {category,label,url,path} to the client's mediaLibrary[]. action=delete (2026-07-05) removes storage object + entry, used by BOTH the client portal (✕ per row) and the owner's Client Media gallery (Client View tab). The AI landing-page generator SEES the actual images (vision: URL image blocks, Supabase-only, max 10, text-only fallback) and OPTIONALLY picks a hero (heroIndex → landingPage.heroPath); renderers fall back to first photo → logo.
+summary: 2026-12-29: "in assets there isnt a spot for me to upload pictures so make one" - Assets now has its own Photos and videos upload (Photos of: dropdown, several at once, full size via bkUpload, under the Logos panel); verify-assets-upload. Portal My-Info media upload — media.mjs action=sign → browser PUTs to the signed URL → action=confirm appends {category,label,url,path} to the client's mediaLibrary[]. action=delete (2026-07-05) removes storage object + entry, used by BOTH the client portal (✕ per row) and the owner's Client Media gallery (Client View tab). The AI landing-page generator SEES the actual images (vision: URL image blocks, Supabase-only, max 10, text-only fallback) and OPTIONALLY picks a hero (heroIndex → landingPage.heroPath); renderers fall back to first photo → logo.
 verified: 2026-07-05
 ---
 
@@ -44,3 +44,11 @@ Applied identically to **both** `portal.js` and `index.html`'s `makePortalHTML` 
   A/B split testing against real leads was assessed 2026-07-05 and deliberately DEFERRED until the first
   client has live traffic (design: landing.mjs 50/50 cookie split, variant tag on lead-intake leads,
   test big swings only — low-traffic significance takes months for small tweaks).
+
+## 2026-12-29: upload spot in Assets itself
+- Bryson: "in assets there isnt a spot for me to upload pictures so make one". Uploads lived only in the Brand kit
+  (Overview) and the website editor. The Assets Media card now has a "Photos and videos" row under the Logos panel:
+  a "Photos of:" dropdown (OS_PHOTO_SUBJECTS, default results), "Upload photos or videos" (multiple, image/video/HEIC),
+  `uploadAssets` runs each file through `bkUpload` (full size, osKeepPhoto), one bad file does not stop the rest,
+  the library updates straight away. Driven at 390 and 1400: 2 photos + 1 video picked at once, all saved, photos
+  tagged "team" as chosen. Pinned by `tests/verify-assets-upload.mjs`.

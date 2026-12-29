@@ -17264,6 +17264,17 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
       onUpdate(osTakeLogo(client,{...d,mediaLibrary:d.mediaLibrary||[],brand:d.brand||{}})); setMediaBusy(null);
     } catch (err) { setMediaBusy(null); setMediaErr(err.message||"That did not save. Try again."); }
   };
+  // Upload photos and videos straight into Assets (Bryson, 2026-12-29: "in assets there isnt a spot for me to upload
+  // pictures so make one"). Kept at their own size (osKeepPhoto inside bkUpload); several at once. KB client-media-upload.
+  const [upSubj,setUpSubj] = useState("results");
+  const [upMsg,setUpMsg] = useState("");
+  const uploadAssets = async (files) => { const list=[...(files||[])]; if(!list.length||mediaBusy) return; let latest=null, n=0, bad=[]; setMediaErr(null); setUpMsg("");
+    for (const f of list) { setMediaBusy(`up ${n+1}/${list.length}`);
+      try { const vid=/^video\//.test(f.type||""); if(!vid&&!/^image\//.test(f.type||"")&&!/\.(hei[cf])$/i.test(f.name||"")) throw new Error("not a photo or video");
+        const r=await bkUpload(client,f,vid?"video":"photo",vid?{}:{subject:upSubj}); latest=r.mediaLibrary||latest; n++; }
+      catch(e){ bad.push(`${f.name||"A file"}: ${e.message||"did not upload"}`); } }
+    setMediaBusy(null); if(latest) onUpdate({...client,mediaLibrary:latest});
+    setUpMsg(n?`✓ ${n} file${n===1?"":"s"} added.`:""); if(bad.length) setMediaErr(bad.join(" · ")); };
   // Upload a new main logo or icon straight into its slot (KB logo-roles).
   const [logoPick,setLogoPick] = useState("");
   const uploadLogoRole = async (file, role) => { if(!file) return; setMediaBusy("logo-"+role); setMediaErr(null);
@@ -17709,6 +17720,18 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
                     </div>
                   </div>}
                 </div>); })()}
+              {/* Upload photos and videos into Assets (Bryson, 2026-12-29). */}
+              <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:12,padding:10,borderRadius:10,border:`1px solid ${C.border}`}}>
+                <span style={{fontSize:12.5,fontWeight:800,color:C.text,marginRight:2}}>Photos and videos</span>
+                <select value={upSubj} onChange={e=>setUpSubj(e.target.value)} aria-label="What these photos show"
+                  style={{padding:"6px 8px",fontSize:11.5,fontWeight:700,borderRadius:8,border:`1px solid ${C.border}`,backgroundColor:"rgba(255,255,255,.04)",color:C.text,fontFamily:"inherit",maxWidth:"100%"}}>
+                  {OS_PHOTO_SUBJECTS.map(([v,l])=><option key={v} value={v}>Photos of: {l}</option>)}</select>
+                <label style={{padding:"6px 12px",fontSize:11.5,fontWeight:800,borderRadius:8,backgroundColor:mediaBusy?"rgba(255,255,255,.06)":C.gold,color:mediaBusy?C.textMuted:"#0a0806",cursor:mediaBusy?"default":"pointer"}}>
+                  {String(mediaBusy||"").startsWith("up ")?`Uploading ${String(mediaBusy).slice(3)}...`:"Upload photos or videos"}
+                  <input type="file" multiple accept="image/*,video/*,.heic,.heif" disabled={!!mediaBusy} onChange={e=>{ const f=[...(e.target.files||[])]; e.target.value=""; uploadAssets(f); }} style={{display:"none"}}/></label>
+                {upMsg&&<span style={{fontSize:11.5,color:C.green}}>{upMsg}</span>}
+                <div style={{flexBasis:"100%",fontSize:10.5,color:C.textMuted,lineHeight:1.5}}>Pick several at once. They keep their full size and quality, up to 50 MB each. Choose what the photos show first, so the website puts them in the right places.</div>
+              </div>
               {(client.mediaLibrary||[]).length===0 ? (
                 <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6}}>{isHouse(client)?"No media uploaded yet. Your /get-started landing page already uses your site's branding; upload photos or video here if you want them on hand for ad creatives.":`Nothing uploaded yet — ${client.name} adds photos, logo, and video from the My Info tab of their portal. Files will show up here.`}</div>
               ) : (
