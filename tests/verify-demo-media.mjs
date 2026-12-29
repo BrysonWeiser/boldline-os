@@ -39,9 +39,9 @@ const prospect = (media) => ({ id: PID, name: "Tint Ninja", niche: "Window tint"
   const html = fn.renderDemo(prospect([photo("a"), photo("b"), video("v1", true), video("v2", false)]), "", { host: lib.DEMO_HOST }).html;
   const iA = html.indexOf(shown("a")), iStock = html.indexOf("images.pexels.com/photos/1/stock.jpg");
   ok("🔴 their own photos are on the demo, in front of the stock photos", iA > 0 && (iStock < 0 || iA < iStock), `${iA} vs ${iStock}`);
-  ok("🔴 their videos get a section of their own, named for them", /Tint Ninja at work/.test(html) && html.includes(`<video src="${video("v1").url}"`) && html.includes(`<video src="${video("v2").url}"`));
-  ok("🔴 a phone video (reel, TikTok) is shown tall, a wide one wide, side by side", /aspect-ratio:9\/16"><video src="[^"]*v1\.mp4"/.test(html) && /aspect-ratio:16\/9"><video src="[^"]*v2\.mp4"/.test(html) && /class="grid g2"/.test(html));
-  ok("videos load only their first frame until played, and play inline on a phone", /<video src="[^"]*v1\.mp4" controls playsinline preload="metadata"/.test(html));
+  ok("🔴 their videos get a section of their own, named for them", /Tint Ninja at work/.test(html) && html.includes(`<video src="${video("v1").url}#t=0.1"`) && html.includes(`<video src="${video("v2").url}#t=0.1"`));
+  ok("🔴 a phone video (reel, TikTok) is shown tall, a wide one wide, side by side", /aspect-ratio:9\/16"><video src="[^"]*v1\.mp4(#t=0\.1)?"/.test(html) && /aspect-ratio:16\/9"><video src="[^"]*v2\.mp4(#t=0\.1)?"/.test(html) && /class="grid g2"/.test(html));
+  ok("videos load only their first frame until played, and play inline on a phone", /<video src="[^"]*v1\.mp4(#t=0\.1)?" controls playsinline preload="metadata"/.test(html));
   const plain = fn.renderDemo(prospect(), "", { host: lib.DEMO_HOST }).html;
   ok("🔴 a demo with nothing added is unchanged: no section, stock photos as before", !/ at work</.test(plain) && plain.includes("images.pexels.com/photos/1/stock.jpg") && !plain.includes("/demo/p-"));
   for (const t of ["cinematic", "editorial"]) {

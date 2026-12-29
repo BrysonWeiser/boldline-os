@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 304 task-keyed entries under `knowledge/`. They surface automatically via the
+> 305 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**304 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**305 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -1080,6 +1080,9 @@
 - **[website-booking-intake](../knowledge/website-booking-intake.md)** &mdash; &#9989; verified &middot; 2026-12-25  
   2026-12-26: ADD-ONS + GROUPS - booking.addons (name, price, extra minutes, desc, only:[package ids]) ticked after a package on the Book page, time added so only long-enough slots show, on the booking/lead/email/dashboard payload, full online payment adds priced add-ons; packages have a group heading; the price-list reader sorts packages/add-ons/memberships/notes as the file does. 2026-12-25: "Upload a price list" in Packages - a PDF, photo of the menu, CSV or pasted text is read by the AI into packages (name, price, time, what is included; extras listed apart); he presses Add all or Replace, then Save booking setup. Bryson, 2026-10-07 - the detailing business should show its number for callers but let customers book by tapping a package, picking a day and time, and giving the address and their details; then "modify websites (my other businesses and my clients) to include whatever booking system they have ... and it won't count as one of the two client edits". Built one setting per business, `cl.intake.how` (quote | book | link | call), that decides where every main website button goes, plus a built-in Book page (packages, working hours, travel time between jobs, soonest-allowed window, blocked time, never double-booked), a "How customers book" card on every website's Website tab, and agreement WA-3 saying this setup is never a round of changes. 2026-10-08 ("do all those next"): landing pages follow the same choice with the same booking steps, packages can carry a deposit paid to the business's own payment link, and his own businesses' bookings show on the OS Calendar and in the morning digest.  
   <sub>*task:* set or change how a business takes customers through its website (quote form, online booking with packages and times, its own booking link like Square or Calendly, or call first), set up booking packages and hours, block time, see or cancel bookings &nbsp;|&nbsp; *keywords:* booking, book online, online booking, packages, time slots, book page, intake, how customers book, quote form, booking link, square, calendly, housecall pro, call first, intakeOf, bookingOn, booking.mjs, book.mjs, booking-widget.mjs, BookingCard, /book, travel time, buffer, block time, WA-3, two rounds of changes, deposit, mark paid, landing page booking, calendar bookings, address question, askAddress, bk-phone</sub>
+- **[website-videos](../knowledge/website-videos.md)** &mdash; &#9989; verified &middot; 2026-12-29  
+  2026-12-29. Bryson - "a place to upload videos for the website ... videos of a detail ... and also a video of me talking to the camera ... move them wherever i want on the website and to show or not show different photos or videos even if they are in the assets tab". Edit the website now has a Videos tab - Upload videos (into Assets, 50 MB each), every Assets video listed with a preview, "Show it: our work" / "Show it: me talking to the camera", heading box, Hide (keeps its spot), Move it (Sections tab). Each shown video is its own Video section; talking goes after the story, work clips above the closing call to action; phone videos detected tall. Nothing in Assets reaches the site until shown. Photos already had Hide / Show in the Photos tab.  
+  <sub>*task:* upload videos for a website, choose which videos (and photos) show, and place each one anywhere on the home page &nbsp;|&nbsp; *keywords:* website videos, video section, upload video, talking to the camera, intro video, work clips, show hide videos, move video, Videos tab, seVideoSpot, seVideoTall, photoOff</sub>
 
 ## Websites
 

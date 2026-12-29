@@ -14746,6 +14746,20 @@ function reviewsOf(cl, max = 12, opts) {
 // REVIEW-FORMAT-MIRROR-END
 const seReviewsOf=(cl)=>reviewsOf(cl||{},60,{site:true});
 const seRevKey=(r)=>(r&&r.from)||reviewKey((r&&r.text)||"");
+// ─── VIDEOS ON THE WEBSITE (Bryson, 2026-12-29: "a place to upload videos for the website ... videos of a detail ... and
+// also a video of me talking to the camera ... move them wherever i want ... show or not show different photos or videos
+// even if they are in the assets tab"). Each video he shows becomes its own Video section, so the Sections tab moves it
+// anywhere on the home page; Hide keeps its spot for next time. Nothing in Assets reaches the site until he shows it.
+// KB website-videos.
+const SE_VIDEO_KINDS={work:{label:"Our work",heading:"See the work"},talk:{label:"Me talking to the camera",heading:"A quick hello"}};
+// Tall (phone, 9:16) or wide, read from the video itself; anything it can't read counts as wide.
+const seVideoTall=(url)=>new Promise((res)=>{ try{ const v=document.createElement("video"); let done=false; const end=(t)=>{ if(done) return; done=true; v.removeAttribute("src"); try{v.load();}catch(e){} res(t); };
+  v.preload="metadata"; v.muted=true; v.onloadedmetadata=()=>end(v.videoHeight>v.videoWidth*1.1); v.onerror=()=>end(false); setTimeout(()=>end(false),12000); v.src=url; }catch(e){ res(false); } });
+// Where a newly shown video goes: talking to the camera near the top (after the story, or right under the top of the page);
+// work clips just above the closing call to action, like any added section.
+const seVideoSpot=(lay,kind)=>{ const at=(k)=>lay.findIndex(x=>x.key===k);
+  if(kind==="talk"){ const st=at("story"); return st>=0?st+1:Math.min(1,lay.length); }
+  const c=at("cta"); return c<0?lay.length:c; };
 const seNewBlock=(type)=>({id:uid().replace(/[^a-z0-9]/gi,"").slice(0,10),type,heading:{text:"",gallery:"Our work",pricing:"Prices",video:"See us in action",areas:"Areas we serve",team:"Meet the team"}[type]||"",
   ...(type==="text"?{body:""}:type==="gallery"?{photos:[]}:type==="pricing"?{items:[{name:"",price:"",text:""}],note:""}:type==="video"?{url:"",text:""}:type==="areas"?{text:"",places:[]}:type==="team"?{people:[{name:"",role:"",photo:""}]}:{})});
 // The dash rule on the words only: a link or a photo address can contain "same-day" and must never be rewritten.
@@ -14876,6 +14890,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
   // site can still have any words, its sections shown, hidden or reordered, and its photos chosen (KB site-editor).
   const custom=isOwned(client)||wdTerms(client).tier==="signature";
   const [pvPage,setPvPage]=useState("");   // which page the preview shows when the draft has extra pages
+  const [vBusy,setVBusy]=useState("");    // the Videos tab's upload (KB website-videos)
   const isClient=!client.internal;
   const [draft,setDraft]=useState(()=>seDraftOf(w,client));
   const [open,setOpen]=useState(pitch?"photos":custom?"ai":"sections");
@@ -15051,7 +15066,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
         <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:9}}>A bug (now fixed) left these boxes blank. The words you had {back.from==="pitch"?"in the preview":`saved ${back.when}`} are kept: {back.has.join(", ")}. Anything you wrote since stays as it is.</div>
         <button onClick={bringBack} style={{...small(true),padding:"9px 14px",fontSize:12}}>Bring the words back</button>
       </div>}
-      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>{!pitch&&<>{tab("ai","Ask the AI")}{tab("sections","Sections")}{tab("text","Words")}</>}{tab("photos","Photos")}{tab("reviews","Reviews")}{tab("people","Meet the "+sePeopleWord(client))}</div>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>{!pitch&&<>{tab("ai","Ask the AI")}{tab("sections","Sections")}{tab("text","Words")}</>}{tab("photos","Photos")}{tab("reviews","Reviews")}{tab("people","Meet the "+sePeopleWord(client))}{!pitch&&tab("videos","Videos")}</div>
       <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,padding:"8px 11px",borderRadius:9,background:C.bg3,border:`1px solid ${C.border}`,marginBottom:12}}>
         <b style={{color:C.text}}>{pitch?"On the preview now: ":"On the website now: "}</b>
         {!chk?"checking…":chk.err?<span style={{color:C.amber}}>couldn't check just now ({chk.err})</span>:<>
@@ -15065,6 +15080,50 @@ function SiteEditorCard({client,onUpdate,pitch}){
 
       {open==="ai"&&(custom?<SiteAIChat client={client} draft={draft} setDraft={setDraft}/>:<SignatureUpsell client={client}/>)}
 
+      {open==="videos"&&(()=>{
+        const vids=(client.mediaLibrary||[]).filter(m=>m&&m.category==="video"&&/^https:/.test(m.url||""));
+        const secOf=(u)=>blocks.find(b=>b.type==="video"&&(b.url===u||(b.clips||[]).some(c=>c.url===u)));
+        const hiddenOf=(b)=>!!(b&&(lay.find(x=>x.key==="b:"+b.id)||{}).hidden);
+        const show=async(m,kind)=>{ const b0=secOf(m.url);
+          if(b0){ setLay(lay.map(x=>x.key==="b:"+b0.id?{...x,hidden:false}:x)); return; }
+          if(blocks.length>=12){ setMsg("That's the most sections a page can hold (12). Remove one in Sections first."); return; }
+          setVBusy("add "+m.url); const tall=await seVideoTall(m.url); setVBusy("");
+          const b={...seNewBlock("video"),heading:SE_VIDEO_KINDS[kind].heading,url:m.url,text:"",...(tall?{tall:true}:{}),kind};
+          setDraft(d=>{ const L=d.layout.home, i=seVideoSpot(L,kind); return {...d,blocks:[...(d.blocks||[]),b],layout:{home:[...L.slice(0,i),{key:"b:"+b.id,hidden:false},...L.slice(i)]}}; }); };
+        const hide=(b)=>setLay(lay.map(x=>x.key==="b:"+b.id?{...x,hidden:true}:x));
+        const upload=async(files)=>{ const list=[...(files||[])]; if(!list.length) return; let latest=client.mediaLibrary||[], n=0, bad=[];
+          for(let i=0;i<list.length;i++){ const f=list[i];
+            if(f.size>50*1024*1024){ bad.push(`${f.name} is over 50 MB (trim it or send a shorter clip)`); continue; }
+            setVBusy(`up ${i+1} of ${list.length}`);
+            try{ const r=await bkUpload(client,f,"video"); latest=r.mediaLibrary||latest; n++; }catch(e){ bad.push(`${f.name}: ${e.message}`); } }
+          setVBusy(""); if(n) onUpdate&&onUpdate({...client,mediaLibrary:latest});
+          setMsg(`${n?`Uploaded ${n} video${n===1?"":"s"}. Press "Show it" on each one you want on the website.`:""}${bad.length?` ${bad.join(". ")}.`:""}`.trim()); };
+        return (<div>
+          <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:10}}>Every video in Assets is listed here, and none of them is on the website until you press Show it. Each one you show becomes its own section, so you can move it anywhere on the home page in <button onClick={()=>setOpen("sections")} style={{...seLinkBtn,fontSize:11}}>Sections</button>. Hide takes it off and keeps its spot for next time. Photos work the same way in the <button onClick={()=>setOpen("photos")} style={{...seLinkBtn,fontSize:11}}>Photos</button> tab.</div>
+          {custom?<label style={{...small(true),display:"inline-block",cursor:vBusy?"default":"pointer",marginBottom:10,opacity:vBusy&&!vBusy.startsWith("up")?.6:1}}>{vBusy.startsWith("up")?`Uploading ${vBusy.slice(3)}...`:"Upload videos"}
+            <input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.mov,.m4v,.webm" multiple disabled={!!vBusy} onChange={e=>{ const f=[...(e.target.files||[])]; e.target.value=""; upload(f); }} style={{display:"none"}}/></label>
+          :<div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:10}}>Video sections are part of the Signature website. See "Ask the AI" for how to offer it.</div>}
+          {!vids.length&&<div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6}}>No videos yet. Upload a clip of a job, or one of you talking to the camera. Up to 50 MB each; a short clip filmed on a phone is perfect.</div>}
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(220px,1fr))",gap:10}}>
+            {vids.map(m=>{ const b=secOf(m.url), on=!!b&&!hiddenOf(b), busyAdd=vBusy==="add "+m.url; return (
+              <div key={m.url} style={{borderRadius:10,border:`1px solid ${on?C.green+"66":C.border}`,overflow:"hidden",backgroundColor:"rgba(255,255,255,.02)"}}>
+                <video src={m.url+"#t=0.1"} controls playsInline muted preload="metadata" style={{width:"100%",aspectRatio:"16/9",objectFit:"contain",display:"block",backgroundColor:"#000"}}/>
+                <div style={{padding:"8px 9px"}}>
+                  <div style={{fontSize:10.5,color:on?C.green:C.textMuted,fontWeight:700,marginBottom:6}}>{on?"On the website":b?"Hidden (keeps its spot)":"Not on the website"}</div>
+                  {b?<>
+                    <input value={b.heading||""} onChange={e=>setBlock(b.id,{heading:e.target.value})} placeholder="Heading above the video" aria-label="Heading above the video" style={{...inp,marginBottom:6,padding:"7px 10px"}}/>
+                    <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+                      {on?<button onClick={()=>hide(b)} style={small(false)}>Hide</button>:<button onClick={()=>show(m)} style={small(true)}>Show it</button>}
+                      <button onClick={()=>setOpen("sections")} style={small(false)}>Move it</button>
+                    </div></>
+                  :custom&&<div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+                    {Object.entries(SE_VIDEO_KINDS).map(([k,v])=><button key={k} onClick={()=>show(m,k)} disabled={!!vBusy} style={{...small(k==="work"),flex:"1 1 auto"}}>{busyAdd?"Adding...":`Show it: ${v.label.toLowerCase()}`}</button>)}
+                  </div>}
+                </div>
+              </div>); })}
+          </div>
+          <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:8}}>Changes show in the preview right away and go live when you press Save. Phone videos (tall) show tall; wide ones fill the width.</div>
+        </div>); })()}
       {open==="sections"&&<div>
         {lay.map((x,i)=>{ const b=x.key.startsWith("b:")?blockFor(x.key):null; const name=b?`${SE_BLOCKS[b.type]}${b.heading?`: ${b.heading}`:""}`:(SE_SECTIONS.find(s=>s[0]===x.key)||[0,x.key])[1];
           return (<div key={x.key} style={{padding:"8px 10px",borderRadius:10,border:`1px solid ${b?C.borderAccent:C.border}`,marginBottom:6,opacity:x.hidden?.55:1}}>
