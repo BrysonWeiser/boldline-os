@@ -80,7 +80,7 @@ const good = { name: "Midnight Garage", base: "editorial", colors: { bg: "#0e2a2
 // ── The OS ───────────────────────────────────────────────────────────────────
 {
   ok("🔴 the draft carries the look, so the preview shows it and Save keeps it", /design:w\.design&&w\.design\.colors\?JSON\.parse\(JSON\.stringify\(w\.design\)\):null\}\);/.test(UI)
-    && /\.\.\.revPatch\(\),\.\.\.\(draft\.design\?\{design:draft\.design\}:\{\}\)\}\};/.test(UI) && /\.\.\.\(draft\.design\?\{design:draft\.design\}:\{\}\),history:seHistory\(snap,w\.history\)/.test(UI));
+    && /\.\.\.revPatch\(\),\.\.\.\(draft\.design\?\{design:draft\.design\}:\{\}\)(,\.\.\.\(draft\.headerLogo\?\{headerLogo:draft\.headerLogo\}:\{\}\))?\}\};/.test(UI) && /\.\.\.\(draft\.design\?\{design:draft\.design\}:\{\}\),history:seHistory\(snap,w\.history\)/.test(UI));
   ok("undo brings the old look back", /design:w\.design\|\|null,at:new Date/.test(UI) && /\.\.\.\("design" in h\?\{design:h\.design\|\|undefined\}:\{\}\)/.test(UI));
   ok("the editor preview shows the custom look while it is on", /draft\.design&&draft\.design\.on!==false\?"custom":\(w\.theme\|\|"aurora"\)/.test(UI));
   ok("🔴 the Pick a design box has a Custom tile next to the templates: Build it with the AI, or Use this one / Change it with the AI",

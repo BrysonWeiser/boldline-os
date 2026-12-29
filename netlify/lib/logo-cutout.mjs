@@ -93,7 +93,7 @@ function blLogoUrls(cl) {
   var add = function (u) { u = String(u || ""); if (/^https:\/\//.test(u) && out.indexOf(u) < 0) out.push(u); };
   add((c.landingPage || {}).logo); add(c.brandLogo);
   (c.mediaLibrary || []).forEach(function (m) { if (m && m.url && (m.category === "logo" || (m.category === "photo" && m.both))) add(m.url); });
-  add((c.brand || {}).logoUrl); add((c.siteBrand || {}).logo);
+  add((c.brand || {}).logoUrl); add((c.siteBrand || {}).logo); add((c.brand || {}).iconUrl);
   return out;
 }
 function blLogoMark(token, body, done) {
@@ -153,14 +153,22 @@ export function cleanLogo(cl, url) {
 // and needs to fit in with the site and the look"). The landing page and the website used to pick from the same places in
 // a different order, so they could show two different files. Both use this: set on the page, uploaded, in the library,
 // in the brand record, on their old website. Only https. Returns the address to SHOW (the clean copy when there is one).
+// The logo the headers show, before cleaning. 🔴 "Header logo: Icon" (website.headerLogo, Bryson 2026-12-29: "im trying to
+// have the ai replace the logo from the main logo to the icon logo") puts the icon in the header of the website AND the
+// landing page, so the two page types still show the same logo (KB logo-roles). With no icon uploaded it is the main logo.
+export function headerLogoRaw(cl, lib) {
+  const c = cl || {}, h = (u) => (/^https:\/\//.test(String(u || "")) ? String(u) : "");
+  const icon = (c.website || {}).headerLogo === "icon" ? h((c.brand || {}).iconUrl) : "";
+  return icon || h((c.landingPage || {}).logo) || h(c.brandLogo) || h(lib && lib.url) || h((c.brand || {}).logoUrl) || h((c.siteBrand || {}).logo);
+}
 export function logoSourceOf(cl, lib) {
   const c = cl || {}, h = (u) => (/^https:\/\//.test(String(u || "")) ? String(u) : "");
-  return h(cleanLogo(c, h((c.landingPage || {}).logo) || h(c.brandLogo) || h(lib && lib.url) || h((c.brand || {}).logoUrl) || h((c.siteBrand || {}).logo)));
+  return h(cleanLogo(c, headerLogoRaw(c, lib)));
 }
 // Did Bryson choose "Keep its background" for the logo this client's pages show? Then the page leaves it exactly as it is.
 export function logoKeptOf(cl, lib) {
-  const c = cl || {}, h = (u) => (/^https:\/\//.test(String(u || "")) ? String(u) : "");
-  const raw = h((c.landingPage || {}).logo) || h(c.brandLogo) || h(lib && lib.url) || h((c.brand || {}).logoUrl) || h((c.siteBrand || {}).logo);
+  const c = cl || {};
+  const raw = headerLogoRaw(c, lib);
   if (!raw) return false;
   const map = c.logoClean || {}, want = new Set(urlForms(raw));
   for (const k of Object.keys(map)) if (urlForms(k).some((f) => want.has(f))) return !!(map[k] && map[k].keep);

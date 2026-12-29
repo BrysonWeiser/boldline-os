@@ -11194,6 +11194,64 @@ const osLogoRole = (cl, m) => {
   const main = logos.find(x=>cl.brandLogo&&x.url===cl.brandLogo) || logos.find(x=>x.url!==icon) || logos[0];
   return main && main.url === m.url ? "main" : "other";
 };
+// 🔴 MAIN LOGO, ICON, AND WHICH ONE THE HEADER SHOWS, THE SAME ON OVERVIEW AND IN ASSETS (Bryson, 2026-12-29: "im trying to
+// have the ai replace the logo from the main logo to the icon logo but its saying it cant because the only one on overview
+// tab is the main one so those have to sinc"). One component, used in both places, so they can never show different
+// logos. The header choice is website.headerLogo, read by logoSourceOf for the website AND the landing page (KB logo-roles).
+function LogoSlots({client,onUpdate,onUploaded}){
+  const [busy,setBusy]=useState(""), [err,setErr]=useState(""), [pick,setPick]=useState("");
+  const imgs=(client.mediaLibrary||[]).filter(m=>m&&m.url&&m.path&&(m.category==="logo"||m.category==="photo"));
+  const icon=String((client.brand||{}).iconUrl||""), hasIcon=/^https:\/\//i.test(icon), head=((client.website||{}).headerLogo==="icon"&&hasIcon)?"icon":"main";
+  const upload=async(file,role)=>{ if(!file) return; setBusy("up-"+role); setErr("");
+    try{ const r=await bkUpload(client,file,"logo",{role}); onUpdate(osTakeLogo(client,r)); setPick(""); onUploaded&&onUploaded(file,role); }
+    catch(e){ setErr(e.message||"That did not upload. Try again."); } setBusy(""); };
+  const choose=async(m,role)=>{ setBusy(m.path); setErr("");
+    try{ const r=await fetch(`/.netlify/functions/media?action=logo-role&token=${encodeURIComponent(client.portalToken)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:m.path,role})});
+      const d=await r.json().catch(()=>({})); if(!r.ok||!d.ok) throw new Error(d.error||"That did not save. Try again.");
+      onUpdate(osTakeLogo(client,{...d,mediaLibrary:d.mediaLibrary||[],brand:d.brand||{}})); setPick(""); }
+    catch(e){ setErr(e.message||"That did not save. Try again."); } setBusy(""); };
+  const setHead=(v)=>{ if(v===head) return; onUpdate({...client,website:{...(client.website||{}),headerLogo:v}}); };
+  const slots=[["main","Main logo","The full logo with your name. Emails set to the full logo use it, and the headers when picked below.",osShownLogo({...client,website:{...(client.website||{}),headerLogo:"main"}})],
+    ["icon","Icon","The small logo. The browser tab on the website and landing page, the top of emails, and the headers when picked below.",hasIcon?icon:""]];
+  const pill=(on,dis)=>({padding:"5px 11px",fontSize:11,fontWeight:800,borderRadius:16,cursor:dis?"default":"pointer",border:`1px solid ${on?C.gold:C.border}`,backgroundColor:on?C.goldDim:"transparent",color:on?C.gold:C.textDim,opacity:dis?.45:1});
+  return (<div style={{marginBottom:12}}>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:8}}>
+      {slots.map(([role,l,help,cur])=>(
+        <div key={role} style={{padding:10,borderRadius:10,border:`1px solid ${head===role&&cur?C.borderAccent:C.border}`,display:"flex",gap:10,alignItems:"center"}}>
+          <div style={{width:role==="icon"?56:96,height:56,flexShrink:0,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",
+            background:"repeating-conic-gradient(rgba(255,255,255,.06) 0% 25%,transparent 0% 50%) 50%/12px 12px",border:`1px solid ${C.border}`}}>
+            {cur?<img src={cur} alt={l} style={{maxWidth:"100%",maxHeight:"100%",objectFit:"contain"}}/>:<span style={{fontSize:10,color:C.textMuted}}>None yet</span>}</div>
+          <div style={{minWidth:0,flex:1}}>
+            <div style={{fontSize:12.5,fontWeight:800,color:C.text}}>{l}{head===role&&cur?<span style={{marginLeft:6,fontSize:10,fontWeight:700,color:C.gold}}>In the header</span>:null}</div>
+            <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.45,margin:"2px 0 6px"}}>{help}</div>
+            <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+              <label style={{padding:"4px 9px",fontSize:10.5,fontWeight:700,borderRadius:6,border:`1px solid ${C.gold}`,color:C.gold,cursor:busy?"default":"pointer",opacity:busy&&busy!=="up-"+role?.5:1}}>
+                {busy==="up-"+role?"Uploading...":"Upload"}
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" disabled={!!busy} onChange={e=>{ const f=e.target.files[0]; e.target.value=""; upload(f,role); }} style={{display:"none"}}/></label>
+              {imgs.length>0&&<button onClick={()=>setPick(pick===role?"":role)} aria-expanded={pick===role} style={{padding:"4px 9px",fontSize:10.5,fontWeight:700,borderRadius:6,border:`1px solid ${C.border}`,background:"transparent",color:C.textDim,cursor:"pointer"}}>{pick===role?"Close":"Choose from Assets"}</button>}
+            </div>
+          </div>
+        </div>))}
+    </div>
+    {pick&&<div style={{marginTop:8,padding:8,borderRadius:10,border:`1px dashed ${C.border}`}}>
+      <div style={{fontSize:10.5,color:C.textMuted,marginBottom:6}}>Tap the picture to use as your {pick==="icon"?"icon":"main logo"}.</div>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+        {imgs.map(m=>{ const on=osLogoRole(client,m)===pick; return (
+          <button key={m.path} onClick={()=>{ if(!on) choose(m,pick); }} disabled={!!busy} aria-label={`Use ${m.label||"this picture"}`} aria-pressed={on}
+            style={{width:72,height:56,padding:3,borderRadius:8,border:`2px solid ${on?C.green:C.border}`,cursor:on?"default":"pointer",
+              background:"repeating-conic-gradient(rgba(255,255,255,.06) 0% 25%,transparent 0% 50%) 50%/10px 10px"}}>
+            <img src={(typeof osThumb==="function"?osThumb(m.url,160):m.url)} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"contain"}}/></button>); })}
+      </div>
+    </div>}
+    <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginTop:8}}>
+      <span style={{fontSize:11,fontWeight:700,color:C.textDim}}>In the header of the website and landing page:</span>
+      <button onClick={()=>setHead("main")} aria-pressed={head==="main"} style={pill(head==="main")}>Main logo</button>
+      <button onClick={()=>hasIcon&&setHead("icon")} disabled={!hasIcon} aria-pressed={head==="icon"} title={hasIcon?"":"Upload an icon first"} style={pill(head==="icon",!hasIcon)}>Icon</button>
+      {!hasIcon&&<span style={{fontSize:10.5,color:C.textMuted}}>Upload an icon above to use it here.</span>}
+    </div>
+    {err&&<div role="alert" style={{fontSize:11,color:C.red,marginTop:6}}>{err}</div>}
+  </div>);
+}
 const bkUpload = async (client, file0, category, { confirm = true, subject = "", role = "" } = {}) => {
   const file = await osKeepPhoto(file0);
   const tok = encodeURIComponent(client.portalToken || "");
@@ -11537,7 +11595,7 @@ function blLogoUrls(cl) {
   var add = function (u) { u = String(u || ""); if (/^https:\/\//.test(u) && out.indexOf(u) < 0) out.push(u); };
   add((c.landingPage || {}).logo); add(c.brandLogo);
   (c.mediaLibrary || []).forEach(function (m) { if (m && m.url && (m.category === "logo" || (m.category === "photo" && m.both))) add(m.url); });
-  add((c.brand || {}).logoUrl); add((c.siteBrand || {}).logo);
+  add((c.brand || {}).logoUrl); add((c.siteBrand || {}).logo); add((c.brand || {}).iconUrl);
   return out;
 }
 function blLogoMark(token, body, done) {
@@ -11590,7 +11648,7 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
   // Photo, logo, or both (KB media-image-use): a "both" image counts as each. THE logo is the one the record points at.
   const isLogoI = (m) => !!m && (m.category==="logo" || (m.category==="photo" && !!m.both));
   const logos = lib.filter(m=>isLogoI(m)&&m.url);
-  const logo = (logos.find(m=>client.brandLogo&&m.url===client.brandLogo)||logos.find(m=>m.url!==br.iconUrl)||logos[0]||{}).url || client.brandLogo || br.logoUrl || "";
+  const logo = osShownLogo({...client,website:{...(client.website||{}),headerLogo:"main"}}) || (logos.find(m=>client.brandLogo&&m.url===client.brandLogo)||logos.find(m=>m.url!==br.iconUrl)||logos[0]||{}).url || client.brandLogo || br.logoUrl || "";
   // Its cleaned copy (KB logo-cutout), and the switch to keep a background that is meant to be there.
   const lc = (logo && client.logoClean && client.logoClean[logo]) || {};
   const lcShown = lc.url && !lc.keep ? lc.url : "";
@@ -11642,6 +11700,9 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
     blLogoMark(client.portalToken, { from: logo, keep: !lc.keep }, (d) => { setBusy("");
       if (d && d.ok) { onUpdate({...client, logoClean: d.logoClean}); say("logo", lc.keep ? "Background removed again." : "Its own background is back everywhere.", true); }
       else say("logo", (d && d.error) || "That didn't save. Try again.", false); }); };
+  // A main logo uploaded here offers its colours when the brand has none yet (LogoSlots calls this after an upload).
+  const logoColours = async (file, role) => { try { if (role !== "main" || !/^image\//.test(file.type) || k0.primary) return;
+      const cs = file.type==="image/svg+xml" ? bkSvgColors(await file.text()) : await bkPalette(file); if (cs.length) setFound(cs.map(hex=>({hex,name:"From the logo"}))); } catch(e){} };
   const uploadLogo = async (file) => { if(!file) return; setBusy("logo"); try { const r = await bkUpload(client, file, "logo", { role:"main" });
       onUpdate({...client, mediaLibrary: r.mediaLibrary || lib, brandLogo: r.url || client.brandLogo, brand:{...br, logoUrl: r.url || br.logoUrl}}); say("logo","Logo saved. The website, landing page and emails use it.",true);
       if (/^image\//.test(file.type) && !k0.primary) { const cs = file.type==="image/svg+xml" ? bkSvgColors(await file.text()) : await bkPalette(file); if (cs.length) { setFound(cs.map(hex=>({hex,name:"From the logo"}))); } }
@@ -11851,13 +11912,10 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
       <button onClick={save} disabled={!dirty} style={{...small(true),width:"100%",padding:"11px",marginTop:12,opacity:dirty?1:.5}}>Save the brand kit</button>
       {note("kit")}
 
-      <div style={sub}>Logo</div>
-      <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-        <div style={{width:120,height:56,borderRadius:10,background:lcShown?"repeating-conic-gradient(#ECECEC 0 25%,#fff 0 50%) 0 0/12px 12px":"#fff",display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0}}>
-          {logo ? <img src={lcShown||logo} alt="" style={{maxWidth:"90%",maxHeight:"80%",objectFit:"contain"}}/> : <span style={{fontSize:10.5,color:"#6B7280"}}>No logo yet</span>}</div>
-        {fileBtn(logo?"Replace the logo":"Upload the logo","image/png,image/jpeg,image/webp,image/svg+xml,.svg",uploadLogo,"logo")}
-      </div>
-      <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:6}}>{!logo?"A PNG or SVG with a see-through background looks best."
+      <div style={sub}>Logos</div>
+      {/* The same panel as Assets (LogoSlots), so Overview and Assets always show the same main logo, icon and header choice. */}
+      <LogoSlots client={client} onUpdate={onUpdate} onUploaded={logoColours}/>
+      <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:-4}}>{!logo?"A PNG or SVG with a see-through background looks best."
         :lc.url&&!lc.keep?"Its plain background was removed automatically, so it sits on any colour without a box."
         :lc.url&&lc.keep?"Showing it with its own background, as you chose."
         :lc.none==="designed"||lc.none==="busy"?"Its background looks like part of the design, so it was left as it is."
@@ -15073,10 +15131,10 @@ function SiteEditorCard({client,onUpdate,pitch}){
     const xp=(draft.extraPages||[]).map(p=>({...p,title:siteDeDash(p.title||"").trim(),content:siteDeDash(p.content||{})}));
     if(isClient){ const allow=wdExtraAllowance(wdTerms(client)), had=(w.extraPages||[]).length;
       if(xp.length>allow&&xp.length>had&&!window.confirm(`${client.name}'s agreement includes ${allow} extra page${allow===1?"":"s"}, and this saves ${xp.length}. The extra ${xp.length-Math.max(allow,had)===1?"one is a paid page":"ones are paid pages"}${wdTerms(client).extraPagePrice?` ($${wdTerms(client).extraPagePrice} each)`:""}.\n\nSave it to the website anyway?`)) return; }
-    const snap={extraPages:w.extraPages||[],content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsHidden:w.reviewsHidden||[],photoOff:w.photoOff||[],design:w.design||null,at:new Date().toISOString()};
+    const snap={extraPages:w.extraPages||[],content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsHidden:w.reviewsHidden||[],photoOff:w.photoOff||[],design:w.design||null,at:new Date().toISOString(),headerLogo:w.headerLogo||"main"};
     const lp0=client.landingPage||{}, ppl=sePeopleClean(draft.people), pTitle=leNoDash(draft.peopleTitle||"").trim();
     const pplPatch=JSON.stringify(ppl)!==JSON.stringify(sePeopleClean(lp0.people||[]))||pTitle!==(lp0.peopleTitle||"")?{landingPage:{...lp0,people:ppl,peopleTitle:pTitle}}:{};
-    onUpdate&&onUpdate({...client,...pplPatch,website:{...w,content:keepWords?w.content:siteDeDash(draft.content),extraPages:xp,layout:draft.layout,blocks:seDeDashBlocks(draft.blocks),photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),reviewMode:draft.reviewMode,photoOff:draft.photoOff||[],...revPatch(),...(draft.design?{design:draft.design}:{}),history:seHistory(snap,w.history),editedAt:new Date().toISOString()}});
+    onUpdate&&onUpdate({...client,...pplPatch,website:{...w,content:keepWords?w.content:siteDeDash(draft.content),extraPages:xp,layout:draft.layout,blocks:seDeDashBlocks(draft.blocks),photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),reviewMode:draft.reviewMode,photoOff:draft.photoOff||[],...revPatch(),...(draft.design?{design:draft.design}:{}),history:seHistory(snap,w.history),...(draft.headerLogo?{headerLogo:draft.headerLogo}:{}),editedAt:new Date().toISOString()}});
     setMsg((w.published?"✓ Saved. It's on the live site now.":"✓ Saved.")+(keepWords?" The words were blank here, so the saved ones were kept.":""));
   };
   // The words a stale draft blanked out, from the last save that still had them (or the preview they came from).
@@ -15086,7 +15144,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
     onUpdate&&onUpdate({...client,website:{...w,content:siteDeDash(back.content),history:seHistory(snap,w.history),editedAt:new Date().toISOString()}});
     setMsg("✓ The words are back, here and on the website. Undo puts it back the way it was."); };
   const undo=()=>{ const h=(w.history||[])[0]; if(!h) return; if(!window.confirm("Put the website back the way it was before the last save?")) return;
-    onUpdate&&onUpdate({...client,website:{...w,content:h.content,layout:h.layout,blocks:h.blocks,photoPick:h.photoPick,...("extraPages" in h?{extraPages:h.extraPages}:{}),...("galleryPick" in h?{galleryPick:h.galleryPick,galleryTitle:h.galleryTitle||""}:{}),...("reviews" in h?{reviews:h.reviews,reviewsHidden:h.reviewsHidden||[]}:{}),...("photoOff" in h?{photoOff:h.photoOff}:{}),...("design" in h?{design:h.design||undefined}:{}),history:(w.history||[]).slice(1)}}); setMsg("✓ Put back."); };
+    onUpdate&&onUpdate({...client,website:{...w,content:h.content,layout:h.layout,blocks:h.blocks,photoPick:h.photoPick,...("extraPages" in h?{extraPages:h.extraPages}:{}),...("galleryPick" in h?{galleryPick:h.galleryPick,galleryTitle:h.galleryTitle||""}:{}),...("reviews" in h?{reviews:h.reviews,reviewsHidden:h.reviewsHidden||[]}:{}),...("photoOff" in h?{photoOff:h.photoOff}:{}),...("design" in h?{design:h.design||undefined}:{}),...("headerLogo" in h?{headerLogo:h.headerLogo}:{}),history:(w.history||[]).slice(1)}}); setMsg("✓ Put back."); };
   const lbl={fontSize:9,fontWeight:700,textTransform:"uppercase",letterSpacing:".06em",color:C.textMuted,marginBottom:4};
   const small=(primary,dis)=>({padding:"7px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,cursor:dis?"default":"pointer",border:`1px solid ${primary?C.borderAccent:C.border}`,backgroundColor:primary?"rgba(200,168,75,.1)":"rgba(255,255,255,.04)",color:primary?C.gold:C.textDim,opacity:dis?.45:1,flexShrink:0});
   const tab=(k,l)=><button key={k} onClick={()=>setOpen(k)} style={{padding:"8px 13px",fontSize:12,fontWeight:800,borderRadius:20,cursor:"pointer",border:`1px solid ${open===k?C.gold:C.border}`,backgroundColor:open===k?C.goldDim:"transparent",color:open===k?C.gold:C.textDim}}>{l}</button>;
@@ -15130,7 +15188,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
       {b.type==="team"&&<><div style={lbl}>People</div>{rows("people",[["name","Name"],["role","Role"]],{name:"",role:"",photo:""},8)}</>}
     </div>);
   };
-  const preview={...client,website:{...w,content:draft.content,extraPages:draft.extraPages||w.extraPages||[],layout:draft.layout,blocks:draft.blocks,photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:draft.galleryTitle,photoOff:draft.photoOff||[],reviewMode:draft.reviewMode,...revPatch(),...(draft.design?{design:draft.design}:{})}};
+  const preview={...client,website:{...w,content:draft.content,extraPages:draft.extraPages||w.extraPages||[],layout:draft.layout,blocks:draft.blocks,photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:draft.galleryTitle,photoOff:draft.photoOff||[],reviewMode:draft.reviewMode,...revPatch(),...(draft.design?{design:draft.design}:{}),...(draft.headerLogo?{headerLogo:draft.headerLogo}:{})}};
   preview.landingPage={...(client.landingPage||{}),people:sePeopleClean(draft.people),peopleTitle:draft.peopleTitle||""};
   if(pitch&&pc&&pc.content){ const had=new Set((client.mediaLibrary||[]).map(m=>m&&String(m.url||"").split("?")[0]));
     preview.mediaLibrary=[...(client.mediaLibrary||[]),...demoPhotosToLibrary(pc.media).filter(m=>!had.has(String(m.url).split("?")[0]))];
@@ -17326,12 +17384,6 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
       catch(e){ bad.push(`${f.name||"A file"}: ${e.message||"did not upload"}`); } }
     setMediaBusy(null); if(latest) onUpdate({...client,mediaLibrary:latest});
     setUpMsg(n?`✓ ${n} file${n===1?"":"s"} added.`:""); if(bad.length) setMediaErr(bad.join(" · ")); };
-  // Upload a new main logo or icon straight into its slot (KB logo-roles).
-  const [logoPick,setLogoPick] = useState("");
-  const uploadLogoRole = async (file, role) => { if(!file) return; setMediaBusy("logo-"+role); setMediaErr(null);
-    try { const r = await bkUpload(client, file, "logo", { role }); onUpdate(osTakeLogo(client, r)); setLogoPick(""); }
-    catch (err) { setMediaErr(err.message||"That did not upload. Try again."); }
-    setMediaBusy(null); };
   const handleDeleteMedia = async (m) => {
     if(!window.confirm(`Delete "${m.label}" from ${client.name}'s media library? The file is removed for good — the client loses it too.`)) return;
     setMediaBusy(m.path); setMediaErr(null);
@@ -17736,41 +17788,8 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
               <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:9}}>
                 <Label><span id="client-media-card"/>{client.internal?"Media":"Client Media"} ({(client.mediaLibrary||[]).length})</Label>
               </div>
-              {/* 🔴 MAIN LOGO AND ICON, ONE PLACE (Bryson, 2026-12-29: "under assets it doesnt let me change the main logo, icons").
-                  Each slot shows what the pages use right now, with Upload and Choose from Assets (any picture, photos too). */}
-              {(()=>{ const imgs=(client.mediaLibrary||[]).filter(m=>m&&m.url&&m.path&&(m.category==="logo"||m.category==="photo"));
-                const slots=[["main","Main logo","The full logo with your name. Website and landing page headers, and emails set to the full logo.",osShownLogo(client)],
-                  ["icon","Icon","The small logo. The browser tab on the website and landing page, and the top of emails.",String((client.brand||{}).iconUrl||"")]];
-                return (<div style={{marginBottom:12}}>
-                  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:8}}>
-                    {slots.map(([role,l,help,cur])=>(
-                      <div key={role} style={{padding:10,borderRadius:10,border:`1px solid ${C.border}`,display:"flex",gap:10,alignItems:"center"}}>
-                        <div style={{width:role==="icon"?56:96,height:56,flexShrink:0,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",
-                          background:"repeating-conic-gradient(rgba(255,255,255,.06) 0% 25%,transparent 0% 50%) 50%/12px 12px",border:`1px solid ${C.border}`}}>
-                          {cur?<img src={cur} alt={l} style={{maxWidth:"100%",maxHeight:"100%",objectFit:"contain"}}/>:<span style={{fontSize:10,color:C.textMuted}}>None yet</span>}</div>
-                        <div style={{minWidth:0,flex:1}}>
-                          <div style={{fontSize:12.5,fontWeight:800,color:C.text}}>{l}</div>
-                          <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.45,margin:"2px 0 6px"}}>{help}</div>
-                          <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
-                            <label style={{padding:"4px 9px",fontSize:10.5,fontWeight:700,borderRadius:6,border:`1px solid ${C.gold}`,color:C.gold,cursor:mediaBusy?"default":"pointer",opacity:mediaBusy&&mediaBusy!=="logo-"+role?.5:1}}>
-                              {mediaBusy==="logo-"+role?"Uploading...":"Upload"}
-                              <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" disabled={!!mediaBusy} onChange={e=>{ const f=e.target.files[0]; e.target.value=""; uploadLogoRole(f,role); }} style={{display:"none"}}/></label>
-                            {imgs.length>0&&<button onClick={()=>setLogoPick(logoPick===role?"":role)} aria-expanded={logoPick===role} style={{padding:"4px 9px",fontSize:10.5,fontWeight:700,borderRadius:6,border:`1px solid ${C.border}`,background:"transparent",color:C.textDim,cursor:"pointer"}}>{logoPick===role?"Close":"Choose from Assets"}</button>}
-                          </div>
-                        </div>
-                      </div>))}
-                  </div>
-                  {logoPick&&<div style={{marginTop:8,padding:8,borderRadius:10,border:`1px dashed ${C.border}`}}>
-                    <div style={{fontSize:10.5,color:C.textMuted,marginBottom:6}}>Tap the picture to use as your {logoPick==="icon"?"icon":"main logo"}.</div>
-                    <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-                      {imgs.map(m=>{ const on=osLogoRole(client,m)===logoPick; return (
-                        <button key={m.path} onClick={()=>{ if(!on){ handleLogoRole(m,logoPick); setLogoPick(""); } }} disabled={!!mediaBusy} aria-label={`Use ${m.label||"this picture"}`} aria-pressed={on}
-                          style={{width:72,height:56,padding:3,borderRadius:8,border:`2px solid ${on?C.green:C.border}`,cursor:on?"default":"pointer",
-                            background:"repeating-conic-gradient(rgba(255,255,255,.06) 0% 25%,transparent 0% 50%) 50%/10px 10px"}}>
-                          <img src={(typeof osThumb==="function"?osThumb(m.url,160):m.url)} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"contain"}}/></button>); })}
-                    </div>
-                  </div>}
-                </div>); })()}
+              {/* 🔴 MAIN LOGO, ICON AND THE HEADER'S CHOICE: the same panel as Overview (LogoSlots, KB logo-roles). */}
+              <LogoSlots client={client} onUpdate={onUpdate}/>
               {/* Upload photos and videos into Assets (Bryson, 2026-12-29). */}
               <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:12,padding:10,borderRadius:10,border:`1px solid ${C.border}`}}>
                 <span style={{fontSize:12.5,fontWeight:800,color:C.text,marginRight:2}}>Photos and videos</span>
