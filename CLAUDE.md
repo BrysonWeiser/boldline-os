@@ -139,6 +139,11 @@ automated.
   all website designs, emails and the portal show the cleaned see-through copy (unless he chose "Keep its background"),
   both page types pick the SAME logo, and a logo that would vanish on its header (dark on dark, light on light) is shown in
   one flat colour that reads. Enforced in a browser by `verify-logo-cutout` + `verify-logo-fit`. Details in KB `logo-cutout`.
+- **UPLOADS KEEP THEIR OWN SIZE AND RESOLUTION (Bryson, 2026-12-29: "make sure when i upload files especially ones with images
+  and or videos that the os keeps the same size and resolution that they are in the file").** Never shrink or re-save an
+  uploaded photo or video. Speed comes from asking storage for a smaller copy when showing it (previews, pages), never from
+  changing the stored file. Only exceptions: an iPhone HEIC becomes a full-size JPEG, and screenshots the AI alone reads.
+  Details in KB `os-photo-weight`.
 - **Never say "local businesses" — he serves businesses nationally/remotely (standing).**
   Applies to all public copy. See KB `linkedin-brand-presence`.
 - **ARIZONA TIME IS THE ONLY CLOCK — check it, never assume it (Bryson, 2026-08-31: "do you

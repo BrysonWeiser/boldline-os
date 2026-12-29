@@ -75,7 +75,7 @@ const inp={width:"100%",boxSizing:"border-box",padding:"10px 13px",borderRadius:
 const uid=()=>Math.random().toString(36).slice(2,9);
 function Label({children}){ return <div style={{fontSize:10,fontWeight:700,textTransform:"uppercase",color:C.textMuted}}>{children}</div>; }
 function Card({children,style}){ return <div style={{backgroundColor:C.bg2,border:"1px solid "+C.border,borderRadius:14,padding:"15px 16px",...style}}>{children}</div>; }
-const osShrinkPhoto=async(f)=>f;
+const osKeepPhoto=async(f)=>f, osAiShot=async(f)=>f;
 ${cut("const bkParseColor = ", "// The main colours in a picture")}
 const supabaseClient={auth:{getSession:async()=>({data:{session:{access_token:"t"}}})}};
 ${cut("// ─── FILES AND WEBSITES YOU LIKE", "// ─── ONLINE BOOKING (owned businesses)")}

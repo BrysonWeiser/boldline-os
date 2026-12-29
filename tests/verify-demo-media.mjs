@@ -119,7 +119,8 @@ const prospect = (media) => ({ id: PID, name: "Tint Ninja", niche: "Window tint"
   ok("every finished demo card has the row", /<DemoMediaRow x=\{x\} onMedia=\{media=>setRows\(/.test(UI));
   ok("🔴 it takes several photos and videos at once from the phone", /<input type="file" accept="image\/\*,video\/\*" multiple/.test(R) && /\+ Add photos or videos/.test(R));
   ok("🔴 the steps go upload address, file, then add, in that order, one file at a time", /action:"mediaSign"[\s\S]*method:"PUT"[\s\S]*action:"mediaAdd"/.test(R) && /for\(const f of list\)/.test(R));
-  ok("photos are shrunk on the phone first so the demo stays fast", /2000\/Math\.max\(bm\.width,bm\.height\)/.test(UI) && /cv\.toBlob\(r,"image\/jpeg",0\.86\)/.test(UI));
+  // 🔴 2026-12-29 (Bryson: keep the size and resolution of the file): photos go up as they are; the page shows a screen-sized copy.
+  ok("🔴 demo photos go up at their own size and resolution (only HEIC becomes a full-size JPEG)", /const demoPrepPhoto=async\(file\)=>\{\n  if\(\/\^image\\\/\(jpeg\|png\|webp\|gif\)\$\/\.test\(file\.type\)\) return file;/.test(UI) && /cv\.width=bm\.width; cv\.height=bm\.height;/.test(UI) && !/2000\/Math\.max\(bm\.width,bm\.height\)/.test(UI));
   ok("a phone video is detected as tall", /v\.videoHeight>v\.videoWidth/.test(UI) && /tall\}\);/.test(R));
   ok("he can remove any one, and the card says what it does in plain words", /action:"mediaRemove"/.test(R) && /They replace the stock photos on this demo\./.test(R) && /Save or screenshot them from their Instagram, Facebook or TikTok/.test(R));
   ok("🔴 when they buy, their photos and videos come with the demo", /mediaLibrary:\[\.\.\.\(cl\.mediaLibrary\|\|\[\]\),\.\.\.demoPhotosToLibrary\(demo\.media\)\]/.test(UI) && /demoVideoBlockOS\(demo\.media,/.test(UI)

@@ -35,7 +35,7 @@ ok("the button takes a zip or many photos", /fileBtn\("Upload a file of before a
 const read = slice("const readBaFile = ", "const swapBa = ");
 ok("🔴 reading a file uploads nothing", !/bkUpload|onUpdate/.test(read));
 ok("each pair can be swapped, left out and captioned", /Swap before and after/.test(UI) && /Leave this one out/.test(UI) && /capBa\(r\.id,e\.target\.value\)/.test(UI));
-ok("photos are shrunk before they upload", /bkUpload\(client, await osShrinkPhoto\(r\.before\), "before-after"\)/.test(UI));
+ok("🔴 before and after photos go up at their own size (only HEIC is turned into a full-size JPEG)", /bkUpload\(client, await osKeepPhoto\(r\.before\), "before-after"\)/.test(UI));
 ok("never more than 6 on the page", /beforeAfter:\[\.\.\.pairs, \.\.\.added\]\.slice\(-6\)/.test(UI));
 
 // Cutting a side-by-side picture, in a real browser.
@@ -57,7 +57,8 @@ const out = await pg.evaluate(async (src) => {
 await b.close();
 ok("a side-by-side picture: left is before, right is after", out.lr && out.lr[0].red && out.lr[1].blue, out.lr);
 ok("a top-and-bottom picture: top is before, bottom is after", out.tb && out.tb[0].red && out.tb[1].blue, out.tb);
-ok("halves are kept to a sensible size", out.lr && out.lr[0].w <= 1600);
+ok("🔴 each half keeps the full resolution of the file (2400 x 900 gives two 1200 x 900 halves)", out.lr && out.lr[0].w === 1200 && out.lr[0].h === 900 && out.tb && out.tb[0].w === 800 && out.tb[0].h === 900, out.lr);
+ok("a PNG stays a lossless PNG when it is split", /png \? "image\/png" : "image\/jpeg", 0\.95/.test(UI));
 ok("a square photo isn't cut", out.sq === null);
 
 console.log(`${fail ? "✕" : "✓"} verify-before-after-upload: ${pass} passed, ${fail} failed`);

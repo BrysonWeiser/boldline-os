@@ -64,11 +64,11 @@ const ok = (name, cond, why = "") => { if (cond) pass++; else { fail++; console.
   ok("🔴 it cuts from the FILE's resolution, not the size on screen",
     /const sx = nat\.w \/ el\.clientWidth, sy = nat\.h \/ el\.clientHeight;/.test(SRC),
     "cutting from the on-screen copy hands back a 300px image off a 12MP photo");
-  ok("and the result is capped so a crop cannot re-introduce a huge file",
-    /const cap = 1600/.test(SRC),
-    "the whole page weight problem was 13MB of phone photos; a crop must not undo that");
-  ok("it fills white first, so a transparent PNG does not crop to black",
-    /ctx\.fillStyle = "#FFFFFF"; ctx\.fillRect/.test(SRC));
+  ok("🔴 the crop keeps every pixel of the area picked: no size cap (Bryson, 2026-12-29)",
+    /const ow = cw, oh = ch,/.test(SRC) && !/const cap = 1600/.test(SRC));
+  ok("a logo or PNG crops to a lossless PNG and keeps its see-through parts; a photo gets white behind it and top JPEG quality",
+    /if \(!lossless\) \{ ctx\.fillStyle = "#FFFFFF"; ctx\.fillRect/.test(SRC) && /cv\.toBlob\(res, lossless \? "image\/png" : "image\/jpeg", 0\.95\)/.test(SRC)
+    && /"Content-Type": lossless \? "image\/png" : "image\/jpeg"/.test(SRC));
   ok("🔴 the image is loaded cross-origin, or the canvas cannot be read at all",
     /crossOrigin="anonymous"/.test(SRC),
     "Supabase serves the file from another origin; without this toBlob throws on a tainted canvas");
