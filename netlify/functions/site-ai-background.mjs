@@ -10,7 +10,8 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { isOwned } from "../lib/owned.mjs";
 import { termsOf, extraPageAllowance } from "../lib/website-deal.mjs";
-import { homeLayout } from "../lib/site-render.mjs";
+import { homeLayout, renderSite } from "../lib/site-render.mjs";
+import { designStructure } from "../lib/site-design.mjs";
 import { humanize, humanizeDeep, NO_DASH_RULE } from "../lib/humanize.mjs";
 import { SITE_AI_MODEL, SITE_AI_TOOL, siteAISystem, applySiteOps, cleanAnswer } from "../lib/site-ai.mjs";
 
@@ -39,7 +40,8 @@ export default async (req) => {
   const cl = { ...row.data, id: clientId };
   const d0 = body.draft || {};
   const draft = { content: d0.content || (cl.website || {}).content || {}, layout: d0.layout || {}, blocks: Array.isArray(d0.blocks) ? d0.blocks : [], photoPick: d0.photoPick || {},
-    extraPages: Array.isArray(d0.extraPages) ? d0.extraPages : (((cl.website || {}).extraPages) || []) };
+    extraPages: Array.isArray(d0.extraPages) ? d0.extraPages : (((cl.website || {}).extraPages) || []),
+    ...((d0.design || (cl.website || {}).design) ? { design: d0.design || cl.website.design } : {}) };
   // A client's extra pages are paid for (KB website-builder): past what their agreement includes, a new page is a paid
   // extra. The AI says so and still builds it in the draft when asked; the OS asks again before it is saved.
   const owned = isOwned(cl), allow = owned ? Infinity : extraPageAllowance(termsOf(cl)), price = termsOf(cl).extraPagePrice;
@@ -49,6 +51,11 @@ export default async (req) => {
     ...((((cl.website || {}).stock) || []).filter((x) => x && /^https:\/\//.test(x.url || "")).map((x) => ({ url: x.url, own: false, label: String(x.alt || "").slice(0, 60) }))),
   ];
   const layout = homeLayout({ ...cl, website: { ...(cl.website || {}), layout: draft.layout, blocks: draft.blocks } });
+  // The page structure the AI's stylesheet will style: the home page as the draft draws it, words shortened.
+  let structure = "", structureBase = "";
+  try { const dcl = { ...cl, website: { ...(cl.website || {}), content: draft.content, layout: draft.layout, blocks: draft.blocks, photoPick: draft.photoPick, extraPages: draft.extraPages, ...(draft.design ? { design: draft.design } : {}) } };
+    structureBase = (draft.design && draft.design.base) || (cl.website || {}).theme || "showcase";
+    structure = designStructure(renderSite(dcl, "home", { base: "https://preview.invalid", theme: draft.design ? "custom" : undefined, noindex: true })); } catch (e) { console.error("site-ai-background: structure:", e.message); }
   const turns = (Array.isArray(body.messages) ? body.messages : []).slice(-12)
     .map((m) => ({ role: m && m.role === "assistant" ? "assistant" : "user", content: String((m && m.text) || "").slice(0, 4000) }))
     .filter((m) => m.content);
@@ -62,7 +69,7 @@ export default async (req) => {
     // every message here answer "The AI couldn't answer just now". It is asked to answer with the tool (auto); a plain
     // text answer is still shown, with no changes. A safety decline on one model is retried on another in the same call.
     const req = { model: SITE_AI_MODEL, max_tokens: 16000,
-      system: `${siteAISystem(cl, { draft, layout, photos, pageRule })}\n\n${NO_DASH_RULE}`,
+      system: `${siteAISystem(cl, { draft, layout, photos, pageRule, structure, structureBase })}\n\n${NO_DASH_RULE}`,
       tools: [SITE_AI_TOOL], tool_choice: { type: "auto" }, messages: turns };
     const ai = new Anthropic();
     let msg;
@@ -73,7 +80,7 @@ export default async (req) => {
     const said = (msg.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
     if (!use && !said) throw new Error("The AI didn't answer. Try again.");
     const a = cleanAnswer(use ? use.input : { reply: said, suggestions: [], changes: [] });
-    const applied = applySiteOps(draft, a.changes, { layout, photos });
+    const applied = applySiteOps(draft, a.changes, { layout, photos, cl });
     // The house writing rules on the words only, never on a link or photo address.
     applied.draft.content = humanizeDeep(applied.draft.content);
     applied.draft.blocks = applied.draft.blocks.map((b) => ({ ...b, ...(b.heading != null ? { heading: humanize(b.heading) } : {}), ...(b.body != null ? { body: String(b.body).split(/\n\s*\n/).map((p) => humanize(p)).filter(Boolean).join("\n\n") } : {}),

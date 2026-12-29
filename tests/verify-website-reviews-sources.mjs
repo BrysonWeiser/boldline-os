@@ -51,7 +51,7 @@ ok("the check counts the reviews and names the people", ck.reviews === 2 && ck.p
 ok("🔴 photos can be uploaded right in the website editor", /Upload photos<input type="file" accept="image\/\*" multiple/.test(UI) && /bkUpload\(latest\.current,f,"photo",\{subject:upSub\}\)/.test(UI));
 ok("🔴 each photo says where it is on the site, or why not, and can be hidden", /"On: "\+c\.pages\.join\(", "\)/.test(UI) && /This file won't open\. Upload it again as a JPG\./.test(UI) && /off\?"Show on website":"Hide"/.test(UI));
 ok("🔴 the editor's top line says what is on the site now", /On the website now: /.test(UI) && /of \{allOwn\.length\} of their photos/.test(UI));
-ok("saving keeps the hidden photos", /photoOff:draft\.photoOff\|\|\[\],\.\.\.revPatch\(\),history:/.test(UI));
+ok("saving keeps the hidden photos", /photoOff:draft\.photoOff\|\|\[\],\.\.\.revPatch\(\),(\.\.\.\(draft\.design\?\{design:draft\.design\}:\{\}\),)?history:/.test(UI));
 ok("the check is owner-only and only ever fetches our own photo storage", /body\.action === "check"/.test(FN) && /supabase\\\.co\\\/storage\\\/v1\\\//.test(FN) && FN.indexOf('body.action === "check"') > FN.indexOf("Not authenticated"));
 
 // 4b. A client whose website is still the PREVIEW TO PITCH (Springbok, 2026-12-16: "its not there").
