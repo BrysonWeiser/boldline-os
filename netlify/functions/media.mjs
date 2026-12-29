@@ -7,6 +7,7 @@ import { applyLogoClean } from "../lib/logo-cutout.mjs";
 
 const BUCKET = "client-media";
 
+const MEDIA_ACTIONS = ["sign", "confirm", "delete", "google", "logoclean", "use", "logo-role"];
 const json = (body, status) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 const sanitizeFilename = (name) => String(name || "file").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
@@ -18,7 +19,9 @@ export default async (req) => {
   const token = url.searchParams.get("token");
   const action = url.searchParams.get("action");
   if (!token) return json({ ok: false, error: "Missing token" }, 400);
-  if (action !== "sign" && action !== "confirm" && action !== "delete" && action !== "google" && action !== "logoclean" && action !== "use") return json({ ok: false, error: "Invalid action" }, 400);
+  // 🔴 Every action handled below must be on this list. "logo-role" was missing, so every Main logo / Icon / Other press
+  // answered "Invalid action" (Bryson, 2026-12-29). verify-logo-roles checks each handled action is listed here.
+  if (!MEDIA_ACTIONS.includes(action)) return json({ ok: false, error: "Invalid action" }, 400);
 
   let body;
   try {

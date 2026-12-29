@@ -4,7 +4,7 @@ topic: Brand
 task: tell the main logo (full name) from the icon logo and other logos, pick each in Assets, and use each in the right place
 keywords: [main logo, primary logo, secondary logo, icon logo, logo icon, favicon, browser tab icon, other logos, logo role, Assets, applyLogoRole, logoRoleOf, iconUrl, brandLogo, Meet the doctor, Meet the owner, sePeopleWord]
 status: verified
-summary: 2026-12-29 (later): "under assets it doesnt let me change the main logo, icons" - the landing page's own logo field (often copied from the old website) won over every Assets choice; now choosing a main logo moves it too, and Assets has a Logos panel at the top (Main logo + Icon slots showing what the pages really show, Upload, Choose from Assets incl. pictures filed as photos). 2026-12-29. Bryson - "in assets i need a way to select primary logo and secondary logo ... a big logo that says the full name and everything and then also other logos that are just the icon". Every logo in Assets (Client Media) now has Main logo / Icon / Other. Main = website + landing headers, pay page, full logo in emails (brandLogo). Icon = browser tab icon on the website AND landing page (new) + top of customer emails (brand.iconUrl, same as KB email-logo-icon). Other = kept, used nowhere automatically. A square logo uploaded next to a wide main logo becomes the icon instead of replacing the main one. Same day - "Meet the doctor" showed for Covet Detailing because "vet" matched "Covet"; fixed (sePeopleWord).
+summary: 🔴 2026-12-29 (latest): every Main logo / Icon / Other press said "Invalid action" - media.mjs's action gate never listed "logo-role"; now MEDIA_ACTIONS, and verify-logo-roles checks every handled and every OS-called action passes the gate. 2026-12-29 (later): "under assets it doesnt let me change the main logo, icons" - the landing page's own logo field (often copied from the old website) won over every Assets choice; now choosing a main logo moves it too, and Assets has a Logos panel at the top (Main logo + Icon slots showing what the pages really show, Upload, Choose from Assets incl. pictures filed as photos). 2026-12-29. Bryson - "in assets i need a way to select primary logo and secondary logo ... a big logo that says the full name and everything and then also other logos that are just the icon". Every logo in Assets (Client Media) now has Main logo / Icon / Other. Main = website + landing headers, pay page, full logo in emails (brandLogo). Icon = browser tab icon on the website AND landing page (new) + top of customer emails (brand.iconUrl, same as KB email-logo-icon). Other = kept, used nowhere automatically. A square logo uploaded next to a wide main logo becomes the icon instead of replacing the main one. Same day - "Meet the doctor" showed for Covet Detailing because "vet" matched "Covet"; fixed (sePeopleWord).
 verified: 2026-12-29
 ---
 
@@ -46,3 +46,10 @@ verified: 2026-12-29
   in every handler (use, logo-role, delete, slot upload). bkUpload returns the logo fields.
 - OS: Logos panel at the top of the Assets media card (`osShownLogo`, `uploadLogoRole`, `logoPick`), shown even with an
   empty library. Driven in the real OS at 390 and 1400.
+
+## 🔴 "Invalid action" on every logo button (2026-12-29, screenshot)
+- media.mjs refused any action not on its gate list, and "logo-role" was never added when the handler was. Tests only
+  exercised the pure function and a browser drive with the server mocked, so nothing sent a real request through the gate.
+- Fix: `MEDIA_ACTIONS` list; verify-logo-roles parses the handlers (`if (action === "...")`) and the OS calls
+  (`functions/media?action=...`) and fails if any is missing from the list. Lesson: when adding an action to a function
+  with an allow-list gate, add it to the gate and pin it.
