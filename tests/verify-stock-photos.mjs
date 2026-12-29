@@ -191,7 +191,9 @@ t("saving refreshes the client so the new photo is in the dropdown", () => {
 t("the gallery is a grid of pictures, not another dropdown", () => {
   const g = S.indexOf("repeat(auto-fill,minmax(104px,1fr))");
   assert.ok(g > 0, "the photo grid is gone, which was the entire request");
-  assert.match(S.slice(g, g + 900), /objectFit:"cover"/, "the tiles do not crop to a uniform shape");
+  // 🔴 2026-12-29 (Bryson: "I want to make sure its always showing the full image even in the previews"): the tiles keep a
+  // uniform shape but show the WHOLE picture inside it, never a crop.
+  assert.match(S.slice(g, g + 900), /objectFit:"contain"/, "a tile crops the picture instead of showing all of it");
 });
 
 console.log(`✓ verify-stock-photos: ${n} checks passed`);

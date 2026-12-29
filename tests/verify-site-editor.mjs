@@ -7,6 +7,7 @@
 //  4. The AI can only propose changes from a fixed menu; each is checked; it edits a DRAFT, never the live site.
 //  5. Save keeps the version before it so Undo puts it back; the OS and the server agree on the section order.
 import { readFileSync } from "node:fs";
+const UI0 = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -120,6 +121,8 @@ ok("an added section with no place goes just before the closing call to action",
   const F = src("netlify/functions/site-ai-background.mjs");
   ok("🔴 the AI never writes the website: its one write is its answer, on its own server-owned key", (F.match(/\.update\(/g) || []).length === 1 && /\.update\(\{ data: \{ \.\.\.row\.data, siteAiJob: job \}/.test(F) && /"siteAiJob"[,\]]/.test(UI));
   ok("🔴 signed in", /db\.auth\.getUser\(jwt\)/.test(F));
+  // 🔴 Bryson, 2026-12-29: "i also cant scroll in this preview". A shrunk preview ignored the mouse entirely.
+  ok("🔴 the editor's preview can be scrolled (it is shrunk, and shrunk previews used to ignore the mouse)", /pointerEvents:scale&&scale<1&&!interactive\?"none":"auto"/.test(UI0) && /height=\{1400\} scale=\{0\.42\} interactive title="Website preview"/.test(UI0));
   ok("it answers with the change menu", /tools: \[SITE_AI_TOOL\]/.test(F));
   // 🔴 The model refuses a forced tool with an error, so a forced tool made every message fail (2026-12-29).
   ok("🔴 the tool is never forced (the model refuses that), and a plain text answer is still shown", /tool_choice: \{ type: "auto" \}/.test(F) && !/tool_choice: \{ type: "tool"/.test(F)
