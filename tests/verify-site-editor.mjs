@@ -120,7 +120,11 @@ ok("an added section with no place goes just before the closing call to action",
   const F = src("netlify/functions/site-ai-background.mjs");
   ok("🔴 the AI never writes the website: its one write is its answer, on its own server-owned key", (F.match(/\.update\(/g) || []).length === 1 && /\.update\(\{ data: \{ \.\.\.row\.data, siteAiJob: job \}/.test(F) && /"siteAiJob"[,\]]/.test(UI));
   ok("🔴 signed in", /db\.auth\.getUser\(jwt\)/.test(F));
-  ok("it must answer with the change menu", /tool_choice: \{ type: "tool", name: "answer" \}/.test(F) && /tools: \[SITE_AI_TOOL\]/.test(F));
+  ok("it answers with the change menu", /tools: \[SITE_AI_TOOL\]/.test(F));
+  // 🔴 The model refuses a forced tool with an error, so a forced tool made every message fail (2026-12-29).
+  ok("🔴 the tool is never forced (the model refuses that), and a plain text answer is still shown", /tool_choice: \{ type: "auto" \}/.test(F) && !/tool_choice: \{ type: "tool"/.test(F)
+    && /cleanAnswer\(use \? use\.input : \{ reply: said, suggestions: \[\], changes: \[\] \}\)/.test(F));
+  ok("a safety decline is retried on another model, and a refused setting falls back", /fallbacks: "default"/.test(F) && /if \(!\(e && e\.status === 400\)\) throw e;/.test(F));
   ok("the words it writes follow the house rules, links are left alone", /humanizeDeep\(applied\.draft\.content\)/.test(F) && /NO_DASH_RULE/.test(F));
   const Pl = src("netlify/functions/site-ai-poll.mjs");
   ok("an answer is only handed back for the question that was asked", /job && job\.id === String\(body\.jobId \|\| ""\) \? job : null/.test(Pl));
