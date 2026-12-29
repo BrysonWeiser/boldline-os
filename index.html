@@ -4717,7 +4717,7 @@ function LandingEditor({client,onUpdate}){
   const b=(on)=>({padding:"6px 11px",fontSize:11,fontWeight:700,borderRadius:8,cursor:"pointer",border:`1px solid ${on?C.borderAccent:C.border}`,backgroundColor:on?"rgba(200,168,75,.12)":"transparent",color:on?C.gold:C.textDim,fontFamily:"inherit"});
   const mini={padding:"3px 8px",fontSize:11,fontWeight:700,borderRadius:6,border:`1px solid ${C.border}`,background:"transparent",color:C.textDim,cursor:"pointer",fontFamily:"inherit"};
   const inp={width:"100%",boxSizing:"border-box",padding:"8px 10px",fontSize:12.5,borderRadius:8,border:`1px solid ${C.border}`,background:"rgba(255,255,255,.03)",color:C.text,fontFamily:"inherit",marginBottom:7};
-  const thumb=(m,on)=><img src={typeof osThumb==="function"?osThumb(m.url,200):m.url} alt="" loading="lazy" style={{width:64,height:64,objectFit:"cover",borderRadius:8,display:"block",outline:on?`2px solid ${C.gold}`:"none",outlineOffset:2}}/>;
+  const thumb=(m,on)=><img src={typeof osThumb==="function"?osThumb(m.url,200):m.url} alt="" loading="lazy" style={{width:64,height:64,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:8,display:"block",outline:on?`2px solid ${C.gold}`:"none",outlineOffset:2}}/>;
   if(!open) return (<div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:10}}>
     <button onClick={start} style={b(true)}>Edit this page</button>
     {(client.landingPageUndo||[]).length>0&&<button onClick={undo} style={b(false)}>Undo last edit</button>}
@@ -7296,8 +7296,8 @@ function DemoMediaRow({x,onMedia}){
       {!!media.length&&<div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:9}}>{media.map(m=>(
         <div key={m.path||m.url} style={{position:"relative",width:60,height:60,borderRadius:9,overflow:"hidden",background:C.bg3,border:`1px solid ${C.border}`}}>
           {m.kind==="video"
-            ?<video src={m.url} muted playsInline preload="metadata" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>
-            :<img src={(typeof osThumb==="function"?osThumb(m.url,360):m.url)} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>}
+            ?<video src={m.url} muted playsInline preload="metadata" style={{width:"100%",height:"100%",objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",display:"block"}}/>
+            :<img src={(typeof osThumb==="function"?osThumb(m.url,360):m.url)} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",display:"block"}}/>}
           {m.kind==="video"&&<span aria-hidden="true" style={{position:"absolute",left:5,bottom:3,fontSize:11,color:"#fff",textShadow:"0 1px 3px #000"}}>▶</span>}
           <button onClick={()=>remove(m)} disabled={!!busy} aria-label={m.kind==="video"?"Remove this video":"Remove this photo"}
             style={{position:"absolute",top:3,right:3,width:24,height:24,borderRadius:999,border:"none",background:"rgba(0,0,0,.7)",color:"#fff",fontSize:12,lineHeight:"24px",padding:0,cursor:"pointer"}}>✕</button>
@@ -11788,7 +11788,7 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
           {row("logo", logo?"Logo (replaces the current one)":"Logo",
             <div style={{display:"flex",alignItems:"center",gap:10}}><div style={{width:96,height:44,borderRadius:8,background:"repeating-conic-gradient(#ECECEC 0 25%,#fff 0 50%) 0 0/10px 10px",display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0}}><img src={P.logoUrl} alt="" style={{maxWidth:"90%",maxHeight:"80%",objectFit:"contain"}}/></div><span style={{fontSize:11,color:C.textMuted,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",minWidth:0}}>{bkBase(P.plan.logo.path)}</span></div>, !!P.logoFile)}
           {row("photos", `${P.plan.photos.length} photo${P.plan.photos.length===1?"":"s"}`,
-            <div><div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{P.thumbs.map((u,i)=><img key={i} src={u} alt="" style={{width:48,height:48,borderRadius:7,objectFit:"cover"}}/>)}{P.plan.photos.length>P.thumbs.length&&<span style={{width:48,height:48,borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:800,color:C.textDim,backgroundColor:"rgba(255,255,255,.05)"}}>+{P.plan.photos.length-P.thumbs.length}</span>}</div>
+            <div><div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{P.thumbs.map((u,i)=><img key={i} src={u} alt="" style={{width:48,height:48,borderRadius:7,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)"}}/>)}{P.plan.photos.length>P.thumbs.length&&<span style={{width:48,height:48,borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:800,color:C.textDim,backgroundColor:"rgba(255,255,255,.05)"}}>+{P.plan.photos.length-P.thumbs.length}</span>}</div>
               <select value={upSubject} onChange={e=>setUpSubject(e.target.value)} onClick={e=>e.preventDefault()} aria-label="What these photos show" style={{marginTop:7,padding:"6px 8px",fontSize:11,fontWeight:700,borderRadius:8,border:`1px solid ${C.border}`,backgroundColor:C.surface||"rgba(255,255,255,.04)",color:C.text,fontFamily:"inherit",maxWidth:"100%"}}>
                 {OS_PHOTO_SUBJECTS.map(([v,l])=><option key={v} value={v}>Photos of: {l}</option>)}</select></div>, P.plan.photos.length>0)}
           {row("videos", `${P.plan.videos.length} video${P.plan.videos.length===1?"":"s"}`, <div style={{fontSize:11,color:C.textMuted,lineHeight:1.5}}>{P.plan.videos.map(v=>bkBase(v.path)).join(", ")}</div>, P.plan.videos.length>0)}
@@ -11875,7 +11875,7 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
       </div>
       {media.length>0&&<div style={{display:"flex",gap:6,marginTop:10,overflowX:"auto"}}>{media.slice(-8).reverse().map(m=>m.category==="video"
         ? <div key={m.path} style={{width:64,height:64,borderRadius:8,backgroundColor:"#000",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,flexShrink:0}}>▶</div>
-        : <img key={m.path} src={(typeof osThumb==="function"?osThumb(m.url,160):m.url)} alt="" loading="lazy" style={{width:64,height:64,borderRadius:8,objectFit:"cover",flexShrink:0}}/>)}</div>}
+        : <img key={m.path} src={(typeof osThumb==="function"?osThumb(m.url,160):m.url)} alt="" loading="lazy" style={{width:64,height:64,borderRadius:8,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",flexShrink:0}}/>)}</div>}
       <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:6}}>Real photos of the work, the team and the vehicle, plus a short video if you have one. Until you add some, the website uses background photos that fit the business; your own take their place automatically as soon as they're uploaded. Up to 50 MB a file.</div>
       {note("media")}
 
@@ -11883,7 +11883,7 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
       <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,marginBottom:8}}>A photo from before the job and one from after, taken from the same angle. Each pair becomes a slider on the website and landing page that visitors drag to compare. {pairs.length?`${pairs.length} showing now (up to 6).`:"None yet, so that section is hidden until you add the first pair."}</div>
       {pairs.map(p=>(
         <div key={p.id} style={{display:"flex",alignItems:"center",gap:8,padding:8,borderRadius:10,border:`1px solid ${C.border}`,marginBottom:7}}>
-          <img src={p.before} alt="Before" style={{width:58,height:44,objectFit:"cover",borderRadius:6}}/><img src={p.after} alt="After" style={{width:58,height:44,objectFit:"cover",borderRadius:6}}/>
+          <img src={p.before} alt="Before" style={{width:58,height:44,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:6}}/><img src={p.after} alt="After" style={{width:58,height:44,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:6}}/>
           <div style={{flex:1,minWidth:0,fontSize:11.5,color:C.textDim,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.caption||"No caption"}</div>
           <button onClick={()=>delPair(p.id)} style={small(false)}>Remove</button>
         </div>))}
@@ -11898,7 +11898,7 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
           <div key={r.id} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:6,padding:"8px 0",borderTop:`1px solid ${C.border}`}}>
             {[["Before",r.bUrl],["After",r.aUrl]].map(([l,src])=>(
               <div key={l} style={{position:"relative",aspectRatio:"4/3",borderRadius:8,overflow:"hidden",backgroundColor:"rgba(255,255,255,.03)"}}>
-                <img src={src} alt={l} style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"}}/>
+                <img src={src} alt={l} style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)"}}/>
                 <span style={{position:"absolute",top:5,left:5,padding:"2px 7px",borderRadius:20,backgroundColor:"rgba(0,0,0,.6)",color:"#fff",fontSize:10,fontWeight:700}}>{l}</span>
               </div>))}
             <input value={r.caption} onChange={e=>capBa(r.id,e.target.value)} placeholder="Caption (optional)" style={{...inp,gridColumn:"1 / -1"}}/>
@@ -11919,7 +11919,7 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
         <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:8}}>
           {[["Before",baB,setBaB,bUrl],["After",baA,setBaA,aUrl]].map(([l,f,set,src])=>(
             <label key={l} style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:4,aspectRatio:"4/3",borderRadius:9,cursor:"pointer",overflow:"hidden",backgroundColor:"rgba(255,255,255,.03)",border:`1px solid ${C.border}`,position:"relative"}}>
-              {f ? <img src={src} alt={l} style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"}}/> : <><span style={{fontSize:12,fontWeight:800,color:C.text}}>{l}</span><span style={{fontSize:10.5,color:C.textMuted}}>Tap to choose a photo</span></>}
+              {f ? <img src={src} alt={l} style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)"}}/> : <><span style={{fontSize:12,fontWeight:800,color:C.text}}>{l}</span><span style={{fontSize:10.5,color:C.textMuted}}>Tap to choose a photo</span></>}
               {f&&<span style={{position:"absolute",top:6,left:6,padding:"2px 8px",borderRadius:20,backgroundColor:"rgba(0,0,0,.6)",color:"#fff",fontSize:10,fontWeight:700}}>{l}</span>}
               <input type="file" accept="image/*" onChange={e=>{ const x=e.target.files[0]; e.target.value=""; if(x) set(x); }} style={{display:"none"}}/>
             </label>))}
@@ -12169,7 +12169,7 @@ function GoogleListingCard({client}){
         {postText ? <>
             <textarea value={postText} onChange={e=>setEdits(x=>({...x,post:e.target.value}))} rows={5} style={{...inp,resize:"vertical",lineHeight:1.5}}/>
             <div style={{display:"flex",gap:10,alignItems:"center",marginTop:6}}>
-              {curPic ? <img src={curPic} alt="" style={{width:64,height:48,objectFit:"cover",borderRadius:6,border:`1px solid ${C.border}`,flexShrink:0}}/> : <div style={{width:64,height:48,borderRadius:6,border:`1px dashed ${C.border}`,display:"grid",placeItems:"center",fontSize:9.5,color:C.textMuted,flexShrink:0}}>No picture</div>}
+              {curPic ? <img src={curPic} alt="" style={{width:64,height:48,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:6,border:`1px solid ${C.border}`,flexShrink:0}}/> : <div style={{width:64,height:48,borderRadius:6,border:`1px dashed ${C.border}`,display:"grid",placeItems:"center",fontSize:9.5,color:C.textMuted,flexShrink:0}}>No picture</div>}
               <select value={curPic} onChange={e=>setPic(e.target.value)} style={{...inp,flex:1,minWidth:0,padding:"8px 10px",fontSize:12}}>
                 <option value="">No picture</option>{postPics.map(p=><option key={p.url} value={p.url}>Picture: {p.label}</option>)}</select></div>
             {!postPics.length&&<div style={{fontSize:10.5,color:C.textMuted,marginTop:4,lineHeight:1.5}}>Posts with a picture get noticed more. Add photos of {client.name}'s work on the Assets tab and the bot picks one each week.</div>}
@@ -12190,7 +12190,7 @@ function GoogleListingCard({client}){
         {!photos.length ? <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6}}>No photos to send yet. Upload {client.name}'s photos on the Assets tab{client.internal?"":", or they can add them from their portal"}, then send them to Google from here.</div>
           : <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(150px,1fr))",gap:8}}>{photos.map(p=>(
             <div key={p.url} style={{borderRadius:10,border:`1px solid ${p.sent?C.green+"55":C.border}`,overflow:"hidden",backgroundColor:"rgba(255,255,255,.02)",minWidth:0}}>
-              <img src={(typeof osThumb==="function"?osThumb(p.url,400):p.url)} alt="" loading="lazy" style={{display:"block",width:"100%",height:92,objectFit:"cover"}}/>
+              <img src={(typeof osThumb==="function"?osThumb(p.url,400):p.url)} alt="" loading="lazy" style={{display:"block",width:"100%",height:92,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)"}}/>
               <div style={{padding:"7px 8px"}}>
                 <div style={{fontSize:11,fontWeight:700,color:C.text,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{p.label}</div>
                 {p.sent ? <div style={{fontSize:10.5,color:C.green,marginTop:5}}>✓ On Google</div> : <>
@@ -12526,7 +12526,7 @@ function FilesCard({client,onUpdate}){
           {shown.map(f=>{ const [kl,kc] = OF_KINDS[f.kind]||OF_KINDS.file; return (
             <div key={f.path} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 10px",borderRadius:10,border:`1px solid ${C.border}`,backgroundColor:"rgba(255,255,255,.02)",minWidth:0,flexWrap:"wrap"}}>
               <button onClick={()=>open(f)} title="Open" style={{width:42,height:42,flexShrink:0,borderRadius:8,border:`1px solid ${kc}55`,backgroundColor:`${kc}18`,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",cursor:"pointer",padding:0}}>
-                {thumbs[f.path] ? <img src={thumbs[f.path]} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/> : <span style={{fontSize:9.5,fontWeight:800,color:kc,letterSpacing:".04em",textTransform:"uppercase"}}>{f.kind==="video"?"▶":kl}</span>}
+                {thumbs[f.path] ? <img src={thumbs[f.path]} alt="" style={{width:"100%",height:"100%",objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)"}}/> : <span style={{fontSize:9.5,fontWeight:800,color:kc,letterSpacing:".04em",textTransform:"uppercase"}}>{f.kind==="video"?"▶":kl}</span>}
               </button>
               <div style={{flex:"1 1 160px",minWidth:0}}>
                 <div style={{fontSize:12.5,fontWeight:700,color:C.text,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.name}</div>
@@ -12644,11 +12644,11 @@ function SitesILikeCard({client,onUpdate}){
             </div>
             {(l.shots||[]).length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:6}}>
               {l.shots.map(p=><button key={p} onClick={()=>ofOpen(client,p).catch(e=>setMsg({t:e.message,ok:false}))} title="Open the screenshot" style={{minWidth:0,aspectRatio:"4/3",borderRadius:8,overflow:"hidden",border:`1px solid ${C.border}`,padding:0,cursor:"pointer",background:"rgba(255,255,255,.04)"}}>
-                {thumbs[p]&&<img src={thumbs[p]} alt="Screenshot" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>}</button>)}
+                {thumbs[p]&&<img src={thumbs[p]} alt="Screenshot" style={{width:"100%",height:"100%",objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",display:"block"}}/>}</button>)}
             </div>}
             {((l.videos||[]).length>0||(l.frames||[]).length>0)&&<div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:6}}>
               {(l.videos||[]).map((p,i)=><button key={p} onClick={()=>ofOpen(client,p).catch(e=>setMsg({t:e.message,ok:false}))} title="Watch the recording" style={{minWidth:0,aspectRatio:"4/3",borderRadius:8,border:`1px solid ${C.borderAccent}`,background:"rgba(200,168,75,.08)",color:C.gold,fontSize:11,fontWeight:800,cursor:"pointer"}}>▶ Video{(l.videos||[]).length>1?` ${i+1}`:""}</button>)}
-              {(l.frames||[]).slice(0,8-(l.videos||[]).length).map(p=><div key={p} style={{minWidth:0,aspectRatio:"4/3",borderRadius:8,overflow:"hidden",border:`1px solid ${C.border}`,background:"rgba(255,255,255,.03)"}}>{thumbs[p]&&<img src={thumbs[p]} alt="A still from the recording" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>}</div>)}
+              {(l.frames||[]).slice(0,8-(l.videos||[]).length).map(p=><div key={p} style={{minWidth:0,aspectRatio:"4/3",borderRadius:8,overflow:"hidden",border:`1px solid ${C.border}`,background:"rgba(255,255,255,.03)"}}>{thumbs[p]&&<img src={thumbs[p]} alt="A still from the recording" style={{width:"100%",height:"100%",objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",display:"block"}}/>}</div>)}
             </div>}
             {l.note&&<div style={{fontSize:11.5,color:C.textDim,lineHeight:1.55}}><b style={{color:C.text}}>You like: </b>{l.note}</div>}
             <div style={{fontSize:11.5,lineHeight:1.55,color:l.design?C.textDim:C.textMuted}}>
@@ -12936,7 +12936,7 @@ function BookingCard({client,onUpdate}){
           </div>
           <div><div style={lbl}>Group on the booking page (optional)</div><input value={p.group||""} onChange={e=>setPkg(i,"group",e.target.value)} placeholder="Interior, Exterior, Memberships..." style={inp}/></div>
           <div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
-            {p.photo&&<img src={p.photo} alt="" style={{width:64,height:40,objectFit:"cover",borderRadius:6,flexShrink:0}}/>}
+            {p.photo&&<img src={p.photo} alt="" style={{width:64,height:40,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:6,flexShrink:0}}/>}
             <div style={{flex:1,minWidth:0}}><div style={lbl}>Photo on its card (optional)</div>
               <select value={p.photo||""} onChange={e=>setPkg(i,"photo",e.target.value)} style={sel}>
                 <option value="">No photo</option>
@@ -13203,7 +13203,7 @@ function BookingExamples({client,onUpdate,sub,lbl,small}){
     {list.length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,260px),1fr))",gap:10,marginTop:10}}>
       {list.map(ex=>(<div key={ex.id} style={{padding:10,borderRadius:10,border:`1px solid ${C.border}`,minWidth:0,display:"flex",flexDirection:"column",gap:6}}>
         <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{(ex.files||[]).map(f=>/^image\//.test(f.type||"")
-          ? (thumbs[f.path]?<img key={f.path} src={thumbs[f.path]} alt="" style={{width:64,height:64,objectFit:"cover",borderRadius:6}}/>:<span key={f.path} style={{width:64,height:64,borderRadius:6,background:C.bg3}}/>)
+          ? (thumbs[f.path]?<img key={f.path} src={thumbs[f.path]} alt="" style={{width:64,height:64,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:6}}/>:<span key={f.path} style={{width:64,height:64,borderRadius:6,background:C.bg3}}/>)
           : <span key={f.path} style={{fontSize:10.5,color:C.textDim,padding:"4px 8px",borderRadius:6,border:`1px solid ${C.border}`,maxWidth:150,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>▶ {f.name}</span>)}</div>
         {ex.note&&<div style={{fontSize:11.5,color:C.text,lineHeight:1.5}}>{ex.note}</div>}
         {reading[ex.id]?<div style={{fontSize:11,color:C.textMuted}}>The AI is looking at it...</div>
@@ -13402,7 +13402,7 @@ function SitePopupsCard({client,onUpdate}){
               <div><div style={S.lbl}>Ends (optional)</div><input type="date" value={p.end} onChange={e=>setP(i,"end",e.target.value)} style={inp}/></div>
               <div><div style={S.lbl}>Show again after (days)</div><input type="number" min={1} max={365} value={p.again} onChange={e=>setP(i,"again",Number(e.target.value))} style={inp}/></div>
             </div>
-            {p.photo&&<img src={p.photo} alt="" style={{width:120,height:68,objectFit:"cover",borderRadius:8,marginTop:8}}/>}
+            {p.photo&&<img src={p.photo} alt="" style={{width:120,height:68,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:8,marginTop:8}}/>}
             {p.when==="exit"&&<div style={{fontSize:11,color:C.textMuted,marginTop:6}}>Phones have no "leaving" moment, so there it shows a bit past halfway down the page.</div>}
             <div style={{display:"flex",gap:8,marginTop:10}}><button onClick={()=>del(i)} style={{...S.small(false),color:C.red}}>Delete</button></div>
           </div>}
@@ -13938,7 +13938,7 @@ function WebsiteRequestsCard({client,onUpdate}){
           {r.hours&&<div style={{fontSize:12,color:C.textDim,lineHeight:1.55,marginTop:3}}>New hours: <b style={{color:C.text}}>{r.hours}</b>{(client.website||{}).hours&&(client.website||{}).hours!==r.hours?<span style={{color:C.textMuted}}> (site says: {(client.website||{}).hours})</span>:null}</div>}
           {r.contact&&Object.entries(r.contact).map(([k,v])=><div key={k} style={{fontSize:12,color:C.textDim,marginTop:3}}>New {k}: <b style={{color:C.text,overflowWrap:"anywhere"}}>{v}</b></div>)}
           {r.text&&<div style={{fontSize:12.5,color:C.text,lineHeight:1.5,marginTop:3,wordBreak:"break-word",whiteSpace:"pre-wrap"}}>{r.text}</div>}
-          {r.photos&&<div style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:6}}>{r.photos.map(p=><a key={p.path} href={p.url} target="_blank" rel="noopener noreferrer"><img src={osThumb(p.url,160)} alt="" style={{width:58,height:58,objectFit:"cover",borderRadius:8,display:"block"}}/></a>)}</div>}
+          {r.photos&&<div style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:6}}>{r.photos.map(p=><a key={p.path} href={p.url} target="_blank" rel="noopener noreferrer"><img src={osThumb(p.url,160)} alt="" style={{width:58,height:58,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:8,display:"block"}}/></a>)}</div>}
           {r.applied&&<div style={{fontSize:10.5,color:C.green,marginTop:3}}>{r.applied}</div>}
           {r.status!=="done"&&<div style={{display:"flex",gap:7,marginTop:7,flexWrap:"wrap"}}>
             {canApply&&<button disabled={!!busy} onClick={()=>apply(r)} style={{...sm,border:"none",background:C.gold,color:"#0a0800"}}>{busy===r.id?"Applying…":"Apply it"}</button>}
@@ -15076,7 +15076,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
       <div><div style={lbl}>Heading</div><input value={b.heading||""} onChange={e=>set({heading:e.target.value})} style={inp}/></div>
       {b.type==="text"&&<div><div style={lbl}>Words (a blank line starts a new paragraph)</div><textarea value={b.body||""} rows={5} onChange={e=>set({body:e.target.value})} style={{...inp,resize:"vertical"}}/></div>}
       {b.type==="gallery"&&<div><div style={lbl}>Photos (tap to include; none picked shows your newest 6)</div>
-        <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{photos.filter(p=>p.own).map(p=>{ const on=(b.photos||[]).includes(p.url); return <img key={p.url} src={(typeof osThumb==="function"?osThumb(p.url,160):p.url)} loading="lazy" alt="" onClick={()=>set({photos:on?b.photos.filter(u=>u!==p.url):[...(b.photos||[]),p.url].slice(0,12)})} style={{width:64,height:64,objectFit:"cover",borderRadius:8,cursor:"pointer",outline:on?`3px solid ${C.gold}`:"none",opacity:on?1:.6}}/>; })}
+        <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{photos.filter(p=>p.own).map(p=>{ const on=(b.photos||[]).includes(p.url); return <img key={p.url} src={(typeof osThumb==="function"?osThumb(p.url,160):p.url)} loading="lazy" alt="" onClick={()=>set({photos:on?b.photos.filter(u=>u!==p.url):[...(b.photos||[]),p.url].slice(0,12)})} style={{width:64,height:64,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:8,cursor:"pointer",outline:on?`3px solid ${C.gold}`:"none",opacity:on?1:.6}}/>; })}
         {!photos.some(p=>p.own)&&<span style={{fontSize:11,color:C.textMuted}}>No photos uploaded yet. This section stays hidden on the site until there are some.</span>}</div></div>}
       {b.type==="pricing"&&<><div style={lbl}>Prices</div>{rows("items",[["name","Name"],["price","$199"],["text","What's included"]],{name:"",price:"",text:""},6)}
         {((client.booking||{}).packages||[]).length>0&&<button onClick={()=>set({items:(client.booking.packages||[]).slice(0,6).map(p=>({name:p.name,price:p.price,text:p.desc||""}))})} style={{...small(false),justifySelf:"start"}}>Fill from your booking packages</button>}
@@ -15224,7 +15224,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
               const where=off?"Hidden from the website":!c?"Checking…":c.loads===false?"This file won't open. Upload it again as a JPG.":c.pages.length?"On: "+c.pages.join(", "):"Not on a page yet";
               const bad=!off&&c&&(c.loads===false||!c.pages.length);
               return (<div key={m.url} style={{border:`1px solid ${bad?C.amber+"88":C.border}`,borderRadius:9,padding:6,opacity:off?.55:1,minWidth:0}}>
-                <img src={osThumb(m.url,240)} loading="lazy" alt="" style={{width:"100%",aspectRatio:"1/1",objectFit:"cover",borderRadius:6,display:"block"}}/>
+                <img src={osThumb(m.url,240)} loading="lazy" alt="" style={{width:"100%",aspectRatio:"1/1",objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:6,display:"block"}}/>
                 <div style={{fontSize:10.5,lineHeight:1.4,color:bad?C.amber:C.textDim,margin:"5px 0",minHeight:29}}>{where}</div>
                 {m.path&&<select value={m.subject||""} onChange={e=>setSubject(m,e.target.value)} aria-label="What this photo shows" style={{width:"100%",padding:"4px 6px",fontSize:10.5,fontWeight:700,borderRadius:6,marginBottom:5,border:`1px solid ${m.subject?C.border:C.amber}`,backgroundColor:"transparent",color:m.subject?C.textDim:C.amber,fontFamily:"inherit"}}>
                   {!m.subject&&<option value="">Shows: pick one</option>}{OS_PHOTO_SUBJECTS.map(([v,l])=><option key={v} value={v}>Shows: {l}</option>)}</select>}
@@ -15237,12 +15237,12 @@ function SiteEditorCard({client,onUpdate,pitch}){
           <div style={lbl}>{l}</div>
           <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:4}}>
             <button onClick={()=>setDraft(d=>({...d,photoPick:{...d.photoPick,[k]:""}}))} style={{...small(!draft.photoPick[k]),width:64,height:64,flexShrink:0,whiteSpace:"normal",lineHeight:1.2}}>Auto</button>
-            {photos.map(p=><img key={p.url} src={(typeof osThumb==="function"?osThumb(p.url,160):p.url)} loading="lazy" alt="" onClick={()=>setDraft(d=>({...d,photoPick:{...d.photoPick,[k]:p.url}}))} style={{width:64,height:64,objectFit:"cover",borderRadius:8,cursor:"pointer",flexShrink:0,outline:draft.photoPick[k]===p.url?`3px solid ${C.gold}`:"none"}} title={p.own?"Your photo":"Background photo"}/>)}
+            {photos.map(p=><img key={p.url} src={(typeof osThumb==="function"?osThumb(p.url,160):p.url)} loading="lazy" alt="" onClick={()=>setDraft(d=>({...d,photoPick:{...d.photoPick,[k]:p.url}}))} style={{width:64,height:64,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:8,cursor:"pointer",flexShrink:0,outline:draft.photoPick[k]===p.url?`3px solid ${C.gold}`:"none"}} title={p.own?"Your photo":"Background photo"}/>)}
           </div></div>))}
         <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6}}>In each row their own photos come first, then free background photos that are fine to use anywhere. Auto uses their own photos first.</div></>}
         {(()=>{ const own=photos.filter(p=>p.own), gp=draft.galleryPick, setGp=(a)=>setDraft(d=>({...d,galleryPick:a}));
           const mv=(i,dir)=>{ const a=gp.slice(), j=i+dir; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; setGp(a); };
-          const th=(u,on)=><img src={(typeof osThumb==="function"?osThumb(u,160):u)} loading="lazy" alt="" style={{width:64,height:64,objectFit:"cover",borderRadius:8,display:"block",flexShrink:0,outline:on?`2px solid ${C.gold}`:"none",outlineOffset:2}}/>;
+          const th=(u,on)=><img src={(typeof osThumb==="function"?osThumb(u,160):u)} loading="lazy" alt="" style={{width:64,height:64,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:8,display:"block",flexShrink:0,outline:on?`2px solid ${C.gold}`:"none",outlineOffset:2}}/>;
           return (<div style={{marginTop:14,paddingTop:12,borderTop:`1px solid ${C.border}`}}>
             <div style={{fontSize:12.5,fontWeight:800,color:C.text,marginBottom:4}}>Photo gallery on the home page</div>
             <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6,marginBottom:8}}>Every photo added in Assets goes on the website. The ones not already used above show here, so nothing appears twice. Stock photos never do.</div>
@@ -15283,7 +15283,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
           {!ppl.length&&<div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:8}}>{teamPic?`No one added yet, so the About page shows their "Owner and team" photo on its own, with no name. Add the ${word} below to give it a name and a few words.`:`No one added yet. Add the ${word} below and pick their photo.`}</div>}
           {ppl.map((x,i)=><div key={i} style={{border:`1px solid ${C.border}`,borderRadius:10,padding:10,marginBottom:8}}>
             <div style={lbl}>Their photo</div>
-            <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>{pics.map(m=><button key={m.path} onClick={()=>ed1(i,"photoPath",m.path)} aria-label={`Use ${m.label||"this photo"}`} style={{padding:0,border:`2px solid ${x.photoPath===m.path?C.gold:"transparent"}`,borderRadius:8,background:"none",cursor:"pointer",lineHeight:0}}><img src={osThumb(m.url,120)} loading="lazy" alt="" style={{width:52,height:52,objectFit:"cover",borderRadius:6}}/></button>)}
+            <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>{pics.map(m=><button key={m.path} onClick={()=>ed1(i,"photoPath",m.path)} aria-label={`Use ${m.label||"this photo"}`} style={{padding:0,border:`2px solid ${x.photoPath===m.path?C.gold:"transparent"}`,borderRadius:8,background:"none",cursor:"pointer",lineHeight:0}}><img src={osThumb(m.url,120)} loading="lazy" alt="" style={{width:52,height:52,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:6}}/></button>)}
               {!pics.length&&<span style={{fontSize:11,color:C.textMuted}}>No photos yet. Upload one under Photos, just above.</span>}</div>
             <input value={x.name||""} onChange={e=>ed1(i,"name",e.target.value)} placeholder={word==="doctor"?"Name, like Dr. Brendon Gibb":"Name, like Mike Torres"} style={{...inp,marginBottom:6}}/>
             <div style={{display:"flex",gap:12,flexWrap:"wrap",margin:"-2px 0 6px"}}>
@@ -15343,12 +15343,12 @@ function SiteEditorCard({client,onUpdate,pitch}){
           :<>{!pitch&&(draft.extraPages||[]).length>0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",padding:"8px 10px",borderBottom:`1px solid ${C.border}`}}>
             {[["","Home"],...(draft.extraPages||[]).map(p=>["x-"+p.slug,p.title])].map(([id,label])=>(
               <button key={id||"home"} onClick={()=>setPvPage(id)} style={{padding:"5px 10px",fontSize:11,fontWeight:700,borderRadius:999,border:`1px solid ${(pvPage===id)?C.gold:C.border}`,background:pvPage===id?"rgba(200,168,75,.12)":"transparent",color:pvPage===id?C.gold:C.textDim,cursor:"pointer"}}>{label}</button>))}</div>}
-          <SiteFrame client={preview} page={pvPage&&(draft.extraPages||[]).some(p=>"x-"+p.slug===pvPage)?pvPage:open==="people"?"about":open==="reviews"?"reviews":"home"} theme={siteTheme} height={1400} scale={0.42} title="Website preview"/></>}</div>
+          <SiteFrame client={preview} page={pvPage&&(draft.extraPages||[]).some(p=>"x-"+p.slug===pvPage)?pvPage:open==="people"?"about":open==="reviews"?"reviews":"home"} theme={siteTheme} height={1400} scale={0.42} interactive title="Website preview"/></>}</div>
     </div>
   );
 }
 
-function SiteFrame({client,page,theme,height,scale,title}){
+function SiteFrame({client,page,theme,height,scale,title,interactive}){
   const [html,setHtml]=useState("");
   const [err,setErr]=useState("");
   const key=JSON.stringify([client.website,client.mediaLibrary,client.name,client.businessPhone,client.businessAddress,client.niche,client.reviews,(client.websiteIntake||{}).reviews,((client.landingPage||{}).people)||[],(client.landingPage||{}).peopleTitle||"",client.googleReviews,client.contactWays,page,theme]);
@@ -15364,9 +15364,11 @@ function SiteFrame({client,page,theme,height,scale,title}){
   },[key]);
   if(err) return <div style={{padding:16,fontSize:12,color:C.amber}}>{err}</div>;
   const k=scale||1;
+  // A shrunk preview ignores the mouse unless `interactive` (the editor's preview: Bryson, 2026-12-29 "i also cant scroll
+  // in this preview"). Touching one is safe: its form refuses to send and its links can't move the OS (verify-preview-safety).
   return (
     <div style={{width:"100%",height:height*k,overflow:"hidden",position:"relative",background:C.bg3,borderRadius:10}}>
-      {html?<iframe title="Website preview" srcDoc={html} sandbox="allow-scripts" style={{width:(100/k)+"%",height:height,border:"none",display:"block",transform:"scale("+k+")",transformOrigin:"top left",pointerEvents:scale&&scale<1?"none":"auto"}}/>
+      {html?<iframe title="Website preview" srcDoc={html} sandbox="allow-scripts" style={{width:(100/k)+"%",height:height,border:"none",display:"block",transform:"scale("+k+")",transformOrigin:"top left",pointerEvents:scale&&scale<1&&!interactive?"none":"auto"}}/>
         :<div style={{padding:16,fontSize:12,color:C.textMuted}}>Loading preview…</div>}
     </div>);
 }
@@ -17717,8 +17719,8 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
                     {(client.mediaLibrary||[]).map(m=>(
                       <div key={m.path} style={{borderRadius:10,overflow:"hidden",border:`1px solid ${C.border}`,backgroundColor:"rgba(255,255,255,.02)"}}>
                         {m.category==="video"
-                          ? <video src={m.url} controls preload="metadata" style={{width:"100%",height:110,objectFit:"cover",display:"block",backgroundColor:"#000"}}/>
-                          : <a href={m.url} target="_blank" rel="noreferrer"><img src={(typeof osThumb==="function"?osThumb(m.url,480):m.url)} loading="lazy" alt={m.label} style={{width:"100%",height:110,objectFit:"cover",display:"block",backgroundColor:"rgba(255,255,255,.04)"}}/></a>}
+                          ? <video src={m.url} controls preload="metadata" style={{width:"100%",height:110,objectFit:"contain",display:"block",backgroundColor:"#000"}}/>
+                          : <a href={m.url} target="_blank" rel="noreferrer"><img src={(typeof osThumb==="function"?osThumb(m.url,480):m.url)} loading="lazy" alt={m.label} style={{width:"100%",height:110,objectFit:"contain",display:"block",backgroundColor:"rgba(255,255,255,.04)"}}/></a>}
                         <div style={{padding:"7px 9px"}}>
                           <div style={{display:"flex",alignItems:"center",gap:5,marginBottom:3}}>
                             <span style={{fontSize:8,fontWeight:700,textTransform:"uppercase",letterSpacing:".04em",color:C.gold,backgroundColor:"rgba(200,168,75,.1)",border:"1px solid rgba(200,168,75,.2)",borderRadius:5,padding:"1px 5px",flexShrink:0}}>{m.both?"logo + photo":m.category==="photo"&&m.subject?((OS_PHOTO_SUBJECTS.find(x=>x[0]===m.subject)||[,"photo"])[1]):m.category}</span>
@@ -22479,7 +22481,7 @@ function AdCreativeStudio({client,onUpdate}){
                 style={{padding:0,border:`1px solid ${C.border}`,borderRadius:8,overflow:"hidden",background:C.bg2,
                   cursor:stockState==="saving"?"default":"pointer",aspectRatio:"4 / 3",display:"block"}}>
                 <img src={p.thumb} alt={p.alt} loading="lazy"
-                  style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>
+                  style={{width:"100%",height:"100%",objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",display:"block"}}/>
               </button>
             ))}
           </div>
@@ -22849,7 +22851,7 @@ function CampaignManagerScreen({clients,onBack,isDesktop,onSelectClient,onUpdate
                   {imgs.slice(0,12).map((m,i)=>(
                     <button key={m.path||i} onClick={()=>setSwapPick(m.url)} title={m.label||""} style={{flexShrink:0,padding:0,borderRadius:9,cursor:"pointer",background:"none",
                       border:`2px solid ${swapPick===m.url?C.gold:C.border}`,opacity:swapPick===m.url?1:.7}}>
-                      <img src={(typeof osThumb==="function"?osThumb(m.url,160):m.url)} alt="" loading="lazy" style={{display:"block",width:64,height:64,objectFit:"cover",borderRadius:7}}/>
+                      <img src={(typeof osThumb==="function"?osThumb(m.url,160):m.url)} alt="" loading="lazy" style={{display:"block",width:64,height:64,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:7}}/>
                     </button>
                   ))}
                 </div>
