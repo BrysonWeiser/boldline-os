@@ -35,7 +35,7 @@ ok("the portal saves through the same checks", /const c = cleanBrandKit\(body\.b
 ok("🔴 the AI read and website look are capped before they run", P.indexOf('underDailyCap(cur, "brandRead")') < P.indexOf("readBrandFile(supabaseAdmin, data.id") && P.indexOf('underDailyCap(cur, "brandSniff")') < P.indexOf("sniffBrand(body.sniffBrand.url)"));
 ok("🔴 a before and after can only use photos already in their library", /if \(!lib\.has\(a\.before\) \|\| !lib\.has\(a\.after\)\) return out\(400/.test(P));
 ok("Bryson is told when a client changes their brand kit", /title: `\$\{cur\.name \|\| "A client"\} updated their brand kit`/.test(P));
-ok("a logo uploaded in the portal becomes the logo everywhere", /if \(category === "logo"[^\n]*nextData\.brandLogo = entry\.url; nextData\.brand = \{ \.\.\.\(client\.brand \|\| \{\}\), logoUrl: entry\.url \}/.test(M));
+ok("a logo uploaded in the portal becomes the logo everywhere (or the icon, when it is a square one next to a full logo; KB logo-roles)", /if \(category === "logo"[^\n]*\n[\s\S]{0,400}if \(role === "main"\) \{ nextData\.brandLogo = entry\.url; nextData\.brand = \{ \.\.\.\(client\.brand \|\| \{\}\), logoUrl: entry\.url \}/.test(M));
 ok("🔴 the portal preview can't save any of it (every POST refused there)", /if\(BL_PREVIEW\)\{var _blFetch=window\.fetch;window\.fetch=function\(u,o\)\{var m=\(\(o&&o\.method\)\|\|'GET'\)\.toUpperCase\(\);if\(m==='GET'/.test(P));
 
 // 3. The card itself: every option the OS card has, written for the client.

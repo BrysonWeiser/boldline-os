@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 302 task-keyed entries under `knowledge/`. They surface automatically via the
+> 303 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**302 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**303 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -135,6 +135,12 @@
 - **[newsletter-emails](../knowledge/newsletter-emails.md)** &mdash; &#9989; verified &middot; 2026-08-05  
   Weekly newsletter mirrored on the blog system (Bryson, 2026-07-25). One AI-drafted "quick tip + read the full post" companion email per blog post, scheduled ~2h after the post publishes (Mon ~10am AZ), reviewed/edited/rescheduled in the OS Website tab (NewsletterManagementCard, below the blog manager) alongside subscribers + analytics (total, new-this-month, unsubscribed, 6-month bar). SENDING IS LIVE as of 2026-08-05 — verified end-to-end (a real Send-Now hit 100% delivered from BoldLine Media <hello@boldlinemedia.com>). Broadcasts target a Resend SEGMENT via RESEND_SEGMENT_ID (Resend renamed Audiences→Segments in 2026; audience_id is gone), gated by NEWSLETTER_SENDING_ENABLED=1, and require a FULL-ACCESS Resend key. Needs a one-time SQL migration (docs/sql/newsletter-schema.sql).  
   <sub>*task:* the weekly newsletter — one companion email per blog post, reviewed/scheduled in the OS, plus subscribers + analytics; how it generates, sends (dormant), and where the UI lives &nbsp;|&nbsp; *keywords:* newsletter, newsletter_emails, newsletter-admin, newsletter-autopublish, newsletter-write-background, newsletter-shared, companion email, NewsletterManagementCard, broadcast, resend broadcast, NEWSLETTER_SENDING_ENABLED, subscribers, email analytics</sub>
+
+## Brand
+
+- **[logo-roles](../knowledge/logo-roles.md)** &mdash; &#9989; verified &middot; 2026-12-29  
+  2026-12-29. Bryson - "in assets i need a way to select primary logo and secondary logo ... a big logo that says the full name and everything and then also other logos that are just the icon". Every logo in Assets (Client Media) now has Main logo / Icon / Other. Main = website + landing headers, pay page, full logo in emails (brandLogo). Icon = browser tab icon on the website AND landing page (new) + top of customer emails (brand.iconUrl, same as KB email-logo-icon). Other = kept, used nowhere automatically. A square logo uploaded next to a wide main logo becomes the icon instead of replacing the main one. Same day - "Meet the doctor" showed for Covet Detailing because "vet" matched "Covet"; fixed (sePeopleWord).  
+  <sub>*task:* tell the main logo (full name) from the icon logo and other logos, pick each in Assets, and use each in the right place &nbsp;|&nbsp; *keywords:* main logo, primary logo, secondary logo, icon logo, logo icon, favicon, browser tab icon, other logos, logo role, Assets, applyLogoRole, logoRoleOf, iconUrl, brandLogo, Meet the doctor, Meet the owner, sePeopleWord</sub>
 
 ## Brand & identity
 

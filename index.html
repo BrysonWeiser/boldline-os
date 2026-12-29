@@ -4763,7 +4763,7 @@ function LandingEditor({client,onUpdate}){
       return <div>
         <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.55,marginBottom:8}}>The people visitors will work with. It sits near the top of the page, above photos of the building. One person gets a big feature; two to four sit side by side. Their website's About page shows the same people.</div>
         <div style={{fontSize:11,fontWeight:700,color:C.textDim,marginBottom:6}}>Section title</div>
-        <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:6}}>{["Meet who you'll be working with","Meet the owner","Meet the team","Meet your doctor"].map(t=><button key={t} onClick={()=>up({peopleTitle:t})} style={b((draft.peopleTitle||"")===t)}>{t}</button>)}</div>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:6}}>{["Meet who you'll be working with","Meet the owner","Meet the team",...(sePeopleWord(client)==="doctor"?["Meet your doctor"]:[])].map(t=><button key={t} onClick={()=>up({peopleTitle:t})} style={b((draft.peopleTitle||"")===t)}>{t}</button>)}</div>
         <input value={draft.peopleTitle||""} onChange={e=>up({peopleTitle:e.target.value})} placeholder="Or type your own title" style={inp}/>
         {ppl.length===0&&<div style={{fontSize:11,color:C.textMuted,lineHeight:1.55,margin:"6px 0 8px"}}>{teamPh.length?`Right now the page shows ${teamPh.length===1?"the photo":"the photos"} marked as owner or team, with no names. Add the people to give each a name and a few words.`:"No photo is marked as owner or team yet. Add a person and pick their photo below."}</div>}
         {ppl.map((x,i)=><div key={i} style={{border:`1px solid ${C.border}`,borderRadius:10,padding:10,marginBottom:8}}>
@@ -5035,6 +5035,8 @@ function CropStudio({ client, media, onDone, onCancel }) {
       const name = `${base}-cropped.jpg`;
       const tok = encodeURIComponent(client.portalToken);
       const cat = media.category === "logo" ? "logo" : "photo";
+      // A cropped logo keeps its job: the main logo stays the main logo, the icon stays the icon (KB logo-roles).
+      const lRole = typeof osLogoRole === "function" ? osLogoRole(client, media) : "";
       const sign = await fetch(`/.netlify/functions/media?action=sign&token=${tok}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ filename: name, category: cat }),
@@ -5044,7 +5046,7 @@ function CropStudio({ client, media, onDone, onCancel }) {
       if (!put.ok) throw new Error("The upload was refused.");
       const conf = await fetch(`/.netlify/functions/media?action=confirm&token=${tok}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: sign.path, category: cat, label: name, w: ow, h: oh }),
+        body: JSON.stringify({ path: sign.path, category: cat, label: name, w: ow, h: oh, ...(lRole ? { role: lRole } : {}) }),
       }).then((r) => r.json());
       if (!conf || !conf.ok) throw new Error((conf && conf.error) || "The crop uploaded but could not be saved.");
 
@@ -5056,8 +5058,10 @@ function CropStudio({ client, media, onDone, onCancel }) {
       // And if it was THE logo, the logo follows the crop here too, so the next save from this screen can't put the
       // old, retired file back (the server already points the logo at a freshly uploaded logo).
       const fresh = next.find((x) => x && x.path === sign.path);
-      const logoPatch = fresh && (cat === "logo" || client.brandLogo === media.url)
-        ? { brandLogo: fresh.url, brand: { ...(client.brand || {}), logoUrl: fresh.url } } : null;
+      const logoPatch = !fresh ? null
+        : lRole === "icon" ? { brand: { ...(client.brand || {}), iconUrl: fresh.url } }
+        : lRole === "other" ? null
+        : (cat === "logo" || client.brandLogo === media.url) ? { brandLogo: fresh.url, brand: { ...(client.brand || {}), logoUrl: fresh.url } } : null;
 
       // 🔴 IF THE PHOTO BEING CROPPED IS THE PINNED HERO, THE PIN HAS TO FOLLOW IT.
       // landing.mjs resolves the hero by PATH first and does not check the category, so a
@@ -11147,7 +11151,17 @@ const osThumb = (url, w = 240) => { const u = String(url || ""), mark = "/storag
   return i < 0 || /\.(svg|gif)(\?|$)/i.test(u) ? u : u.slice(0, i) + "/storage/v1/render/image/public/" + u.slice(i + mark.length) + `?width=${w}&height=${w}&resize=contain&quality=70`; };
 // What a photo shows (KB photo-subjects); mirrors PHOTO_SUBJECTS in netlify/lib/media-roles.mjs.
 const OS_PHOTO_SUBJECTS = [["results","Results or their work"],["team","Owner and team"],["customers","Customers and clients"],["place","Building, office or tools"]];
-const bkUpload = async (client, file0, category, { confirm = true, subject = "" } = {}) => {
+// Which logo this is (mirrors logoRoleOf in netlify/lib/media-roles.mjs, KB logo-roles): main, icon or other.
+const osIsLogo = (m) => !!m && m.url && (m.category==="logo" || (m.category==="photo" && !!m.both));
+const osLogoRole = (cl, m) => {
+  if (!osIsLogo(m)) return "";
+  const icon = /^https:\/\//i.test(String(((cl&&cl.brand)||{}).iconUrl||"")) ? cl.brand.iconUrl : "";
+  if (icon && m.url === icon) return "icon";
+  const logos = ((cl&&cl.mediaLibrary)||[]).filter(osIsLogo);
+  const main = logos.find(x=>cl.brandLogo&&x.url===cl.brandLogo) || logos.find(x=>x.url!==icon) || logos[0];
+  return main && main.url === m.url ? "main" : "other";
+};
+const bkUpload = async (client, file0, category, { confirm = true, subject = "", role = "" } = {}) => {
   const file = category === "photo" ? await osShrinkPhoto(file0) : file0;
   const tok = encodeURIComponent(client.portalToken || "");
   const sign = await fetch(`/.netlify/functions/media?action=sign&token=${tok}`, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ filename: file.name || "file", category }) }).then((r) => r.json()).catch(() => ({}));
@@ -11159,7 +11173,7 @@ const bkUpload = async (client, file0, category, { confirm = true, subject = "" 
   let w, h;
   if (/^image\//.test(file.type)) { try { const bm = await createImageBitmap(file); w = bm.width; h = bm.height; } catch(e){} }
   const conf = await fetch(`/.netlify/functions/media?action=confirm&token=${tok}`, { method:"POST", headers:{ "Content-Type":"application/json" },
-    body: JSON.stringify({ path: sign.path, category, label: file.name || category, ...(subject && category === "photo" ? { subject } : {}), ...(w ? { w, h } : {}) }) }).then((r) => r.json()).catch(() => ({}));
+    body: JSON.stringify({ path: sign.path, category, label: file.name || category, ...(subject && category === "photo" ? { subject } : {}), ...(role && category === "logo" ? { role } : {}), ...(w ? { w, h } : {}) }) }).then((r) => r.json()).catch(() => ({}));
   if (!conf || !conf.ok) throw new Error((conf && conf.error) || "It uploaded but could not be saved.");
   return { path: sign.path, mediaLibrary: conf.mediaLibrary, url: ((conf.mediaLibrary || []).find((m) => m.path === sign.path) || {}).url || "" };
 };
@@ -11477,7 +11491,7 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
   // Photo, logo, or both (KB media-image-use): a "both" image counts as each. THE logo is the one the record points at.
   const isLogoI = (m) => !!m && (m.category==="logo" || (m.category==="photo" && !!m.both));
   const logos = lib.filter(m=>isLogoI(m)&&m.url);
-  const logo = (logos.find(m=>client.brandLogo&&m.url===client.brandLogo)||logos[0]||{}).url || client.brandLogo || br.logoUrl || "";
+  const logo = (logos.find(m=>client.brandLogo&&m.url===client.brandLogo)||logos.find(m=>m.url!==br.iconUrl)||logos[0]||{}).url || client.brandLogo || br.logoUrl || "";
   // Its cleaned copy (KB logo-cutout), and the switch to keep a background that is meant to be there.
   const lc = (logo && client.logoClean && client.logoClean[logo]) || {};
   const lcShown = lc.url && !lc.keep ? lc.url : "";
@@ -11529,7 +11543,7 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
     blLogoMark(client.portalToken, { from: logo, keep: !lc.keep }, (d) => { setBusy("");
       if (d && d.ok) { onUpdate({...client, logoClean: d.logoClean}); say("logo", lc.keep ? "Background removed again." : "Its own background is back everywhere.", true); }
       else say("logo", (d && d.error) || "That didn't save. Try again.", false); }); };
-  const uploadLogo = async (file) => { if(!file) return; setBusy("logo"); try { const r = await bkUpload(client, file, "logo");
+  const uploadLogo = async (file) => { if(!file) return; setBusy("logo"); try { const r = await bkUpload(client, file, "logo", { role:"main" });
       onUpdate({...client, mediaLibrary: r.mediaLibrary || lib, brandLogo: r.url || client.brandLogo, brand:{...br, logoUrl: r.url || br.logoUrl}}); say("logo","Logo saved. The website, landing page and emails use it.",true);
       if (/^image\//.test(file.type) && !k0.primary) { const cs = file.type==="image/svg+xml" ? bkSvgColors(await file.text()) : await bkPalette(file); if (cs.length) { setFound(cs.map(hex=>({hex,name:"From the logo"}))); } }
     } catch(e){ say("logo", e.message, false); } setBusy(""); };
@@ -11594,7 +11608,7 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
     let done = 0, latest = null, nPhoto = 0, nVideo = 0, logoUrl = "";
     const errs = [], tick = () => setBusy(`pack-add ${Math.min(++done,total)}/${total}`);
     setBusy(`pack-add 0/${total}`);
-    if (u.logo && P.logoFile) { tick(); try { const r = await bkUpload(client, P.logoFile, "logo"); latest = r.mediaLibrary || latest; logoUrl = r.url || ""; } catch(e){ errs.push(`the logo (${e.message})`); } }
+    if (u.logo && P.logoFile) { tick(); try { const r = await bkUpload(client, P.logoFile, "logo", { role:"main" }); latest = r.mediaLibrary || latest; logoUrl = r.url || ""; } catch(e){ errs.push(`the logo (${e.message})`); } }
     for (const [cat, e] of jobs) { tick(); try { const r = await bkUpload(client, await e.get(), cat, { subject: upSubject }); latest = r.mediaLibrary || latest; if (cat==="photo") nPhoto++; else nVideo++; } catch(err){ errs.push(`${bkBase(e.path)} (${err.message})`); } }
     const files = [];
     for (const [family, f] of fontJobs) { tick(); try { const r = await bkUpload(client, f.file, "font", { confirm:false }); if (/^https:\/\//.test(r.publicUrl||"")) files.push({ family, weight: f.weight, url: r.publicUrl, name: f.file.name }); } catch(err){ errs.push(`${f.file.name} (${err.message})`); } }
@@ -14626,7 +14640,14 @@ const seDeDashBlocks=(bs)=>(bs||[]).map(b=>({...b,...(b.heading!=null?{heading:s
 const sePeopleClean=(a)=>(a||[]).map(x=>({photoPath:(x&&x.photoPath)||"",name:leNoDash((x&&x.name)||"").trim(),role:leNoDash((x&&x.role)||"").trim(),bio:leNoDash((x&&x.bio)||"").trim()})).filter(x=>x.photoPath||x.name).slice(0,4);
 const seLinkBtn={padding:0,border:"none",background:"none",color:C.gold,fontSize:11.5,fontWeight:700,cursor:"pointer",textDecoration:"underline",textUnderlineOffset:2};
 // What to call the person customers will work with, from the kind of business: health gets "doctor", otherwise "owner".
-const sePeopleWord=(cl)=>/chiro|doctor|dental|dentist|clinic|medical|physio|therap|wellness|health|med ?spa|optom|vet\b|veterin|orthodon|dermat|acupunct|massage/i.test(`${(cl&&cl.niche)||""} ${(cl&&cl.name)||""}`)?"doctor":"owner";
+// 🔴 2026-12-29: "Meet the doctor" showed for Covet Detailing because the old pattern's "vet" matched the end of "Covet". Every
+// word now has to START a word, and only businesses where a customer actually sees a doctor count (Bryson: "only when
+// applicable like for a chiropractic clinic or doctors office"). Massage, wellness, therapy and med spas are "owner": he can
+// still pick any title. A person he typed as "Dr." also counts. Pinned by verify-logo-roles' people checks.
+const SE_DOCTOR_RE=/\b(chiro\w*|doctors?|dental|dentist\w*|dentistry|medical (?:clinic|practice|office|center)|physicians?|optometr\w*|orthodont\w*|dermatolog\w*|veterinar\w*|vet (?:clinic|hospital|office)|animal hospital|pediatric\w*|podiatr\w*|family (?:medicine|practice)|urgent care|osteopath\w*|naturopath\w*|primary care)\b/i;
+const sePeopleWord=(cl)=>{ const c=cl||{};
+  const ppl=((c.landingPage||{}).people||[]).map(p=>`${(p&&p.name)||""} ${(p&&p.role)||""}`).join(" ");
+  return SE_DOCTOR_RE.test(`${c.niche||""} ${c.name||""}`) || /(^|\s)Dr\.?\s|\b(chiropractor|physician|dentist|optometrist|veterinarian|DDS|DC|DVM|MD)\b/.test(ppl) ? "doctor" : "owner"; };
 const seDraftOf=(w,cl)=>({content:JSON.parse(JSON.stringify(w.content||{})),layout:{home:seLayout(w)},blocks:JSON.parse(JSON.stringify(w.blocks||[])),photoPick:{...(w.photoPick||{})},
   extraPages:JSON.parse(JSON.stringify(Array.isArray(w.extraPages)?w.extraPages:[])),
   galleryPick:Array.isArray(w.galleryPick)?[...w.galleryPick]:null,galleryTitle:w.galleryTitle||"",reviews:seReviewsOf({...(cl||{}),website:w}),photoOff:Array.isArray(w.photoOff)?[...w.photoOff]:[],reviewMode:w.reviewMode==="recent"?"recent":"picked",
@@ -15322,7 +15343,7 @@ function WebsiteTab({client,onUpdate}){
             </div>))}
           {(E.services||[]).length<12?<button onClick={()=>setEdit({...E,services:[...(E.services||[]),{name:"",blurb:"",detail:""}]})} style={{...btn(false,false),marginBottom:12}}>+ Add a service</button>:<div style={{fontSize:11.5,color:C.textMuted,marginBottom:12}}>12 services is the most a site shows. Combine two to add another.</div>}
           {/* Meet the doctor and the reviews have their own tabs in "Edit the website" below (2026-12-15), one place each. */}
-          <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:12}}>Photos, reviews and "Meet the doctor / owner" each have their own tab in <b style={{color:C.textDim}}>Edit the website</b> below.</div>
+          <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:12}}>Photos, reviews and "Meet the {sePeopleWord(client)}" each have their own tab in <b style={{color:C.textDim}}>Edit the website</b> below.</div>
           <div style={lbl}>Hours (optional)</div>{F("hours","Mon to Fri, 8am to 6pm")}
           <div style={lbl}>Email shown on the site (optional)</div>{F("publicEmail","hello@theirbusiness.com")}
           <div style={lbl}>Their Google listing link, for "Read our reviews" (optional)</div>{F("googleListingUrl","https://maps.app.goo.gl/...")}
@@ -16991,6 +17012,18 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
       setMediaBusy(null); setMediaErr(err.message||"That did not save. Try again.");
     }
   };
+  // Main logo, icon logo or other (Bryson, 2026-12-29: "a way to select primary logo and secondary logo"). KB logo-roles.
+  const handleLogoRole = async (m, role) => {
+    setMediaBusy(m.path); setMediaErr(null);
+    try {
+      const r = await fetch(`/.netlify/functions/media?action=logo-role&token=${encodeURIComponent(client.portalToken)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:m.path,role})});
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok||!d.ok) throw new Error(d.error||"That did not save. Try again.");
+      const next = {...client, mediaLibrary:d.mediaLibrary||[], brand:d.brand||{}};
+      if(d.brandLogo) next.brandLogo = d.brandLogo; else delete next.brandLogo;
+      onUpdate(next); setMediaBusy(null);
+    } catch (err) { setMediaBusy(null); setMediaErr(err.message||"That did not save. Try again."); }
+  };
   const handleDeleteMedia = async (m) => {
     if(!window.confirm(`Delete "${m.label}" from ${client.name}'s media library? The file is removed for good — the client loses it too.`)) return;
     setMediaBusy(m.path); setMediaErr(null);
@@ -17401,7 +17434,7 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
                 <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6}}>{isHouse(client)?"No media uploaded yet. Your /get-started landing page already uses your site's branding; upload photos or video here if you want them on hand for ad creatives.":`Nothing uploaded yet — ${client.name} adds photos, logo, and video from the My Info tab of their portal. Files will show up here.`}</div>
               ) : (
                 <div>
-                  <div style={{fontSize:11,color:C.textMuted,marginBottom:10,lineHeight:1.6}}>Everything {client.name} has uploaded. The AI picks what it needs from here — it.s never required to use all of it. Photo, Logo or Both on each picture changes how it.s used (Both makes it the logo and keeps it as a photo). Deleting removes the file for good, on both sides.</div>
+                  <div style={{fontSize:11,color:C.textMuted,marginBottom:10,lineHeight:1.6}}>Everything {client.name} has uploaded. The AI picks what it needs from here — it.s never required to use all of it. Photo, Logo or Both on each picture changes how it.s used (Both makes it the logo and keeps it as a photo). On a logo, pick Main logo for the full one with the name (website and landing page headers), Icon for the small one (the browser tab and the top of emails), or Other to just keep it here. Deleting removes the file for good, on both sides.</div>
                   {mediaErr&&<div style={{fontSize:11,color:C.red,marginBottom:8}}>{mediaErr}</div>}
                   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
                     {(client.mediaLibrary||[]).map(m=>(
@@ -17424,6 +17457,13 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
                                     border:`1px solid ${on?C.gold:C.border}`,backgroundColor:on?"rgba(200,168,75,.16)":"transparent",color:on?C.gold:C.textDim}}>{l}</button>); })}
                             </div>
                           )}
+                          {(m.category==="logo"||m.both)&&(()=>{ const role=osLogoRole(client,m); return (
+                            <div role="group" aria-label="Which logo this is" style={{display:"flex",gap:3,marginBottom:5}}>
+                              {[["main","Main logo","The full logo: website and landing page headers, the full logo in emails"],["icon","Icon","The small logo: the browser tab and the top of emails"],["other","Other","Kept here, not used automatically"]].map(([v,l,t])=>{ const on=role===v; return (
+                                <button key={v} onClick={()=>!on&&handleLogoRole(m,v)} disabled={mediaBusy===m.path} aria-pressed={on} title={t}
+                                  style={{flex:1,padding:"4px 0",fontSize:10,fontWeight:700,borderRadius:6,cursor:on?"default":"pointer",
+                                    border:`1px solid ${on?C.green:C.border}`,backgroundColor:on?"rgba(52,211,153,.12)":"transparent",color:on?C.green:C.textDim}}>{l}</button>); })}
+                            </div>); })()}
                           {(m.category==="photo"||m.both)&&(
                             <select value={m.subject||""} disabled={mediaBusy===m.path} aria-label="What this photo shows"
                               onChange={e=>handleMediaUse(m,m.both?"both":"photo",e.target.value)}
