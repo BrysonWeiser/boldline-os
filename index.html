@@ -6302,7 +6302,7 @@ function WebsiteOnlyOverview({client,onUpdate,onOpen}){
   const leads30=(client.leadsLog||[]).filter(l=>l&&l.receivedAt&&(Date.now()-new Date(l.receivedAt).getTime())<=30*864e5).length;
   const status=d.launchedAt&&w.published?"Live":wdSigned(client)?(w.content?"Built, not live":"Signed, not built"):d.agreement&&WD_LIVE.includes(d.agreement.status)?"Agreement sent":"Agreement not sent";
   const [pick,setPick]=useState("");
-  const tiles=[["Website",status],["Design",(SITE_THEME_LIST.concat(SITE_THEME_RETIRED).find(x=>x[0]===(w.theme||"aurora"))||[])[1]||"—"],["Build",`${wdMoney(t.price)}${t.plan==="half"?" (half and half)":""}`],["Care plan",t.care>0?`${wdMoney(t.care)}/mo`:"Waived"],["Website enquiries (30 days)",String(leads30)],["Niche",client.niche||"—"]];
+  const tiles=[["Website",status],["Design",w.design&&w.design.on&&w.design.colors?`Custom${w.design.name?`: ${w.design.name}`:""}`:(SITE_THEME_LIST.concat(SITE_THEME_RETIRED).find(x=>x[0]===(w.theme||"aurora"))||[])[1]||"—"],["Build",`${wdMoney(t.price)}${t.plan==="half"?" (half and half)":""}`],["Care plan",t.care>0?`${wdMoney(t.care)}/mo`:"Waived"],["Website enquiries (30 days)",String(leads30)],["Niche",client.niche||"—"]];
   const adsPkgs=ALL_PKGS.filter(p=>p.pricingModel!=="one_time");
   return (
     <div style={S.col11}>
@@ -14819,7 +14819,9 @@ const sePeopleWord=(cl)=>{ const c=cl||{};
 const seDraftOf=(w,cl)=>({content:JSON.parse(JSON.stringify(w.content||{})),layout:{home:seLayout(w)},blocks:JSON.parse(JSON.stringify(w.blocks||[])),photoPick:{...(w.photoPick||{})},
   extraPages:JSON.parse(JSON.stringify(Array.isArray(w.extraPages)?w.extraPages:[])),
   galleryPick:Array.isArray(w.galleryPick)?[...w.galleryPick]:null,galleryTitle:w.galleryTitle||"",reviews:seReviewsOf({...(cl||{}),website:w}),photoOff:Array.isArray(w.photoOff)?[...w.photoOff]:[],reviewMode:w.reviewMode==="recent"?"recent":"picked",
-  people:((((cl||{}).landingPage||{}).people)||[]).map(x=>({photoPath:x.photoPath||"",name:x.name||"",role:x.role||"",bio:x.bio||""})),peopleTitle:(((cl||{}).landingPage||{}).peopleTitle)||""});
+  people:((((cl||{}).landingPage||{}).people)||[]).map(x=>({photoPath:x.photoPath||"",name:x.name||"",role:x.role||"",bio:x.bio||""})),peopleTitle:(((cl||{}).landingPage||{}).peopleTitle)||"",
+  // The custom look designed with the AI (KB site-custom-design), null while the site has none.
+  design:w.design&&w.design.colors?JSON.parse(JSON.stringify(w.design)):null});
 // 🔴 Words on a website (KB site-words-in-os): a written site always has services and a story.
 const seList=(a,k)=>Array.isArray(a)&&a.some(x=>x&&(k?String(x[k]||"").trim():String(x||"").trim()));
 const seHasWords=(c)=>!!(c&&(seList(c.services,"name")||seList(c.about&&c.about.story)));
@@ -14851,7 +14853,8 @@ const seSet=(o,path,v)=>{ const [a,b]=path.split("."); return {...o,[a]:{...(o[a
 // The AI website editor's chat (server: netlify/functions/site-ai-background.mjs, rules in netlify/lib/site-ai.mjs).
 // Its changes land in the editor's DRAFT and the preview; Save is still his. The conversation is kept on this
 // device only, so he can pick it back up after a refresh.
-function SiteAIChat({client,draft,setDraft}){
+const SITE_AI_DESIGN_ASK="Design a fully custom look for my website. Make it fit my business and my brand, look like nothing else out there, and use the sites I like as inspiration if I've added any.";
+function SiteAIChat({client,draft,setDraft,start,onStarted}){
   const store="bl-siteai-"+client.id;
   const [msgs,setMsgs]=useState(()=>{ try{ return JSON.parse(localStorage.getItem(store)||"[]").slice(-30); }catch(e){ return []; } });
   const [text,setText]=useState("");
@@ -14883,7 +14886,8 @@ function SiteAIChat({client,draft,setDraft}){
     }catch(e){ setMsgs(m=>[...m,{role:"assistant",text:e.message||"Something went wrong.",error:true}]); }
     setBusy(false);
   };
-  const starters=["What would you change to get more bookings?","Make the headline punchier","Add a prices section with our packages","Is anything on the home page hurting us?"];
+  useEffect(()=>{ if(start&&!busy){ send(start); onStarted&&onStarted(); } },[start]); // eslint-disable-line
+  const starters=[draft&&draft.design?"Change the custom look":"Design me a fully custom look","What would you change to get more bookings?","Make the headline punchier","Add a prices section with our packages","Is anything on the home page hurting us?"];
   return (
     <div>
       <div style={{maxHeight:420,overflowY:"auto",display:"flex",flexDirection:"column",gap:8,padding:"2px 2px 6px"}}>
@@ -14899,7 +14903,7 @@ function SiteAIChat({client,draft,setDraft}){
         {busy&&<div style={{alignSelf:"flex-start",fontSize:11.5,color:C.textMuted,padding:"6px 2px"}}>Thinking it over…</div>}
         <div ref={endRef}/>
       </div>
-      {msgs.length===0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",margin:"6px 0"}}>{starters.map(x=><button key={x} onClick={()=>send(x)} disabled={busy} style={{padding:"6px 10px",fontSize:11,fontWeight:600,borderRadius:16,border:`1px solid ${C.border}`,backgroundColor:"transparent",color:C.textDim,cursor:"pointer",fontFamily:"inherit"}}>{x}</button>)}</div>}
+      {msgs.length===0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",margin:"6px 0"}}>{starters.map(x=><button key={x} onClick={()=>send(x==="Design me a fully custom look"?SITE_AI_DESIGN_ASK:x)} disabled={busy} style={{padding:"6px 10px",fontSize:11,fontWeight:600,borderRadius:16,border:`1px solid ${C.border}`,backgroundColor:"transparent",color:C.textDim,cursor:"pointer",fontFamily:"inherit"}}>{x}</button>)}</div>}
       <div style={{display:"flex",gap:8,marginTop:6}}>
         <textarea value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); send(); } }} rows={2} placeholder="e.g. Move the reviews higher and add a gallery of our work" style={{...inp,flex:1,minWidth:0,resize:"vertical"}}/>
         <button onClick={()=>send()} disabled={busy||!text.trim()} style={{padding:"0 16px",fontSize:12.5,fontWeight:800,borderRadius:10,border:"none",backgroundColor:busy||!text.trim()?"rgba(255,255,255,.06)":C.gold,color:busy||!text.trim()?C.textMuted:"#0a0800",cursor:busy?"default":"pointer"}}>Send</button>
@@ -14931,6 +14935,11 @@ function SiteEditorCard({client,onUpdate,pitch}){
   const isClient=!client.internal;
   const [draft,setDraft]=useState(()=>seDraftOf(w,client));
   const [open,setOpen]=useState(pitch?"photos":custom?"ai":"sections");
+  // "Design it with the AI" on the Pick a design box opens this chat and sends the request (KB site-custom-design).
+  const [aiStart,setAiStart]=useState("");
+  useEffect(()=>{ const on=(e)=>{ if(!custom||pitch) return; setOpen("ai"); setAiStart(String((e&&e.detail&&e.detail.text)||""));
+    try{ document.getElementById("site-editor-card").scrollIntoView({behavior:"smooth",block:"start"}); }catch(x){} };
+    window.addEventListener("bl-site-ai",on); return ()=>window.removeEventListener("bl-site-ai",on); },[custom,pitch]);
   const [pc,setPc]=useState(null);   // the pitch preview's words, design and photos (pitch mode only)
   useEffect(()=>{ if(!pitch) return; let gone=false; demoCall({action:"content",clientId:client.id}).then(d=>{ if(!gone) setPc(d); }).catch(e=>{ if(!gone) setPc({err:e.message}); });
     return ()=>{ gone=true; }; },[pitch,client.id,client.pitchSite&&client.pitchSite.builtAt]); // eslint-disable-line
@@ -15023,10 +15032,10 @@ function SiteEditorCard({client,onUpdate,pitch}){
     const xp=(draft.extraPages||[]).map(p=>({...p,title:siteDeDash(p.title||"").trim(),content:siteDeDash(p.content||{})}));
     if(isClient){ const allow=wdExtraAllowance(wdTerms(client)), had=(w.extraPages||[]).length;
       if(xp.length>allow&&xp.length>had&&!window.confirm(`${client.name}'s agreement includes ${allow} extra page${allow===1?"":"s"}, and this saves ${xp.length}. The extra ${xp.length-Math.max(allow,had)===1?"one is a paid page":"ones are paid pages"}${wdTerms(client).extraPagePrice?` ($${wdTerms(client).extraPagePrice} each)`:""}.\n\nSave it to the website anyway?`)) return; }
-    const snap={extraPages:w.extraPages||[],content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsHidden:w.reviewsHidden||[],photoOff:w.photoOff||[],at:new Date().toISOString()};
+    const snap={extraPages:w.extraPages||[],content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsHidden:w.reviewsHidden||[],photoOff:w.photoOff||[],design:w.design||null,at:new Date().toISOString()};
     const lp0=client.landingPage||{}, ppl=sePeopleClean(draft.people), pTitle=leNoDash(draft.peopleTitle||"").trim();
     const pplPatch=JSON.stringify(ppl)!==JSON.stringify(sePeopleClean(lp0.people||[]))||pTitle!==(lp0.peopleTitle||"")?{landingPage:{...lp0,people:ppl,peopleTitle:pTitle}}:{};
-    onUpdate&&onUpdate({...client,...pplPatch,website:{...w,content:keepWords?w.content:siteDeDash(draft.content),extraPages:xp,layout:draft.layout,blocks:seDeDashBlocks(draft.blocks),photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),reviewMode:draft.reviewMode,photoOff:draft.photoOff||[],...revPatch(),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
+    onUpdate&&onUpdate({...client,...pplPatch,website:{...w,content:keepWords?w.content:siteDeDash(draft.content),extraPages:xp,layout:draft.layout,blocks:seDeDashBlocks(draft.blocks),photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),reviewMode:draft.reviewMode,photoOff:draft.photoOff||[],...revPatch(),...(draft.design?{design:draft.design}:{}),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
     setMsg((w.published?"✓ Saved. It's on the live site now.":"✓ Saved.")+(keepWords?" The words were blank here, so the saved ones were kept.":""));
   };
   // The words a stale draft blanked out, from the last save that still had them (or the preview they came from).
@@ -15036,7 +15045,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
     onUpdate&&onUpdate({...client,website:{...w,content:siteDeDash(back.content),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
     setMsg("✓ The words are back, here and on the website. Undo puts it back the way it was."); };
   const undo=()=>{ const h=(w.history||[])[0]; if(!h) return; if(!window.confirm("Put the website back the way it was before the last save?")) return;
-    onUpdate&&onUpdate({...client,website:{...w,content:h.content,layout:h.layout,blocks:h.blocks,photoPick:h.photoPick,...("extraPages" in h?{extraPages:h.extraPages}:{}),...("galleryPick" in h?{galleryPick:h.galleryPick,galleryTitle:h.galleryTitle||""}:{}),...("reviews" in h?{reviews:h.reviews,reviewsHidden:h.reviewsHidden||[]}:{}),...("photoOff" in h?{photoOff:h.photoOff}:{}),history:(w.history||[]).slice(1)}}); setMsg("✓ Put back."); };
+    onUpdate&&onUpdate({...client,website:{...w,content:h.content,layout:h.layout,blocks:h.blocks,photoPick:h.photoPick,...("extraPages" in h?{extraPages:h.extraPages}:{}),...("galleryPick" in h?{galleryPick:h.galleryPick,galleryTitle:h.galleryTitle||""}:{}),...("reviews" in h?{reviews:h.reviews,reviewsHidden:h.reviewsHidden||[]}:{}),...("photoOff" in h?{photoOff:h.photoOff}:{}),...("design" in h?{design:h.design||undefined}:{}),history:(w.history||[]).slice(1)}}); setMsg("✓ Put back."); };
   const lbl={fontSize:9,fontWeight:700,textTransform:"uppercase",letterSpacing:".06em",color:C.textMuted,marginBottom:4};
   const small=(primary,dis)=>({padding:"7px 11px",fontSize:11.5,fontWeight:700,borderRadius:8,cursor:dis?"default":"pointer",border:`1px solid ${primary?C.borderAccent:C.border}`,backgroundColor:primary?"rgba(200,168,75,.1)":"rgba(255,255,255,.04)",color:primary?C.gold:C.textDim,opacity:dis?.45:1,flexShrink:0});
   const tab=(k,l)=><button key={k} onClick={()=>setOpen(k)} style={{padding:"8px 13px",fontSize:12,fontWeight:800,borderRadius:20,cursor:"pointer",border:`1px solid ${open===k?C.gold:C.border}`,backgroundColor:open===k?C.goldDim:"transparent",color:open===k?C.gold:C.textDim}}>{l}</button>;
@@ -15080,12 +15089,12 @@ function SiteEditorCard({client,onUpdate,pitch}){
       {b.type==="team"&&<><div style={lbl}>People</div>{rows("people",[["name","Name"],["role","Role"]],{name:"",role:"",photo:""},8)}</>}
     </div>);
   };
-  const preview={...client,website:{...w,content:draft.content,extraPages:draft.extraPages||w.extraPages||[],layout:draft.layout,blocks:draft.blocks,photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:draft.galleryTitle,photoOff:draft.photoOff||[],reviewMode:draft.reviewMode,...revPatch()}};
+  const preview={...client,website:{...w,content:draft.content,extraPages:draft.extraPages||w.extraPages||[],layout:draft.layout,blocks:draft.blocks,photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:draft.galleryTitle,photoOff:draft.photoOff||[],reviewMode:draft.reviewMode,...revPatch(),...(draft.design?{design:draft.design}:{})}};
   preview.landingPage={...(client.landingPage||{}),people:sePeopleClean(draft.people),peopleTitle:draft.peopleTitle||""};
   if(pitch&&pc&&pc.content){ const had=new Set((client.mediaLibrary||[]).map(m=>m&&String(m.url||"").split("?")[0]));
     preview.mediaLibrary=[...(client.mediaLibrary||[]),...demoPhotosToLibrary(pc.media).filter(m=>!had.has(String(m.url).split("?")[0]))];
     preview.website={...preview.website,content:pc.content,stock:pc.stock||[],theme:pc.theme||"showcase",...(pc.mode?{mode:pc.mode}:{}),layout:{},blocks:[],photoPick:draft.photoPick||{}}; }
-  const siteTheme=pitch?((pc&&pc.theme)||"showcase"):(w.theme||"aurora");
+  const siteTheme=pitch?((pc&&pc.theme)||"showcase"):draft.design&&draft.design.on!==false?"custom":(w.theme||"aurora");
   previewRef.current=preview;
   const allOwn=(client.mediaLibrary||[]).filter(m=>m&&(m.category==="photo"||(m.category==="logo"&&m.both))&&/^https:/.test(m.url||""));
   const chkOf=(u)=>((chk&&chk.photos)||[]).find(p=>String(p.url).split("?")[0]===String(u).split("?")[0]);
@@ -15115,7 +15124,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
           :<div style={{marginTop:4,color:C.green}}>✓ Every service, review and story paragraph is on the site.</div>)}
       </div>
 
-      {open==="ai"&&(custom?<SiteAIChat client={client} draft={draft} setDraft={setDraft}/>:<SignatureUpsell client={client}/>)}
+      {open==="ai"&&(custom?<SiteAIChat client={client} draft={draft} setDraft={setDraft} start={aiStart} onStarted={()=>setAiStart("")}/>:<SignatureUpsell client={client}/>)}
 
       {open==="videos"&&(()=>{
         const vids=(client.mediaLibrary||[]).filter(m=>m&&m.category==="video"&&/^https:/.test(m.url||""));
@@ -15370,7 +15379,9 @@ function WebsiteTab({client,onUpdate}){
   const [device,setDevice]=useState("desktop");
   const [full,setFull]=useState(false);
   const [edit,setEdit]=useState(null);
-  const theme=w.theme||"aurora";
+  // A custom look designed with the AI counts as the chosen design while it is on (KB site-custom-design).
+  const customOn=!!(w.design&&w.design.on&&w.design.colors), aiDesign=isOwned(client)||wdTerms(client).tier==="signature";
+  const theme=customOn?"custom":(w.theme||"aurora");
   const slug=client.landingSlug||"";
   const live=wdLiveDomain(client)?`https://${wdLiveDomain(client)}/`:slug?`${window.location.origin}/site/${slug}/`:"";
   const save=(patch)=>onUpdate&&onUpdate({...client,website:{...w,...patch}});
@@ -15519,13 +15530,31 @@ function WebsiteTab({client,onUpdate}){
               <div style={{fontSize:13,fontWeight:800,color:C.text,marginTop:8}}>{label}{theme===id&&<span style={{color:C.gold,fontSize:10.5,marginLeft:6}}>CHOSEN</span>}</div>
               <div style={{fontSize:11,color:C.textMuted,lineHeight:1.5,margin:"2px 0 8px"}}>{blurb}</div>
               <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-                {theme!==id&&<button onClick={()=>save({theme:id})} style={btn(false,false)}>Use this one</button>}
+                {theme!==id&&<button onClick={()=>save({theme:id,...(w.design?{design:{...w.design,on:false}}:{})})} style={btn(false,false)}>Use this one</button>}
                 {previewLink(id)&&<a href={previewLink(id)} target="_blank" rel="noopener noreferrer" style={{...btn(false,false),textDecoration:"none"}}>Open</a>}
               </div>
             </div>))}
+          {/* 🔴 CUSTOM, DESIGNED WITH THE AI (Bryson, 2026-12-29: "the option to fully custom build it but i still want to keep the
+              option to do one of the templates"). The look is designed in the Ask the AI chat; this tile picks it like a template. */}
+          {aiDesign&&(w.design&&w.design.colors?(
+            <div style={{border:`1px solid ${customOn?C.gold:C.border}`,borderRadius:12,padding:8,background:C.bg3}}>
+              <SiteFrame client={client} page="home" theme="custom" height={720} scale={0.3} title="Website preview"/>
+              <div style={{fontSize:13,fontWeight:800,color:C.text,marginTop:8}}>Custom: {w.design.name||"your own look"}{customOn&&<span style={{color:C.gold,fontSize:10.5,marginLeft:6}}>CHOSEN</span>}</div>
+              <div style={{fontSize:11,color:C.textMuted,lineHeight:1.5,margin:"2px 0 8px"}}>Designed with the AI for this business alone. Change anything about it by telling the AI.</div>
+              <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                {!customOn&&<button onClick={()=>save({design:{...w.design,on:true}})} style={btn(false,false)}>Use this one</button>}
+                <button onClick={()=>window.dispatchEvent(new CustomEvent("bl-site-ai",{detail:{text:""}}))} style={btn(true,false)}>Change it with the AI</button>
+                {previewLink("custom")&&<a href={previewLink("custom")} target="_blank" rel="noopener noreferrer" style={{...btn(false,false),textDecoration:"none"}}>Open</a>}
+              </div>
+            </div>):(
+            <div style={{border:`1px dashed ${C.borderAccent}`,borderRadius:12,padding:14,background:C.bg3,display:"flex",flexDirection:"column",justifyContent:"center",gap:8}}>
+              <div style={{fontSize:13,fontWeight:800,color:C.gold}}>Custom, designed with the AI</div>
+              <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6}}>A look made for this business alone: its own colours, fonts, shapes and motion, inspired by the websites you like. You see it in the preview first, and the templates stay here to switch back to.</div>
+              <button onClick={()=>window.dispatchEvent(new CustomEvent("bl-site-ai",{detail:{text:SITE_AI_DESIGN_ASK}}))} style={{...btn(true,false),alignSelf:"flex-start"}}>Design it with the AI</button>
+            </div>))}
         </div>
-        {/* Light or dark goes with any design (Bryson, 2026-11-04). The three previews above follow it. */}
-        {theme!=="aurora"&&<div style={{display:"flex",alignItems:"center",gap:10,marginTop:12,flexWrap:"wrap"}}>
+        {/* Light or dark goes with any design (Bryson, 2026-11-04). The three previews above follow it. A custom look has its own colours. */}
+        {theme!=="aurora"&&theme!=="custom"&&<div style={{display:"flex",alignItems:"center",gap:10,marginTop:12,flexWrap:"wrap"}}>
           <span style={{fontSize:12,fontWeight:700,color:C.text}}>Light or dark</span>
           <ModePills theme={theme} mode={w.mode} onPick={m=>save({mode:m})}/>
           <span style={{fontSize:11,color:C.textMuted}}>Works with every design. Their site uses the one picked here.</span>

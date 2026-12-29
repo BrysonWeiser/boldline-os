@@ -11,6 +11,7 @@
 
 import { likesFact, LIKES_RULE } from "./site-likes.mjs";
 import { NO_NAMES_RULE } from "./no-names.mjs";
+import { cleanDesign, DESIGN_BASES, DESIGN_FONTS, MAX_DESIGN_CSS } from "./site-design.mjs";
 
 export const SITE_AI_MODEL = "claude-opus-5-5";
 export const MAX_OPS = 20;
@@ -55,7 +56,7 @@ export const SITE_AI_TOOL = {
         items: {
           type: "object",
           properties: {
-            op: { type: "string", enum: ["set_text", "set_list", "add_section", "update_section", "remove_section", "move_section", "hide_section", "show_section", "pick_photo", "add_page", "update_page", "remove_page"] },
+            op: { type: "string", enum: ["set_text", "set_list", "add_section", "update_section", "remove_section", "move_section", "hide_section", "show_section", "pick_photo", "add_page", "update_page", "remove_page", "set_design"] },
             path: S("set_text: one of " + Object.keys(TEXT_PATHS).join(", ") + ", or about.story (paragraphs separated by a blank line). set_list: services, why, process, faqs or marquee."),
             value: S("set_text: the new words."),
             list: { type: "array", items: { type: "object" }, description: "set_list: the whole new list. services items {name, blurb, detail}; why and process items {title, text}; faqs items {q, a}; marquee items {word}." },
@@ -67,6 +68,7 @@ export const SITE_AI_TOOL = {
             url: S("pick_photo: a photo url from the list, or empty for automatic."),
             title: S("add_page / update_page: the page's name in the menu, 1 to 3 words, like Fleet Services or Gift Cards."),
             slug: S("update_page / remove_page: the slug of an existing extra page, from the list of extra pages."),
+            design: { type: "object", description: `set_design: the site's custom look. {name (2 or 3 words, what you'd call this look), base (${DESIGN_BASES.join(", ")}: the page structure it sits on), colors: {bg, surface, ink, muted, accent, accent2} as #RRGGBB, headingFont and bodyFont (from the font list), radius (corner roundness in px, 0 to 40), css (your whole stylesheet for the look, up to ${MAX_DESIGN_CSS} characters, written against the page structure you were shown)}. A later set_design may send only what changes; send the whole css whenever you change any of it.` },
             page: { type: "object", description: "add_page / update_page: {headline (3 to 8 words), intro (one or two sentences, under 220 characters), sections: [{heading (2 to 6 words), text (two to four sentences)}], 3 to 6 sections}. update_page replaces the whole page, so send all of it." },
           },
           required: ["op"],
@@ -91,6 +93,17 @@ Your job, every message:
 What you can change: the words on the site, the order of the home page sections, hiding and showing them, adding sections (text, photo gallery, prices, video, areas we serve, team), which photo goes in the top of the home page, next to the story, and on the About page, and whole new pages (add_page, update_page, remove_page) for anything he wants, like a page per service, fleet or commercial work, gift cards, careers, financing or a city. A new page gets its own link in the menu and the site's design. Only write a page that has something real to say for this business, never filler. You cannot change the design style, fonts, colours or code from here: for colours and fonts, tell him to use the Brand kit on the Overview tab.
 ${ctx.pageRule || ""}
 
+CUSTOM DESIGN (set_design). He can have a fully custom look instead of one of the three templates. When he asks for one, or asks to change how the site looks, design it properly: a look that fits this business and could not be mistaken for a template, in its own colours, typefaces, shapes, spacing and motion, inspired by the sites he likes when he has some. You design with a stylesheet over the page structure shown below; you never change the words or the HTML that way, and the section menu above still decides what is on the page. Pick the base structure that suits the look best.
+Rules for the stylesheet, every time:
+It must work on a phone first: test every idea at 390 pixels wide in your head, use clamp() and media queries, never a fixed width wider than the screen, and nothing may ever scroll sideways.
+Keep the brand: use their own brand colours when they have them, and the logo stays exactly as it is (never a box, border or background behind it).
+No hard edges: a change of background between sections fades, and no lines are drawn across the page between sections, the header and footer included.
+Words stay readable: strong contrast for every word, at least 16 pixel body text on phones.
+Keep every way to get in touch visible: the phone number, the booking and quote buttons, the menu and the footer.
+Motion only with transitions and keyframes on transform and opacity, gentle, and all of it switched off inside @media (prefers-reduced-motion: reduce).
+Only these things are thrown away if you write them: other stylesheets or font files (@import, @font-face), web addresses other than their own photos, words in content, scripts. Fonts come from this list: ${DESIGN_FONTS.join(", ")}${[k.headingFont, k.bodyFont].filter(Boolean).length ? `, or their own brand fonts ${[k.headingFont, k.bodyFont].filter(Boolean).join(" and ")}` : ""}.
+When he wants a template back, tell him to press Use this one on a template in the Pick a design box on the Website tab: his custom look is kept, and he can switch back.
+
 Rules for every word a customer will read:
 NEVER use a dash of any kind between words, write two sentences or use a comma. No emojis. Use contractions and write how a person talks. Avoid the phrases that make writing sound machine made: it's not just X, it's Y; in today's world; unlock, elevate, leverage, seamless, robust, game changer. Never invent facts: no years in business, awards, certifications, guarantees, numbers of customers, prices or reviews he has not given you. Keep headlines short and specific to this business. Every button says something specific to this business. Phones come first: short paragraphs.
 Never mention BoldLine anywhere on the site.
@@ -105,6 +118,8 @@ ${ctx.photos.slice(0, 40).map((p) => `${p.url} ${p.own ? "own" : "background"}${
 The website as it is right now (a draft he may not have saved yet), as JSON:
 ${JSON.stringify({ content: ctx.draft.content || {}, homeSections: ctx.layout, addedSections: ctx.draft.blocks || [], photoPicks: ctx.draft.photoPick || {}, extraPages: (ctx.draft.extraPages || []).map((p) => ({ slug: p.slug, title: p.title, page: p.content })) }).slice(0, 80000)}
 
+${ctx.draft.design ? `The custom look the draft uses right now (${ctx.draft.design.on === false ? "saved, but the live site is on a template" : "in use"}), as JSON:\n${JSON.stringify(ctx.draft.design).slice(0, 40000)}\n` : "The site uses a template right now, not a custom look.\n"}
+${ctx.structure ? `The page structure your stylesheet styles (the home page, words shortened, as the ${ctx.structureBase || "base"} structure draws it):\n${ctx.structure}\nOther pages use the same header, footer and section classes.\n` : ""}
 Answer only with the answer tool.`;
 }
 
@@ -131,9 +146,10 @@ const labelOf = (key, blocks) => {
 
 // Pure: (draft, ops, {layout, photos}) -> {draft, done: [plain English], skipped: [plain English]}.
 // `layout` is the resolved home order the draft renders with (site-render homeLayout), so a move always has a place.
-export function applySiteOps(draft0, ops, { layout = [], photos = [] } = {}) {
+export function applySiteOps(draft0, ops, { layout = [], photos = [], cl = null } = {}) {
   const d = { content: JSON.parse(JSON.stringify(draft0.content || {})), blocks: JSON.parse(JSON.stringify(draft0.blocks || [])), photoPick: { ...(draft0.photoPick || {}) },
     extraPages: JSON.parse(JSON.stringify(Array.isArray(draft0.extraPages) ? draft0.extraPages : [])),
+    ...(draft0.design ? { design: JSON.parse(JSON.stringify(draft0.design)) } : {}),
     layout: { home: (layout.length ? layout : ((draft0.layout || {}).home || [])).map((x) => ({ key: x.key, hidden: !!x.hidden })) } };
   const L = d.layout.home;
   const done = [], skipped = [];
@@ -209,6 +225,12 @@ export function applySiteOps(draft0, ops, { layout = [], photos = [] } = {}) {
       const i = d.extraPages.findIndex((p) => p.slug === String(o.slug || ""));
       if (i < 0) { skipped.push(`Couldn't find the page ${o.slug || ""}`.trim()); continue; }
       done.push(`Removed the ${d.extraPages[i].title} page`); d.extraPages.splice(i, 1);
+    } else if (op === "set_design") {
+      // A custom look (KB site-custom-design). Checked and cleaned in site-design.mjs; the draft shows it at once.
+      const nd = cleanDesign(o.design, { prev: d.design || null, photos, cl });
+      if (!nd) { skipped.push("Didn't change the look: it needs at least a background, text and accent colour"); continue; }
+      const first = !d.design || d.design.on === false;
+      d.design = nd; done.push(first ? `Designed a custom look: ${nd.name}` : `Updated the custom look${nd.name ? `: ${nd.name}` : ""}`);
     } else skipped.push("Skipped a change I couldn't make");
   }
   // The top of the page always first.

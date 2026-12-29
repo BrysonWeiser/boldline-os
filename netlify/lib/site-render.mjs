@@ -38,6 +38,7 @@
 //  5. NO INVENTED PROOF. Reviews are only ever real ones he typed in, or a link to Google. No
 //     fabricated testimonials, counts, ratings or years in business.
 
+import { designOf, designedClient, DESIGN_GUARD } from "./site-design.mjs";
 import { iconUrlOf, isPhotoImg, logoEntryOf, subjectOf } from "./media-roles.mjs";
 import { isCallOnly, callOnlyDeep } from "./call-only.mjs";
 import { logoSourceOf, logoKeptOf, logoCopyURL, logoFitJS, LOGO_FIT_CSS } from "./logo-cutout.mjs";
@@ -326,6 +327,19 @@ function palette(theme, cl, scene, mode) {
   if (P.dark && theme !== "aurora" && lum(P.accent) < 0.05) { if (a2 === P.accent) a2 = mix(P.accent, "#FFFFFF", 0.45); if (a3 === P.accent) a3 = mix(P.accent, "#FFFFFF", 0.45); }
   return { ...P, mode: P.dark ? "dark" : "light", deep: P.dark ? P.bg2 : P.ink, accent2: a2, accent3: a3 };
 }
+// A custom look's own colours over the base design's palette (KB site-custom-design). Words always stay readable: an ink
+// colour too close to the background is swapped for near black or near white.
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+export const designMode = (D) => (lum(D.colors.bg) < 0.25 ? "dark" : "light");
+export function designPalette(P, D) {
+  const c = D.colors, dark = designMode(D) === "dark";
+  const ink = contrast(c.ink, c.bg) >= 4.5 ? c.ink : dark ? "#F5F5F3" : "#111214";
+  const surface = c.surface || (dark ? mix(c.bg, "#FFFFFF", 0.06) : mix(c.bg, "#FFFFFF", 0.6));
+  const muted = c.muted && contrast(c.muted, c.bg) >= 3 ? c.muted : mix(ink, c.bg, 0.38);
+  const [r, g, b] = hexRgb(ink);
+  return { ...P, bg: c.bg, bg2: surface, card: surface, ink, mute: muted, line: `rgba(${r},${g},${b},.12)`, accent: c.accent, onAccent: onColor(c.accent),
+    accent2: c.accent2 || c.accent, accent3: c.accent2 || c.accent, dark, mode: dark ? "dark" : "light", deep: dark ? surface : ink };
+}
 // Each design in light and in dark. The light and dark of one design keep its type, shapes and layout; only the
 // colours turn over.
 const SURFACES = {
@@ -375,10 +389,13 @@ const typeOf = (theme, cl) => {
 // design yet, so an ads-only client's landing page keeps its own look.
 // `mode` ("light" | "dark") asks for the same design in that mode: the landing page's own light/dark choice (KB
 // landing-light-dark). Absent, it is the website's own mode, exactly as before.
-export function siteBrandKit(cl, mode) {
+export function siteBrandKit(cl0, mode) {
+  // A custom look's colours and typefaces go to the landing page too: one business, one look (KB site-custom-design).
+  const D = designOf(cl0);
+  const cl = D ? designedClient(cl0, D) : cl0;
   const w = (cl && cl.website) || {};
   if (!SITE_THEMES[w.theme]) return null;
-  const theme = w.theme, P = palette(theme, cl, null, mode === "light" || mode === "dark" ? mode : undefined), T = typeOf(theme, cl);
+  const theme = w.theme, P = D ? designPalette(palette(theme, cl, null, designMode(D)), D) : palette(theme, cl, null, mode === "light" || mode === "dark" ? mode : undefined), T = { ...typeOf(theme, cl), ...(D ? { r: `${D.radius}px` } : {}) };
   return { theme, dark: P.dark, bg: P.bg, bg2: P.bg2, ink: P.ink, mute: P.mute, line: P.line, accent: P.accent, onAccent: P.onAccent,
     fontHref: FONTS[theme], fontHrefs: T.fontHrefs, display: T.display, body: T.body, radius: T.r, second: P.accent2, accent3: P.accent3 };
 }
@@ -1742,8 +1759,12 @@ export function siteMissing(cl, opts = {}) {
   return out;
 }
 
-export function renderSite(cl, pageId = "home", opts = {}) {
-  const theme = themeOf(cl, opts.theme);
+export function renderSite(cl0, pageId = "home", opts = {}) {
+  // A custom look designed with the AI (KB site-custom-design): the page is drawn from its base structure, in its own
+  // colours and typefaces, with its own stylesheet on top. A preview asking for a template shows that template.
+  const D = designOf(cl0, opts.theme);
+  const cl = D ? designedClient(cl0, D) : cl0;
+  const theme = themeOf(cl, D ? undefined : opts.theme);
   const pages = pagesFor(cl);
   const pg = pages.find((p) => p.id === pageId) || pages[0];
   const page = pg.id;
@@ -1751,9 +1772,9 @@ export function renderSite(cl, pageId = "home", opts = {}) {
   const base = String(opts.base || "").replace(/\/+$/, "");
   if (!/^https:\/\//.test(base)) throw new Error("renderSite needs an absolute https base");
   const M = motionRecipe(cl, theme);
-  const mode = modeOf(cl, theme, opts.mode);
-  const P = palette(theme, cl, M.gl, mode);
-  const alt = theme === "aurora" ? null : palette(theme, cl, M.gl, mode === "dark" ? "light" : "dark");
+  const mode = D ? designMode(D) : modeOf(cl, theme, opts.mode);
+  const P = D ? designPalette(palette(theme, cl, M.gl, mode), D) : palette(theme, cl, M.gl, mode);
+  const alt = D || theme === "aurora" ? null : palette(theme, cl, M.gl, mode === "dark" ? "light" : "dark");
   const C = siteContent(cl);
   // How this business takes customers decides where every main button goes (ctaBtn).
   C.intake = intakeOf(cl);
@@ -1793,7 +1814,7 @@ export function renderSite(cl, pageId = "home", opts = {}) {
 <meta name="theme-color" content="${P.bg}">${opts.noindex ? '<meta name="robots" content="noindex">' : ""}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTS[theme]}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="${FONTS[theme]}"></noscript>
 ${fontLinks(typeOf(theme, cl).fontHrefs)}${typeOf(theme, cl).fontFaces ? `<style>${typeOf(theme, cl).fontFaces}</style>` : ""}
-<style>${css(theme, P, cl, alt)}${IOS_NO_ZOOM}</style><style>${HPH_CSS}${WG_CSS}${SVM_CSS}${PHONE_CSS}${C.bookOn ? BOOK_CSS : ""}${X.css}${ba.length && page === "home" ? `.ba-sec{--ba-r:var(--r);--ba-mute:var(--mute)}${BEFORE_AFTER_CSS}` : ""}</style><script type="application/ld+json">${jsonLd(cl, C, base)}</script>${post ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: clean(post.title, 110), datePublished: post.publishAt, author: { "@type": "Organization", name: C.name }, mainEntityOfPage: canonical }).replace(/</g, "\\u003c")}</script>` : ""}</head>
+<style>${css(theme, P, cl, alt)}${IOS_NO_ZOOM}</style><style>${HPH_CSS}${WG_CSS}${SVM_CSS}${PHONE_CSS}${C.bookOn ? BOOK_CSS : ""}${X.css}${ba.length && page === "home" ? `.ba-sec{--ba-r:var(--r);--ba-mute:var(--mute)}${BEFORE_AFTER_CSS}` : ""}</style>${D ? `<style>:root{--r:${D.radius}px}${String(D.css || "").replace(/</g, "")}\n${DESIGN_GUARD}</style>` : ""}<script type="application/ld+json">${jsonLd(cl, C, base)}</script>${post ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: clean(post.title, 110), datePublished: post.publishAt, author: { "@type": "Organization", name: C.name }, mainEntityOfPage: canonical }).replace(/</g, "\\u003c")}</script>` : ""}</head>
 <body data-theme="${theme}" data-page="${page}" data-in="${M.entrance}" data-rv="${M.reveal}" data-tx="${M.transition}">
 ${header(cl, base, page, C, pages)}
 <main>${body}</main>

@@ -53,7 +53,7 @@ ok("hiding the section takes it off the page", !/class="wg /.test(hidden));
 // 3. The Website tab.
 ok("🔴 the website editor has a Reviews tab", /tab\("reviews","Reviews"\)/.test(UI) && /\+ Add a review/.test(UI));
 ok("🔴 and a photo gallery picker (pick, order, remove, back to automatic)", /Photo gallery on the home page/.test(UI) && /Pick them myself/.test(UI) && /Show all of them automatically again/.test(UI));
-ok("saving writes the gallery and (only when changed) the reviews", /galleryPick:draft\.galleryPick,galleryTitle:/.test(UI) && /\.\.\.revPatch\(\),history:/.test(UI) && /if\(JSON\.stringify\(draft\.reviews\)===JSON\.stringify\(base\)\) return \{\};/.test(UI));
+ok("saving writes the gallery and (only when changed) the reviews", /galleryPick:draft\.galleryPick,galleryTitle:/.test(UI) && /\.\.\.revPatch\(\),(\.\.\.\(draft\.design\?\{design:draft\.design\}:\{\}\),)?history:/.test(UI) && /if\(JSON\.stringify\(draft\.reviews\)===JSON\.stringify\(base\)\) return \{\};/.test(UI));
 ok("undo puts the gallery, reviews and hidden photos back too", /"reviews" in h\?\{reviews:h\.reviews,reviewsHidden:h\.reviewsHidden\|\|\[\]\}/.test(UI) && /"photoOff" in h\?\{photoOff:h\.photoOff\}/.test(UI));
 ok("🔴 an AI edit never wipes the gallery or reviews from the draft", /setDraft\(d=>\(\{\.\.\.d,\.\.\.job\.draft\}\)\)/.test(UI));
 

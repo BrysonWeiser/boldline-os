@@ -72,7 +72,8 @@ export function viewFor(website, query) {
   const previewing = !!key && !!w.previewKey && key === String(w.previewKey);
   if (!w.published && !previewing) return { show: false };
   const t = String(query.get("theme") || "");
-  return { show: true, previewing, theme: previewing && THEME_IDS.includes(t) ? t : undefined };
+  // "custom" previews the look designed with the AI (KB site-custom-design), even while the live site uses a template.
+  return { show: true, previewing, theme: previewing && (THEME_IDS.includes(t) || t === "custom") ? t : undefined };
 }
 
 export const gateView = (view, cl) => (view.show && !view.previewing && publishLock(cl) ? { show: false } : view);
