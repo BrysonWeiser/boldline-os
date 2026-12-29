@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 303 task-keyed entries under `knowledge/`. They surface automatically via the
+> 304 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**303 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**304 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -138,6 +138,9 @@
 
 ## Brand
 
+- **[before-after-upload](../knowledge/before-after-upload.md)** &mdash; &#9989; verified &middot; 2026-12-29  
+  2026-12-29. Bryson - "make it so i can upload a file with before and after images". Brand kit card > Before and after > "Upload a file of before and afters" takes a .zip, many photos at once, or one side-by-side / top-and-bottom picture. The OS pairs them (same name apart from before/after, Before/After folders, else in order; a lone picture is cut in half), shows every pair with Swap / Leave this one out / caption, and uploads nothing until "Add N pairs". Max 6 pairs on a page; every skipped file says why. Earlier the same day he said he couldn't add before/afters on mobile, then "nevermind"; the new flow was driven at 390/768/1280/1600 with no sideways scroll.  
+  <sub>*task:* add before-and-after pairs from one file (zip, many photos, or a side-by-side picture) in the Brand kit &nbsp;|&nbsp; *keywords:* before and after, before after, upload file, zip, side by side, collage, split, pairs, Brand kit, baPairFiles, baSplitImage, readBaFile</sub>
 - **[logo-roles](../knowledge/logo-roles.md)** &mdash; &#9989; verified &middot; 2026-12-29  
   2026-12-29. Bryson - "in assets i need a way to select primary logo and secondary logo ... a big logo that says the full name and everything and then also other logos that are just the icon". Every logo in Assets (Client Media) now has Main logo / Icon / Other. Main = website + landing headers, pay page, full logo in emails (brandLogo). Icon = browser tab icon on the website AND landing page (new) + top of customer emails (brand.iconUrl, same as KB email-logo-icon). Other = kept, used nowhere automatically. A square logo uploaded next to a wide main logo becomes the icon instead of replacing the main one. Same day - "Meet the doctor" showed for Covet Detailing because "vet" matched "Covet"; fixed (sePeopleWord).  
   <sub>*task:* tell the main logo (full name) from the icon logo and other logos, pick each in Assets, and use each in the right place &nbsp;|&nbsp; *keywords:* main logo, primary logo, secondary logo, icon logo, logo icon, favicon, browser tab icon, other logos, logo role, Assets, applyLogoRole, logoRoleOf, iconUrl, brandLogo, Meet the doctor, Meet the owner, sePeopleWord</sub>
