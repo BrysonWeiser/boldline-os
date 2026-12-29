@@ -11151,12 +11151,25 @@ const osThumb = (url, w = 240) => { const u = String(url || ""), mark = "/storag
   return i < 0 || /\.(svg|gif)(\?|$)/i.test(u) ? u : u.slice(0, i) + "/storage/v1/render/image/public/" + u.slice(i + mark.length) + `?width=${w}&height=${w}&resize=contain&quality=70`; };
 // What a photo shows (KB photo-subjects); mirrors PHOTO_SUBJECTS in netlify/lib/media-roles.mjs.
 const OS_PHOTO_SUBJECTS = [["results","Results or their work"],["team","Owner and team"],["customers","Customers and clients"],["place","Building, office or tools"]];
+// Take the server's word on the logo (brandLogo, brand, and the landing page's own logo field) so the next whole-record
+// save from this screen can't put an old logo back (KB media-image-use, logo-roles).
+const osTakeLogo = (cl, d) => { const next = { ...cl, ...(d.mediaLibrary ? { mediaLibrary: d.mediaLibrary } : {}), ...(d.brand ? { brand: d.brand } : {}) };
+  if (d.brand) { if (d.brandLogo) next.brandLogo = d.brandLogo; else delete next.brandLogo; }
+  if (d.brand && next.landingPage && next.landingPage.logo !== undefined) next.landingPage = { ...next.landingPage, logo: d.landingLogo || "" };
+  return next; };
+// The logo the website and landing page show right now (logoSourceOf's order, before the cleaned copy).
+const osShownLogo = (cl) => { const h = (u) => (/^https:\/\//.test(String(u || "")) ? String(u) : ""); const c = cl || {};
+  const lib = (c.mediaLibrary || []).filter((m) => m && m.url && (m.category === "logo" || (m.category === "photo" && m.both)));
+  const icon = h((c.brand || {}).iconUrl);
+  return h((c.landingPage || {}).logo) || h(c.brandLogo) || h((lib.find((m) => m.url !== icon) || lib[0] || {}).url) || h((c.brand || {}).logoUrl) || h((c.siteBrand || {}).logo); };
 // Which logo this is (mirrors logoRoleOf in netlify/lib/media-roles.mjs, KB logo-roles): main, icon or other.
 const osIsLogo = (m) => !!m && m.url && (m.category==="logo" || (m.category==="photo" && !!m.both));
 const osLogoRole = (cl, m) => {
   if (!osIsLogo(m)) return "";
   const icon = /^https:\/\//i.test(String(((cl&&cl.brand)||{}).iconUrl||"")) ? cl.brand.iconUrl : "";
   if (icon && m.url === icon) return "icon";
+  const shown = String(((cl&&cl.landingPage)||{}).logo || (cl&&cl.brandLogo) || "");
+  if (shown && ((cl&&cl.mediaLibrary)||[]).some(x=>osIsLogo(x)&&x.url===shown)) return m.url===shown?"main":"other";
   const logos = ((cl&&cl.mediaLibrary)||[]).filter(osIsLogo);
   const main = logos.find(x=>cl.brandLogo&&x.url===cl.brandLogo) || logos.find(x=>x.url!==icon) || logos[0];
   return main && main.url === m.url ? "main" : "other";
@@ -11175,7 +11188,8 @@ const bkUpload = async (client, file0, category, { confirm = true, subject = "",
   const conf = await fetch(`/.netlify/functions/media?action=confirm&token=${tok}`, { method:"POST", headers:{ "Content-Type":"application/json" },
     body: JSON.stringify({ path: sign.path, category, label: file.name || category, ...(subject && category === "photo" ? { subject } : {}), ...(role && category === "logo" ? { role } : {}), ...(w ? { w, h } : {}) }) }).then((r) => r.json()).catch(() => ({}));
   if (!conf || !conf.ok) throw new Error((conf && conf.error) || "It uploaded but could not be saved.");
-  return { path: sign.path, mediaLibrary: conf.mediaLibrary, url: ((conf.mediaLibrary || []).find((m) => m.path === sign.path) || {}).url || "" };
+  return { path: sign.path, mediaLibrary: conf.mediaLibrary, url: ((conf.mediaLibrary || []).find((m) => m.path === sign.path) || {}).url || "",
+    ...(conf.brand ? { brandLogo: conf.brandLogo || "", brand: conf.brand, landingLogo: conf.landingLogo || "" } : {}) };
 };
 // ─── THE WHOLE BRAND FROM ONE FILE (Bryson, 2026-12-22: "I also want a way to quickly upload images fonts etc. from one
 // big file"). A .zip of their brand folder, a folder dropped in, or a pile of files picked at once is opened in the
@@ -17180,9 +17194,7 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
       const r = await fetch(`/.netlify/functions/media?action=use&token=${encodeURIComponent(client.portalToken)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:m.path,use,...(subject!==undefined?{subject}:{})})});
       const d = await r.json().catch(()=>({}));
       if(!r.ok||!d.ok) throw new Error(d.error||"That did not save. Try again.");
-      const next = {...client, mediaLibrary:d.mediaLibrary||[], brand:d.brand||{}};
-      if(d.brandLogo) next.brandLogo = d.brandLogo; else delete next.brandLogo;
-      onUpdate(next);
+      onUpdate(osTakeLogo(client,{...d,mediaLibrary:d.mediaLibrary||[],brand:d.brand||{}}));
       setMediaBusy(null);
     } catch (err) {
       setMediaBusy(null); setMediaErr(err.message||"That did not save. Try again.");
@@ -17195,11 +17207,15 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
       const r = await fetch(`/.netlify/functions/media?action=logo-role&token=${encodeURIComponent(client.portalToken)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:m.path,role})});
       const d = await r.json().catch(()=>({}));
       if(!r.ok||!d.ok) throw new Error(d.error||"That did not save. Try again.");
-      const next = {...client, mediaLibrary:d.mediaLibrary||[], brand:d.brand||{}};
-      if(d.brandLogo) next.brandLogo = d.brandLogo; else delete next.brandLogo;
-      onUpdate(next); setMediaBusy(null);
+      onUpdate(osTakeLogo(client,{...d,mediaLibrary:d.mediaLibrary||[],brand:d.brand||{}})); setMediaBusy(null);
     } catch (err) { setMediaBusy(null); setMediaErr(err.message||"That did not save. Try again."); }
   };
+  // Upload a new main logo or icon straight into its slot (KB logo-roles).
+  const [logoPick,setLogoPick] = useState("");
+  const uploadLogoRole = async (file, role) => { if(!file) return; setMediaBusy("logo-"+role); setMediaErr(null);
+    try { const r = await bkUpload(client, file, "logo", { role }); onUpdate(osTakeLogo(client, r)); setLogoPick(""); }
+    catch (err) { setMediaErr(err.message||"That did not upload. Try again."); }
+    setMediaBusy(null); };
   const handleDeleteMedia = async (m) => {
     if(!window.confirm(`Delete "${m.label}" from ${client.name}'s media library? The file is removed for good — the client loses it too.`)) return;
     setMediaBusy(m.path); setMediaErr(null);
@@ -17207,9 +17223,7 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
       const r = await fetch(`/.netlify/functions/media?action=delete&token=${encodeURIComponent(client.portalToken)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:m.path})});
       const d = await r.json();
       if(!r.ok||!d.ok) throw new Error(d.error||"Delete failed");
-      const next = {...client, mediaLibrary:d.mediaLibrary||[], ...(d.brand?{brand:d.brand}:{})};
-      if(d.brandLogo) next.brandLogo = d.brandLogo; else if(d.brand) delete next.brandLogo;
-      onUpdate(next);
+      onUpdate(osTakeLogo(client,{...d,mediaLibrary:d.mediaLibrary||[]}));
       setMediaBusy(null);
     } catch (err) {
       setMediaBusy(null); setMediaErr(err.message||"Delete failed");
@@ -17606,6 +17620,41 @@ function ClientHub({client,onUpdate,onDelete,onBack,isDesktop,onOpenCampaign}) {
               <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:9}}>
                 <Label><span id="client-media-card"/>{client.internal?"Media":"Client Media"} ({(client.mediaLibrary||[]).length})</Label>
               </div>
+              {/* 🔴 MAIN LOGO AND ICON, ONE PLACE (Bryson, 2026-12-29: "under assets it doesnt let me change the main logo, icons").
+                  Each slot shows what the pages use right now, with Upload and Choose from Assets (any picture, photos too). */}
+              {(()=>{ const imgs=(client.mediaLibrary||[]).filter(m=>m&&m.url&&m.path&&(m.category==="logo"||m.category==="photo"));
+                const slots=[["main","Main logo","The full logo with your name. Website and landing page headers, and emails set to the full logo.",osShownLogo(client)],
+                  ["icon","Icon","The small logo. The browser tab on the website and landing page, and the top of emails.",String((client.brand||{}).iconUrl||"")]];
+                return (<div style={{marginBottom:12}}>
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:8}}>
+                    {slots.map(([role,l,help,cur])=>(
+                      <div key={role} style={{padding:10,borderRadius:10,border:`1px solid ${C.border}`,display:"flex",gap:10,alignItems:"center"}}>
+                        <div style={{width:role==="icon"?56:96,height:56,flexShrink:0,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",
+                          background:"repeating-conic-gradient(rgba(255,255,255,.06) 0% 25%,transparent 0% 50%) 50%/12px 12px",border:`1px solid ${C.border}`}}>
+                          {cur?<img src={cur} alt={l} style={{maxWidth:"100%",maxHeight:"100%",objectFit:"contain"}}/>:<span style={{fontSize:10,color:C.textMuted}}>None yet</span>}</div>
+                        <div style={{minWidth:0,flex:1}}>
+                          <div style={{fontSize:12.5,fontWeight:800,color:C.text}}>{l}</div>
+                          <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.45,margin:"2px 0 6px"}}>{help}</div>
+                          <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+                            <label style={{padding:"4px 9px",fontSize:10.5,fontWeight:700,borderRadius:6,border:`1px solid ${C.gold}`,color:C.gold,cursor:mediaBusy?"default":"pointer",opacity:mediaBusy&&mediaBusy!=="logo-"+role?.5:1}}>
+                              {mediaBusy==="logo-"+role?"Uploading...":"Upload"}
+                              <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" disabled={!!mediaBusy} onChange={e=>{ const f=e.target.files[0]; e.target.value=""; uploadLogoRole(f,role); }} style={{display:"none"}}/></label>
+                            {imgs.length>0&&<button onClick={()=>setLogoPick(logoPick===role?"":role)} aria-expanded={logoPick===role} style={{padding:"4px 9px",fontSize:10.5,fontWeight:700,borderRadius:6,border:`1px solid ${C.border}`,background:"transparent",color:C.textDim,cursor:"pointer"}}>{logoPick===role?"Close":"Choose from Assets"}</button>}
+                          </div>
+                        </div>
+                      </div>))}
+                  </div>
+                  {logoPick&&<div style={{marginTop:8,padding:8,borderRadius:10,border:`1px dashed ${C.border}`}}>
+                    <div style={{fontSize:10.5,color:C.textMuted,marginBottom:6}}>Tap the picture to use as your {logoPick==="icon"?"icon":"main logo"}.</div>
+                    <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                      {imgs.map(m=>{ const on=osLogoRole(client,m)===logoPick; return (
+                        <button key={m.path} onClick={()=>{ if(!on){ handleLogoRole(m,logoPick); setLogoPick(""); } }} disabled={!!mediaBusy} aria-label={`Use ${m.label||"this picture"}`} aria-pressed={on}
+                          style={{width:72,height:56,padding:3,borderRadius:8,border:`2px solid ${on?C.green:C.border}`,cursor:on?"default":"pointer",
+                            background:"repeating-conic-gradient(rgba(255,255,255,.06) 0% 25%,transparent 0% 50%) 50%/10px 10px"}}>
+                          <img src={(typeof osThumb==="function"?osThumb(m.url,160):m.url)} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"contain"}}/></button>); })}
+                    </div>
+                  </div>}
+                </div>); })()}
               {(client.mediaLibrary||[]).length===0 ? (
                 <div style={{fontSize:11,color:C.textMuted,lineHeight:1.6}}>{isHouse(client)?"No media uploaded yet. Your /get-started landing page already uses your site's branding; upload photos or video here if you want them on hand for ad creatives.":`Nothing uploaded yet — ${client.name} adds photos, logo, and video from the My Info tab of their portal. Files will show up here.`}</div>
               ) : (

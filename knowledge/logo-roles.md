@@ -4,7 +4,7 @@ topic: Brand
 task: tell the main logo (full name) from the icon logo and other logos, pick each in Assets, and use each in the right place
 keywords: [main logo, primary logo, secondary logo, icon logo, logo icon, favicon, browser tab icon, other logos, logo role, Assets, applyLogoRole, logoRoleOf, iconUrl, brandLogo, Meet the doctor, Meet the owner, sePeopleWord]
 status: verified
-summary: 2026-12-29. Bryson - "in assets i need a way to select primary logo and secondary logo ... a big logo that says the full name and everything and then also other logos that are just the icon". Every logo in Assets (Client Media) now has Main logo / Icon / Other. Main = website + landing headers, pay page, full logo in emails (brandLogo). Icon = browser tab icon on the website AND landing page (new) + top of customer emails (brand.iconUrl, same as KB email-logo-icon). Other = kept, used nowhere automatically. A square logo uploaded next to a wide main logo becomes the icon instead of replacing the main one. Same day - "Meet the doctor" showed for Covet Detailing because "vet" matched "Covet"; fixed (sePeopleWord).
+summary: 2026-12-29 (later): "under assets it doesnt let me change the main logo, icons" - the landing page's own logo field (often copied from the old website) won over every Assets choice; now choosing a main logo moves it too, and Assets has a Logos panel at the top (Main logo + Icon slots showing what the pages really show, Upload, Choose from Assets incl. pictures filed as photos). 2026-12-29. Bryson - "in assets i need a way to select primary logo and secondary logo ... a big logo that says the full name and everything and then also other logos that are just the icon". Every logo in Assets (Client Media) now has Main logo / Icon / Other. Main = website + landing headers, pay page, full logo in emails (brandLogo). Icon = browser tab icon on the website AND landing page (new) + top of customer emails (brand.iconUrl, same as KB email-logo-icon). Other = kept, used nowhere automatically. A square logo uploaded next to a wide main logo becomes the icon instead of replacing the main one. Same day - "Meet the doctor" showed for Covet Detailing because "vet" matched "Covet"; fixed (sePeopleWord).
 verified: 2026-12-29
 ---
 
@@ -35,3 +35,14 @@ verified: 2026-12-29
 
 ## Tests
 - `tests/verify-logo-roles.mjs` (30).
+
+## Later 2026-12-29: "it doesnt let me change the main logo, icons"
+- Cause: `logoSourceOf` reads `landingPage.logo` FIRST (both page types), so a logo set there (scraped from the old site)
+  beat brandLogo and every Main logo press did nothing visible. Also the email icon (uploaded with confirm:false) and a
+  logo filed as a photo had no tile to press.
+- Fix: `pointLogoAt` (exported) also moves `landingPage.logo` when it is set; `dropLogo` clears it when that logo goes;
+  `applyLogoRole` accepts a picture filed as a photo (turns it into a logo); `logoRoleOf`/`osLogoRole` label Main by the
+  logo the pages show. media.mjs answers `landingLogo`; OS `osTakeLogo(client,d)` merges brandLogo/brand/landingPage.logo
+  in every handler (use, logo-role, delete, slot upload). bkUpload returns the logo fields.
+- OS: Logos panel at the top of the Assets media card (`osShownLogo`, `uploadLogoRole`, `logoPick`), shown even with an
+  empty library. Driven in the real OS at 390 and 1400.
