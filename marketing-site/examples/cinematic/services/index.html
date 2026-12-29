@@ -324,7 +324,7 @@ html.mo [data-tilt]{transition:transform .8s var(--ease)}
   html.mo .cn-sc.act>*{opacity:1;transform:none}
   html.mo .cn-sc.act>:nth-child(2){transition-delay:.06s}html.mo .cn-sc.act>:nth-child(3){transition-delay:.12s}html.mo .cn-sc.act>:nth-child(4){transition-delay:.18s}
   /* The business name sits over the photo half until the header turns solid. */
-  body[data-theme=cinematic] .hd:not(.solid) .brand{color:#fff;text-shadow:0 1px 14px rgba(0,0,0,.35)}
+  body[data-theme=cinematic]:not([data-own]) .hd:not(.solid) .brand{color:#fff;text-shadow:0 1px 14px rgba(0,0,0,.35)}
   /* The menu can reach across onto the photo half on a narrower screen, so it sits in a frosted pill that reads on either. */
   body[data-theme=cinematic] .hd:not(.solid) .nav{background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;padding:11px 20px}
 }

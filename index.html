@@ -13844,9 +13844,9 @@ function ClientApprovalsCard({client,onUpdate}) {
 // send from an about: document, and every link inside it only posts a message asking this screen to
 // switch tabs. Listed in tests/verify-preview-safety.mjs as "Website preview".
 const SITE_PAGE_TABS=[["home","Home"],["services","Services"],["about","About"],["reviews","Reviews"],["contact","Contact"]];
-// The preview tabs for this client: the five, plus extra pages that have been written, plus the blog.
-// Ids match netlify/lib/site-render.mjs `pagesFor` ("x-<slug>", "blog").
-const siteTabsFor=(cl)=>SITE_PAGE_TABS.concat(((cl.website&&cl.website.extraPages)||[]).filter(p=>p&&p.slug&&p.content).map(p=>["x-"+p.slug,p.title]),wdTerms(cl).blog||(cl.internal&&cl.website&&cl.website.blogOn)?[["blog","Blog"]]:[]);
+// The preview tabs for this client: the five, plus extra pages that have been written, plus the blog, plus the Book page
+// while online booking is on. Ids match netlify/lib/site-render.mjs `pagesFor` ("x-<slug>", "blog", "book").
+const siteTabsFor=(cl)=>SITE_PAGE_TABS.concat(((cl.website&&cl.website.extraPages)||[]).filter(p=>p&&p.slug&&p.content).map(p=>["x-"+p.slug,p.title]),wdTerms(cl).blog||(cl.internal&&cl.website&&cl.website.blogOn)?[["blog","Blog"]]:[],bookingOnOS(cl)?[["book","Book"]]:[]);
 const siteSlug=(s)=>String(s||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48);
 const SITE_RESERVED=["","home","services","about","reviews","contact","blog","site"];
 
@@ -14852,46 +14852,86 @@ const seSet=(o,path,v)=>{ const [a,b]=path.split("."); return {...o,[a]:{...(o[a
 
 // The AI website editor's chat (server: netlify/functions/site-ai-background.mjs, rules in netlify/lib/site-ai.mjs).
 // Its changes land in the editor's DRAFT and the preview; Save is still his. The conversation is kept on this
-// device only, so he can pick it back up after a refresh.
-const SITE_AI_DESIGN_ASK="Design a fully custom look for my website. Make it fit my business and my brand, look like nothing else out there, and use the sites I like as inspiration if I've added any.";
+// device only, so he can pick it back up after a refresh. 🔴 2026-12-29 (Bryson: "the ai honestly sucks ... its using the
+// templates"): it builds whole pages of its own now, so an answer can take minutes. A build still running when he
+// refreshes or leaves is picked back up (its id stays on this device until the answer arrives). KB site-custom-build.
+const SITE_AI_DESIGN_ASK="Build my website from scratch, fully custom, not one of the templates. Start with the look and the home page. Use the websites and booking pages I like as the direction, my own photos, and everything you know about the business, including the packages and add-ons.";
+const SITE_AI_WAIT=15*60*1000;   // the server gives up at 14 minutes and always leaves an answer or an error
+// The draft and the conversation go packed (gzip): a background function takes at most 256 KB, and a site the AI built
+// is bigger than that as plain text. A browser without CompressionStream sends it as it is.
+const siteAiPack=async(obj)=>{ try{ if(typeof CompressionStream==="undefined") return {raw:obj};
+  const buf=await new Response(new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+  const u8=new Uint8Array(buf); let bin=""; for(let i=0;i<u8.length;i+=0x8000) bin+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));
+  return {gz:btoa(bin)}; }catch(e){ return {raw:obj}; } };
+// The undo list kept on the website record: the last 15 saves, fewer when they are big (pages the AI built ride along in
+// each one, and the whole record loads with the OS), but never fewer than the last 3.
+const seHistory=(snap,list)=>{ const out=[snap,...(Array.isArray(list)?list:[])].slice(0,15);
+  while(out.length>3&&JSON.stringify(out).length>1500000) out.pop(); return out; };
+// What it said plus what it changed, so in the next message it remembers what it already built.
+const siteAiTurn=(m)=>({role:m.role,text:m.role==="assistant"&&m.done&&m.done.length?`${m.text}\n\nChanges I made: ${m.done.join(". ")}.`:m.text});
 function SiteAIChat({client,draft,setDraft,start,onStarted}){
-  const store="bl-siteai-"+client.id;
+  const store="bl-siteai-"+client.id, jobKey="bl-siteai-job-"+client.id;
   const [msgs,setMsgs]=useState(()=>{ try{ return JSON.parse(localStorage.getItem(store)||"[]").slice(-30); }catch(e){ return []; } });
   const [text,setText]=useState("");
   const [busy,setBusy]=useState(false);
+  const [since,setSince]=useState(0);
+  const [,setTick]=useState(0);
+  const alive=useRef(true);
+  useEffect(()=>()=>{ alive.current=false; },[]);
+  useEffect(()=>{ if(!busy) return; const t=setInterval(()=>setTick(x=>x+1),5000); return ()=>clearInterval(t); },[busy]);
   const endRef=useRef(null);
   useEffect(()=>{ try{ localStorage.setItem(store,JSON.stringify(msgs.slice(-30))); }catch(e){} try{ endRef.current&&endRef.current.scrollIntoView({block:"nearest"}); }catch(e){} },[msgs]); // eslint-disable-line
+  const headers=async()=>{ const { data:{ session } }=await supabaseClient.auth.getSession(); return {"Content-Type":"application/json",Authorization:"Bearer "+((session&&session.access_token)||"")}; };
+  // Waits for the answer to one question. Returns false if he left the screen (the build carries on and is picked up
+  // when he comes back).
+  const wait=async(jobId,started)=>{
+    do{
+      if(!alive.current) return false;
+      const p=await fetch("/.netlify/functions/site-ai-poll",{method:"POST",headers:await headers(),body:JSON.stringify({clientId:client.id,jobId})}).catch(()=>null);
+      const d=p?await p.json().catch(()=>({})):{}; const job=d&&d.job;
+      if(!alive.current) return false;
+      if(job&&job.status==="done"){
+        // Merged, so what the AI does not touch (the photo gallery, the reviews) stays as it was in the draft.
+        if(job.draft) setDraft(d=>({...d,...job.draft}));
+        setMsgs(m=>[...m,{role:"assistant",text:job.reply,suggestions:job.suggestions||[],done:job.done||[],skipped:job.skipped||[]}]); return true;
+      }
+      if(job&&job.status==="error") throw new Error(job.error);
+      await new Promise(res=>setTimeout(res,4000));
+    }while(Date.now()-started<SITE_AI_WAIT);
+    throw new Error("That took too long. Ask for one page at a time, starting with the home page.");
+  };
+  const finish=async(job,started)=>{ let left=false;
+    try{ left=(await wait(job,started))===false; }catch(e){ if(alive.current) setMsgs(m=>[...m,{role:"assistant",text:e.message||"Something went wrong.",error:true}]); }
+    if(left) return;
+    try{ localStorage.removeItem(jobKey); }catch(e){} setBusy(false); };
   const send=async(t0)=>{
     const t=String(t0||text).trim(); if(!t||busy) return;
     const next=[...msgs,{role:"user",text:t}]; setMsgs(next); setText(""); setBusy(true);
+    const started=Date.now(); setSince(started);
     try{
-      const { data:{ session } }=await supabaseClient.auth.getSession(); const token=(session&&session.access_token)||"";
       const jobId=`ai-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
-      const r=await fetch("/.netlify/functions/site-ai-background",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
-        body:JSON.stringify({clientId:client.id,jobId,draft,messages:next.map(m=>({role:m.role,text:m.text}))})});
+      const packed=await siteAiPack({draft,messages:next.filter(m=>!m.error).map(siteAiTurn)});
+      const r=await fetch("/.netlify/functions/site-ai-background",{method:"POST",headers:await headers(),
+        body:JSON.stringify(packed.gz?{clientId:client.id,jobId,gz:packed.gz}:{clientId:client.id,jobId,...packed.raw})});
       if(r.status!==202&&!r.ok){ const d=await r.json().catch(()=>({})); throw new Error(d.error||"Couldn't reach the AI."); }
-      const started=Date.now(); await new Promise(res=>setTimeout(res,4000));
-      while(Date.now()-started<240000){
-        const p=await fetch("/.netlify/functions/site-ai-poll",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({clientId:client.id,jobId})});
-        const d=await p.json().catch(()=>({})); const job=d&&d.job;
-        if(job&&job.status==="done"){
-          // Merged, so what the AI does not touch (the photo gallery, the reviews) stays as it was in the draft.
-          if(job.draft) setDraft(d=>({...d,...job.draft}));
-          setMsgs(m=>[...m,{role:"assistant",text:job.reply,suggestions:job.suggestions||[],done:job.done||[],skipped:job.skipped||[]}]); setBusy(false); return;
-        }
-        if(job&&job.status==="error") throw new Error(job.error);
-        await new Promise(res=>setTimeout(res,3000));
-      }
-      throw new Error("That took too long. Try again.");
+      try{ localStorage.setItem(jobKey,JSON.stringify({jobId,started})); }catch(e){}
+      await new Promise(res=>setTimeout(res,4000));
+      await finish(jobId,started); return;
     }catch(e){ setMsgs(m=>[...m,{role:"assistant",text:e.message||"Something went wrong.",error:true}]); }
     setBusy(false);
   };
+  // A build that was still running when he refreshed or left: pick its answer up (it waits on the record for an hour).
+  useEffect(()=>{ let j=null; try{ j=JSON.parse(localStorage.getItem(jobKey)||"null"); }catch(e){}
+    if(j&&j.jobId&&Date.now()-Number(j.started||0)<60*60*1000){ setBusy(true); setSince(Number(j.started)); finish(j.jobId,Number(j.started)); }
+    else{ try{ localStorage.removeItem(jobKey); }catch(e){} } },[client.id]); // eslint-disable-line
   useEffect(()=>{ if(start&&!busy){ send(start); onStarted&&onStarted(); } },[start]); // eslint-disable-line
-  const starters=[draft&&draft.design?"Change the custom look":"Design me a fully custom look","What would you change to get more bookings?","Make the headline punchier","Add a prices section with our packages","Is anything on the home page hurting us?"];
+  const built=Object.keys((draft&&draft.design&&draft.design.pages)||{}).filter(k=>draft.design.pages[k]).length;
+  const starters=[built?"Build the next page":"Build my website from scratch",...((client.bookingLikes||[]).length&&bookingOnOS(client)?["Make the Book page like my booking examples"]:[]),"What would you change to get more bookings?","Is anything on the site hurting us?"];
+  const secs=busy&&since?Math.max(0,Math.round((Date.now()-since)/1000)):0, clock=`${Math.floor(secs/60)}:${String(secs%60).padStart(2,"0")}`;
   return (
     <div>
       <div style={{maxHeight:420,overflowY:"auto",display:"flex",flexDirection:"column",gap:8,padding:"2px 2px 6px"}}>
-        {msgs.length===0&&<div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.6}}>Tell it what you want in your own words, like you'd text a designer. It changes the preview, suggests ideas, and tells you straight if something's a bad idea and why. Each answer costs a few cents of AI time.</div>}
+        {msgs.length===0&&<div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.6}}>Tell it what you want in your own words, like you'd text a designer. It can build every page from scratch in a design of its own, looking at the websites and booking pages you like, your photos, and everything the OS knows about the business. It changes the preview, and Save puts it on the website. It tells you straight if something's a bad idea. A big build takes a few minutes and costs up to about a dollar of AI time; a quick question costs cents.</div>}
         {msgs.map((m,i)=>(
           <div key={i} style={{alignSelf:m.role==="user"?"flex-end":"flex-start",maxWidth:"88%",padding:"9px 12px",borderRadius:12,fontSize:12.5,lineHeight:1.55,whiteSpace:"pre-wrap",
             backgroundColor:m.role==="user"?C.goldDim:"rgba(255,255,255,.04)",border:`1px solid ${m.role==="user"?C.borderAccent:m.error?C.red+"55":C.border}`,color:m.error?C.red:C.text}}>
@@ -14900,10 +14940,10 @@ function SiteAIChat({client,draft,setDraft,start,onStarted}){
             {m.skipped&&m.skipped.length>0&&<div style={{marginTop:5,fontSize:11,color:C.amber}}>{m.skipped.map((x,j)=><div key={j}>{x}</div>)}</div>}
             {m.suggestions&&m.suggestions.length>0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:8}}>{m.suggestions.map((x,j)=><button key={j} onClick={()=>send(x)} disabled={busy} style={{padding:"6px 10px",fontSize:11,fontWeight:600,borderRadius:16,border:`1px solid ${C.borderAccent}`,backgroundColor:"transparent",color:C.gold,cursor:"pointer",textAlign:"left",fontFamily:"inherit"}}>{x}</button>)}</div>}
           </div>))}
-        {busy&&<div style={{alignSelf:"flex-start",fontSize:11.5,color:C.textMuted,padding:"6px 2px"}}>Thinking it over…</div>}
+        {busy&&<div role="status" style={{alignSelf:"flex-start",fontSize:11.5,color:C.textMuted,padding:"6px 2px",lineHeight:1.55}}>{secs<45?"Thinking it over…":secs<300?`Building it (${clock}). Whole pages take a few minutes. You can keep working; the answer lands here.`:`Still building (${clock}). A big build can take up to 10 minutes.`}</div>}
         <div ref={endRef}/>
       </div>
-      {msgs.length===0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",margin:"6px 0"}}>{starters.map(x=><button key={x} onClick={()=>send(x==="Design me a fully custom look"?SITE_AI_DESIGN_ASK:x)} disabled={busy} style={{padding:"6px 10px",fontSize:11,fontWeight:600,borderRadius:16,border:`1px solid ${C.border}`,backgroundColor:"transparent",color:C.textDim,cursor:"pointer",fontFamily:"inherit"}}>{x}</button>)}</div>}
+      {msgs.length===0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",margin:"6px 0"}}>{starters.map(x=><button key={x} onClick={()=>send(x==="Build my website from scratch"?SITE_AI_DESIGN_ASK:x)} disabled={busy} style={{padding:"6px 10px",fontSize:11,fontWeight:600,borderRadius:16,border:`1px solid ${C.border}`,backgroundColor:"transparent",color:C.textDim,cursor:"pointer",fontFamily:"inherit"}}>{x}</button>)}</div>}
       <div style={{display:"flex",gap:8,marginTop:6}}>
         <textarea value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); send(); } }} rows={2} placeholder="e.g. Move the reviews higher and add a gallery of our work" style={{...inp,flex:1,minWidth:0,resize:"vertical"}}/>
         <button onClick={()=>send()} disabled={busy||!text.trim()} style={{padding:"0 16px",fontSize:12.5,fontWeight:800,borderRadius:10,border:"none",backgroundColor:busy||!text.trim()?"rgba(255,255,255,.06)":C.gold,color:busy||!text.trim()?C.textMuted:"#0a0800",cursor:busy?"default":"pointer"}}>Send</button>
@@ -14935,6 +14975,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
   const isClient=!client.internal;
   const [draft,setDraft]=useState(()=>seDraftOf(w,client));
   const [open,setOpen]=useState(pitch?"photos":custom?"ai":"sections");
+  useEffect(()=>{ if(open==="people"||open==="reviews") setPvPage(""); },[open]);
   // "Design it with the AI" on the Pick a design box opens this chat and sends the request (KB site-custom-design).
   const [aiStart,setAiStart]=useState("");
   useEffect(()=>{ const on=(e)=>{ if(!custom||pitch) return; setOpen("ai"); setAiStart(String((e&&e.detail&&e.detail.text)||""));
@@ -15035,14 +15076,14 @@ function SiteEditorCard({client,onUpdate,pitch}){
     const snap={extraPages:w.extraPages||[],content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsHidden:w.reviewsHidden||[],photoOff:w.photoOff||[],design:w.design||null,at:new Date().toISOString()};
     const lp0=client.landingPage||{}, ppl=sePeopleClean(draft.people), pTitle=leNoDash(draft.peopleTitle||"").trim();
     const pplPatch=JSON.stringify(ppl)!==JSON.stringify(sePeopleClean(lp0.people||[]))||pTitle!==(lp0.peopleTitle||"")?{landingPage:{...lp0,people:ppl,peopleTitle:pTitle}}:{};
-    onUpdate&&onUpdate({...client,...pplPatch,website:{...w,content:keepWords?w.content:siteDeDash(draft.content),extraPages:xp,layout:draft.layout,blocks:seDeDashBlocks(draft.blocks),photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),reviewMode:draft.reviewMode,photoOff:draft.photoOff||[],...revPatch(),...(draft.design?{design:draft.design}:{}),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
+    onUpdate&&onUpdate({...client,...pplPatch,website:{...w,content:keepWords?w.content:siteDeDash(draft.content),extraPages:xp,layout:draft.layout,blocks:seDeDashBlocks(draft.blocks),photoPick:draft.photoPick,galleryPick:draft.galleryPick,galleryTitle:siteDeDash(draft.galleryTitle||"").trim(),reviewMode:draft.reviewMode,photoOff:draft.photoOff||[],...revPatch(),...(draft.design?{design:draft.design}:{}),history:seHistory(snap,w.history),editedAt:new Date().toISOString()}});
     setMsg((w.published?"✓ Saved. It's on the live site now.":"✓ Saved.")+(keepWords?" The words were blank here, so the saved ones were kept.":""));
   };
   // The words a stale draft blanked out, from the last save that still had them (or the preview they came from).
   const back=!dirty&&!pitch?seWordsBack(client):null;
   const bringBack=()=>{ if(!back) return;
     const snap={content:w.content||{},layout:w.layout||{},blocks:w.blocks||[],photoPick:w.photoPick||{},galleryPick:Array.isArray(w.galleryPick)?w.galleryPick:null,galleryTitle:w.galleryTitle||"",reviews:w.reviews,reviewsHidden:w.reviewsHidden||[],photoOff:w.photoOff||[],at:new Date().toISOString()};
-    onUpdate&&onUpdate({...client,website:{...w,content:siteDeDash(back.content),history:[snap,...(w.history||[])].slice(0,15),editedAt:new Date().toISOString()}});
+    onUpdate&&onUpdate({...client,website:{...w,content:siteDeDash(back.content),history:seHistory(snap,w.history),editedAt:new Date().toISOString()}});
     setMsg("✓ The words are back, here and on the website. Undo puts it back the way it was."); };
   const undo=()=>{ const h=(w.history||[])[0]; if(!h) return; if(!window.confirm("Put the website back the way it was before the last save?")) return;
     onUpdate&&onUpdate({...client,website:{...w,content:h.content,layout:h.layout,blocks:h.blocks,photoPick:h.photoPick,...("extraPages" in h?{extraPages:h.extraPages}:{}),...("galleryPick" in h?{galleryPick:h.galleryPick,galleryTitle:h.galleryTitle||""}:{}),...("reviews" in h?{reviews:h.reviews,reviewsHidden:h.reviewsHidden||[]}:{}),...("photoOff" in h?{photoOff:h.photoOff}:{}),...("design" in h?{design:h.design||undefined}:{}),history:(w.history||[]).slice(1)}}); setMsg("✓ Put back."); };
@@ -15096,6 +15137,10 @@ function SiteEditorCard({client,onUpdate,pitch}){
     preview.website={...preview.website,content:pc.content,stock:pc.stock||[],theme:pc.theme||"showcase",...(pc.mode?{mode:pc.mode}:{}),layout:{},blocks:[],photoPick:draft.photoPick||{}}; }
   const siteTheme=pitch?((pc&&pc.theme)||"showcase"):draft.design&&draft.design.on!==false?"custom":(w.theme||"aurora");
   previewRef.current=preview;
+  // Every page of the site (the Book page while online booking is on), marked with a dot when the AI built it from scratch.
+  const pvPages=[["","Home"],...SITE_PAGE_TABS.slice(1),...(bookingOnOS(preview)?[["book","Book"]]:[]),...(draft.extraPages||[]).map(p=>["x-"+p.slug,p.title])];
+  const built=siteTheme==="custom"&&draft.design&&draft.design.pages?draft.design.pages:{};
+  const pvShown=pvPage&&pvPages.some(p=>p[0]===pvPage)?pvPage:open==="people"?"about":open==="reviews"?"reviews":"home";
   const allOwn=(client.mediaLibrary||[]).filter(m=>m&&(m.category==="photo"||(m.category==="logo"&&m.both))&&/^https:/.test(m.url||""));
   const chkOf=(u)=>((chk&&chk.photos)||[]).find(p=>String(p.url).split("?")[0]===String(u).split("?")[0]);
   const onSite=allOwn.filter(m=>{ const c=chkOf(m.url); return c&&!c.off&&c.pages.length&&c.loads!==false; }).length;
@@ -15171,6 +15216,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
           <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:8}}>Changes show in the preview right away and go live when you press Save. Phone videos (tall) show tall; wide ones fill the width.</div>
         </div>); })()}
       {open==="sections"&&<div>
+        {siteTheme==="custom"&&draft.design&&draft.design.pages&&draft.design.pages.home&&<div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,padding:"9px 11px",borderRadius:10,border:`1px solid ${C.borderAccent}`,marginBottom:8}}>The AI built your home page from scratch, so these sections don't change it. To change the home page, tell the AI what you want. These still work on any template.</div>}
         {lay.map((x,i)=>{ const b=x.key.startsWith("b:")?blockFor(x.key):null; const name=b?`${SE_BLOCKS[b.type]}${b.heading?`: ${b.heading}`:""}`:(SE_SECTIONS.find(s=>s[0]===x.key)||[0,x.key])[1];
           return (<div key={x.key} style={{padding:"8px 10px",borderRadius:10,border:`1px solid ${b?C.borderAccent:C.border}`,marginBottom:6,opacity:x.hidden?.55:1}}>
             <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
@@ -15338,19 +15384,25 @@ function SiteEditorCard({client,onUpdate,pitch}){
         {!pitch&&(w.history||[]).length>0&&!dirty&&<button onClick={undo} style={small(false)}>Undo the last save</button>}
       </div>
       {msg&&<div style={{fontSize:11.5,color:msg[0]==="✓"?C.green:C.amber,marginTop:8}}>{msg}</div>}
-      <div style={{marginTop:12}}><div style={lbl}>Preview of the {open==="people"?"About":open==="reviews"?"Reviews":"Home"} page{dirty?" (with your changes)":""}</div>
+      <div style={{marginTop:12}}><div style={lbl}>Preview of the {(pvPages.find(p=>p[0]===(pvShown==="home"?"":pvShown))||[0,"Home"])[1]} page{dirty?" (with your changes)":""}</div>
         {pitch&&!(pc&&pc.content)?<div style={{padding:16,fontSize:12,color:C.textMuted}}>{pc&&pc.err?pc.err:"Loading the preview…"}</div>
-          :<>{!pitch&&(draft.extraPages||[]).length>0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",padding:"8px 10px",borderBottom:`1px solid ${C.border}`}}>
-            {[["","Home"],...(draft.extraPages||[]).map(p=>["x-"+p.slug,p.title])].map(([id,label])=>(
-              <button key={id||"home"} onClick={()=>setPvPage(id)} style={{padding:"5px 10px",fontSize:11,fontWeight:700,borderRadius:999,border:`1px solid ${(pvPage===id)?C.gold:C.border}`,background:pvPage===id?"rgba(200,168,75,.12)":"transparent",color:pvPage===id?C.gold:C.textDim,cursor:"pointer"}}>{label}</button>))}</div>}
-          <SiteFrame client={preview} page={pvPage&&(draft.extraPages||[]).some(p=>"x-"+p.slug===pvPage)?pvPage:open==="people"?"about":open==="reviews"?"reviews":"home"} theme={siteTheme} height={1400} scale={0.42} interactive title="Website preview"/></>}</div>
+          :<>{!pitch&&<div style={{display:"flex",gap:6,flexWrap:"wrap",padding:"8px 10px",borderBottom:`1px solid ${C.border}`}}>
+            {pvPages.map(([id,label])=>(
+              <button key={id||"home"} onClick={()=>setPvPage(id)} style={{padding:"5px 10px",fontSize:11,fontWeight:700,borderRadius:999,border:`1px solid ${(pvShown===(id||"home"))?C.gold:C.border}`,background:pvShown===(id||"home")?"rgba(200,168,75,.12)":"transparent",color:pvShown===(id||"home")?C.gold:C.textDim,cursor:"pointer"}}>{label}{built[id||"home"]?" ·":""}</button>))}
+            {Object.keys(built).some(k=>built[k])&&<span style={{fontSize:10.5,color:C.textMuted,alignSelf:"center"}}>A dot means the AI built that page from scratch; the rest still use the base design.</span>}</div>}
+          <SiteFrame client={preview} page={pvShown} theme={siteTheme} height={1400} scale={0.42} interactive title="Website preview" onPage={id=>setPvPage(id==="home"?"":id)}/></>}</div>
     </div>
   );
 }
 
-function SiteFrame({client,page,theme,height,scale,title,interactive}){
+function SiteFrame({client,page,theme,height,scale,title,interactive,onPage}){
   const [html,setHtml]=useState("");
   const [err,setErr]=useState("");
+  // A menu link pressed inside the preview asks to show that page (the page itself never moves: verify-preview-safety).
+  // Only this preview's own messages count, so two previews on one screen never steer each other.
+  const frame=useRef(null), pageCb=useRef(onPage); pageCb.current=onPage;
+  useEffect(()=>{ const h=(e)=>{ const d=e&&e.data; if(!d||!d.blSitePage||!pageCb.current||!frame.current||e.source!==frame.current.contentWindow) return; pageCb.current(String(d.blSitePage)); };
+    window.addEventListener("message",h); return ()=>window.removeEventListener("message",h); },[]);
   const key=JSON.stringify([client.website,client.mediaLibrary,client.name,client.businessPhone,client.businessAddress,client.niche,client.reviews,(client.websiteIntake||{}).reviews,((client.landingPage||{}).people)||[],(client.landingPage||{}).peopleTitle||"",client.googleReviews,client.contactWays,page,theme]);
   useEffect(()=>{ let gone=false; setErr("");
     (async()=>{ try{
@@ -15368,7 +15420,7 @@ function SiteFrame({client,page,theme,height,scale,title,interactive}){
   // in this preview"). Touching one is safe: its form refuses to send and its links can't move the OS (verify-preview-safety).
   return (
     <div style={{width:"100%",height:height*k,overflow:"hidden",position:"relative",background:C.bg3,borderRadius:10}}>
-      {html?<iframe title="Website preview" srcDoc={html} sandbox="allow-scripts" style={{width:(100/k)+"%",height:height,border:"none",display:"block",transform:"scale("+k+")",transformOrigin:"top left",pointerEvents:scale&&scale<1&&!interactive?"none":"auto"}}/>
+      {html?<iframe title="Website preview" ref={frame} srcDoc={html} sandbox="allow-scripts" style={{width:(100/k)+"%",height:height,border:"none",display:"block",transform:"scale("+k+")",transformOrigin:"top left",pointerEvents:scale&&scale<1&&!interactive?"none":"auto"}}/>
         :<div style={{padding:16,fontSize:12,color:C.textMuted}}>Loading preview…</div>}
     </div>);
 }
@@ -15390,8 +15442,7 @@ function WebsiteTab({client,onUpdate}){
   // 🔴 A site that came from "Make it their website" before the fix has words but no private preview link; give it one
   // (KB site-words-in-os). Once per client, and only when there is something to look at.
   useEffect(()=>{ if(content&&content.hero&&!w.previewKey&&onUpdate) save({previewKey:siteKey()}); },[client.id,!!content,!!w.previewKey]); // eslint-disable-line
-  useEffect(()=>{ const h=(e)=>{ const d=e&&e.data; if(d&&d.blSitePage&&siteTabsFor(client).some(t=>t[0]===d.blSitePage)) setPage(d.blSitePage); };
-    window.addEventListener("message",h); return ()=>window.removeEventListener("message",h); },[client]);
+  const goPage=(id)=>{ if(siteTabsFor(client).some(t=>t[0]===id)) setPage(id); };
   const authed=async()=>{ const { data:{ session } }=await supabaseClient.auth.getSession(); const t=session&&session.access_token; if(!t) throw new Error("Session expired. Refresh and log in again."); return t; };
   const buildLock=wdBuildLock(client), publishLock=wdPublishLock(client);
   const build=async()=>{
@@ -15542,7 +15593,7 @@ function WebsiteTab({client,onUpdate}){
             <div style={{border:`1px solid ${customOn?C.gold:C.border}`,borderRadius:12,padding:8,background:C.bg3}}>
               <SiteFrame client={client} page="home" theme="custom" height={720} scale={0.3} title="Website preview"/>
               <div style={{fontSize:13,fontWeight:800,color:C.text,marginTop:8}}>Custom: {w.design.name||"your own look"}{customOn&&<span style={{color:C.gold,fontSize:10.5,marginLeft:6}}>CHOSEN</span>}</div>
-              <div style={{fontSize:11,color:C.textMuted,lineHeight:1.5,margin:"2px 0 8px"}}>Designed with the AI for this business alone. Change anything about it by telling the AI.</div>
+              <div style={{fontSize:11,color:C.textMuted,lineHeight:1.5,margin:"2px 0 8px"}}>Designed and built with the AI for this business alone{(()=>{ const n=Object.keys(w.design.pages||{}).filter(k=>w.design.pages[k]).length; return n?`, ${n} page${n===1?"":"s"} built from scratch`:""; })()}. Change anything about it by telling the AI.</div>
               <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
                 {!customOn&&<button onClick={()=>save({design:{...w.design,on:true}})} style={btn(false,false)}>Use this one</button>}
                 <button onClick={()=>window.dispatchEvent(new CustomEvent("bl-site-ai",{detail:{text:""}}))} style={btn(true,false)}>Change it with the AI</button>
@@ -15550,9 +15601,9 @@ function WebsiteTab({client,onUpdate}){
               </div>
             </div>):(
             <div style={{border:`1px dashed ${C.borderAccent}`,borderRadius:12,padding:14,background:C.bg3,display:"flex",flexDirection:"column",justifyContent:"center",gap:8}}>
-              <div style={{fontSize:13,fontWeight:800,color:C.gold}}>Custom, designed with the AI</div>
-              <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6}}>A look made for this business alone: its own colours, fonts, shapes and motion, inspired by the websites you like. You see it in the preview first, and the templates stay here to switch back to.</div>
-              <button onClick={()=>window.dispatchEvent(new CustomEvent("bl-site-ai",{detail:{text:SITE_AI_DESIGN_ASK}}))} style={{...btn(true,false),alignSelf:"flex-start"}}>Design it with the AI</button>
+              <div style={{fontSize:13,fontWeight:800,color:C.gold}}>Custom, built with the AI</div>
+              <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6}}>A website made for this business alone: its own layout on every page, its own colours, fonts and motion, taken from the websites and booking pages you like. You see it in the preview first, and the templates stay here to switch back to.</div>
+              <button onClick={()=>window.dispatchEvent(new CustomEvent("bl-site-ai",{detail:{text:SITE_AI_DESIGN_ASK}}))} style={{...btn(true,false),alignSelf:"flex-start"}}>Build it with the AI</button>
             </div>))}
         </div>
         {/* Light or dark goes with any design (Bryson, 2026-11-04). The three previews above follow it. A custom look has its own colours. */}
@@ -15608,7 +15659,7 @@ function WebsiteTab({client,onUpdate}){
           </span>
         </div>
         <div style={{maxWidth:device==="phone"?400:"100%",margin:"0 auto"}}>
-          <SiteFrame client={client} page={page} theme={theme} height={device==="phone"?760:820} title="Website preview"/>
+          <SiteFrame client={client} page={page} theme={theme} height={device==="phone"?760:820} title="Website preview" onPage={goPage}/>
         </div>
       </div>
       {full&&<SiteFullView client={client} page={page} setPage={setPage} theme={theme} device={device} setDevice={setDevice} onClose={()=>setFull(false)}/>}
@@ -15630,7 +15681,7 @@ function SiteFullView({client,page,setPage,theme,device,setDevice,onClose}){
       <span style={{marginLeft:"auto",display:"flex",gap:6}}>{[["desktop","Desktop"],["phone","Phone"]].map(([d,l])=><button key={d} onClick={()=>setDevice(d)} style={pill(device===d)}>{l}</button>)}</span>
     </div>
     <div style={{flex:1,minHeight:0,overflow:"hidden",display:"flex",justifyContent:"center",background:device==="phone"?"#16181c":"transparent"}}>
-      <div style={{width:device==="phone"?Math.min(420,window.innerWidth):"100%"}}><SiteFrame client={client} page={page} theme={theme} height={Math.max(300,h-52)} title="Website preview, full screen"/></div>
+      <div style={{width:device==="phone"?Math.min(420,window.innerWidth):"100%"}}><SiteFrame client={client} page={page} theme={theme} height={Math.max(300,h-52)} title="Website preview, full screen" onPage={goPage}/></div>
     </div>
   </div>);
 }

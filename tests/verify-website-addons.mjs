@@ -166,8 +166,10 @@ ok("blog article addresses route before the page route", TOML.indexOf('from = "/
 ok("the daily blog job is scheduled", /\[functions\."site-blog-run"\]\s*\n\s*schedule = "5 16 \* \* \*"/.test(TOML));
 
 // ── 11. The OS ─────────────────────────────────────────────────────────────────────────────
-const tabsFn = new Function(`${block}; ${UI.slice(UI.indexOf("const SITE_PAGE_TABS="), UI.indexOf("const siteSlug="))}; return siteTabsFor;`)();
+const tabsFn = new Function(`${block}; ${UI.slice(UI.indexOf("const bookingOnOS="), UI.indexOf("const custEmailsClientOS="))}; ${UI.slice(UI.indexOf("const SITE_PAGE_TABS="), UI.indexOf("const siteSlug="))}; return siteTabsFor;`)();
 ok("the preview tabs include written extra pages and the blog, matching the website", tabsFn(withPages).map((x) => x[0]).join() === "home,services,about,reviews,contact,x-service-areas,x-about,blog");
+ok("the Book page gets a preview tab while online booking is on, like the website", tabsFn({ ...withPages, intake: { how: "book" }, booking: { packages: [{ name: "Full Detail" }] } }).map((x) => x[0]).join() === "home,services,about,reviews,contact,x-service-areas,x-about,blog,book"
+  && pagesFor({ ...withPages, intake: { how: "book" }, booking: { packages: [{ id: "p", name: "Full Detail", price: "$1" }] } }).map((p) => p.id).includes("book"));
 const EP = UI.slice(UI.indexOf("function ExtraPagesCard("), UI.indexOf("function BlogCard("));
 ok("🔴 the OS won't offer more extra pages than they paid for", /const full=pages\.length>=room;/.test(EP) && /\{!full&&\(/.test(EP));
 const BC = UI.slice(UI.indexOf("function BlogCard("), UI.indexOf("const SITE_THEME_LIST="));

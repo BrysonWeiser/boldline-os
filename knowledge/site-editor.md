@@ -64,10 +64,10 @@ verified: 2026-12-26
 
 ## The AI: `SiteAIChat`, `netlify/functions/site-ai-background.mjs`, `site-ai-poll.mjs`, `netlify/lib/site-ai.mjs`
 
-- **The round trip:** the OS posts the conversation (last 12 turns) and the current DRAFT. The background
-  function (owned-only, signed in) calls `claude-opus-5-5` with the one tool `answer`, which it must use
-  (`tool_choice`, no thinking, because a forced tool can't be combined with it). The tool returns
-  `{reply, suggestions (up to 3), changes}`.
+- **The round trip (rebuilt 2026-12-29, KB `site-custom-build`):** the OS posts the conversation (16 turns, each
+  answer with "Changes I made") and the current DRAFT, gzipped. The background function (owned/Signature, signed in)
+  calls `claude-opus-5-6` (fallback 5-5) with the tool `answer` (`tool_choice auto`, adaptive thinking, effort high,
+  streamed, 32000 out), his example pictures attached. The tool returns `{reply, suggestions (up to 3), changes}`.
 - **The system prompt** (`siteAISystem`):
   - push back plainly with why, and offer a better way; if he insists later, do it and note the risk;
   - never invent facts; never mention BoldLine; no dashes or emojis; phones first;
@@ -78,12 +78,14 @@ verified: 2026-12-26
   - `set_text` (named fields only), `set_list`, `add_section`, `update_section`, `remove_section` (a
     built-in is hidden, never deleted), `move_section` (`top` means right under the hero),
     `hide_section` / `show_section` (never the hero), `pick_photo` (own photos only);
-  - at most 20 changes; anything else goes into `skipped`, said in plain words;
+  - at most 24 changes (was 20); anything else goes into `skipped`, said in plain words;
+  - `set_design` (the look) and `set_page` / `clear_page` (a page's own HTML), KB `site-custom-build`;
   - the draft it is given is never changed.
 - **The answer:** stored on `siteAiJob` (added to SERVER_OWNED_KEYS) with `{reply, suggestions, done,
   skipped, draft}`. The OS polls `site-ai-poll` with its own job id, then puts the draft into the editor.
   🔴 **It never writes the website itself**; Save is his.
-- **The conversation** is kept in localStorage on his device (last 30). Each answer costs a few cents.
+- **The conversation** is kept in localStorage on his device (last 30). A quick question costs cents; a big build up to
+  about $1 (KB `site-custom-build`).
 
 ## Client side and the Signature tier (2026-10-09, same day: "add it for the client side now" + "Also add the new premium package")
 

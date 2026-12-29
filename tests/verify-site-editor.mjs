@@ -111,13 +111,16 @@ ok("an added section with no place goes just before the closing call to action",
   ok("a whole list can be replaced", r.draft.content.faqs.length === 1 && r.draft.content.faqs[0].q === "Do you need power?");
   ok("the draft it was given is never changed", draft.content.hero.headline === "Showroom shine at your door" && draft.blocks.length === 0);
   ok("each change is described in plain words", r.done.length >= 6 && r.done.every((x) => !/[{}]/.test(x)));
-  ok("at most twenty changes at once", A.applySiteOps(draft, Array.from({ length: 40 }, () => ({ op: "hide_section", key: "faq" })), { layout: L }).done.length === 20);
+  ok("at most a set number of changes at once", A.MAX_OPS === 24 && A.applySiteOps(draft, Array.from({ length: 40 }, () => ({ op: "hide_section", key: "faq" })), { layout: L }).done.length === A.MAX_OPS);
   const ans = A.cleanAnswer({ reply: "Bad idea — here's why 😀", suggestions: ["Add prices — fast", 5, ""], changes: [] });
   ok("the reply is cleaned (no dashes, no emojis)", ans.reply === "Bad idea, here's why" && ans.suggestions.length === 1);
   const P = A.siteAISystem(base(), { draft, layout: L, photos });
   ok("🔴 it is told to push back on bad ideas and say why", /do not just do it\. Say plainly why it is a bad idea/.test(P) && /offer a better way/.test(P));
   ok("🔴 it is told never to invent facts or mention BoldLine, and never to use dashes", /Never invent facts/.test(P) && /Never mention BoldLine anywhere on the site/.test(P) && /NEVER use a dash/.test(P) && !/[—–]/.test(P));
-  ok("it knows what it can't do (colours, fonts) and that it can add whole pages", /Brand kit on the Overview tab/.test(P) && /whole new pages \(add_page/.test(P));
+  // 🔴 2026-12-29: it used to be told "You cannot change the design style, fonts, colours or code from here", the opposite of
+  // what Bryson asked it for. It designs the look and builds pages of its own now, and is never told otherwise.
+  ok("🔴 it knows it designs the look and builds pages of its own, and is never told it can't", /set_design/.test(P) && /you write each page's own HTML from scratch/.test(P) && /whole new pages \(add_page/.test(P)
+    && !/cannot change the design style/i.test(P) && !/cannot change the design style/i.test(src("netlify/lib/site-ai.mjs")));
   const F = src("netlify/functions/site-ai-background.mjs");
   ok("🔴 the AI never writes the website: its one write is its answer, on its own server-owned key", (F.match(/\.update\(/g) || []).length === 1 && /\.update\(\{ data: \{ \.\.\.row\.data, siteAiJob: job \}/.test(F) && /"siteAiJob"[,\]]/.test(UI));
   ok("🔴 signed in", /db\.auth\.getUser\(jwt\)/.test(F));
@@ -127,7 +130,8 @@ ok("an added section with no place goes just before the closing call to action",
   // 🔴 The model refuses a forced tool with an error, so a forced tool made every message fail (2026-12-29).
   ok("🔴 the tool is never forced (the model refuses that), and a plain text answer is still shown", /tool_choice: \{ type: "auto" \}/.test(F) && !/tool_choice: \{ type: "tool"/.test(F)
     && /cleanAnswer\(use \? use\.input : \{ reply: said, suggestions: \[\], changes: \[\] \}\)/.test(F));
-  ok("a safety decline is retried on another model, and a refused setting falls back", /fallbacks: "default"/.test(F) && /if \(!\(e && e\.status === 400\)\) throw e;/.test(F));
+  ok("a safety decline is retried on another model, and a refused request steps down (plain, the Opus before, no pictures)", /fallbacks: "default"/.test(F) && /if \(!\(e && \[400, 404, 413\]\.includes\(e\.status\)\)\) throw e;/.test(F)
+    && /model: SITE_AI_FALLBACK_MODEL/.test(F) && /noPics\(/.test(F));
   ok("the words it writes follow the house rules, links are left alone", /humanizeDeep\(applied\.draft\.content\)/.test(F) && /NO_DASH_RULE/.test(F));
   const Pl = src("netlify/functions/site-ai-poll.mjs");
   ok("an answer is only handed back for the question that was asked", /job && job\.id === String\(body\.jobId \|\| ""\) \? job : null/.test(Pl));
@@ -142,7 +146,17 @@ ok("an added section with no place goes just before the closing call to action",
     && /if \(!isOwned\(row\.data\) && termsOf\(row\.data\)\.tier !== "signature"\)/.test(src("netlify/functions/site-ai-background.mjs")));
   ok("a standard client sees what Signature adds and how to offer it", /The AI editor comes with the Signature website/.test(UI));
   ok("for a client, it says their changes count toward their rounds", /count toward their rounds of changes/.test(UI));
-  ok("🔴 every save keeps the version before it, and Undo puts it back", /history:\[snap,\.\.\.\(w\.history\|\|\[\]\)\]\.slice\(0,15\)/.test(UI) && /content:h\.content,layout:h\.layout,blocks:h\.blocks,photoPick:h\.photoPick/.test(UI));
+  {
+    // The undo list: the last 15 saves, fewer when big (pages the AI built ride along in each), never fewer than 3.
+    const at = UI.indexOf("const seHistory=");
+    const seHistory = new Function(`${UI.slice(at, UI.indexOf("\n", UI.indexOf("return out; };", at)) + 1)}; return seHistory;`)();
+    const page = "x".repeat(200000), snap = (n) => ({ n, design: { pages: { home: page } } });
+    const small = seHistory({ n: 0 }, Array.from({ length: 20 }, (_, i) => ({ n: i + 1 })));
+    const big = seHistory(snap(0), Array.from({ length: 20 }, (_, i) => snap(i + 1)));
+    const huge = seHistory({ n: 0, design: { pages: { home: "x".repeat(2000000) } } }, [snap(1), snap(2), snap(3)]);
+    ok("the undo list keeps 15 saves, fewer when they are big, never fewer than the last 3", small.length === 15 && small[0].n === 0 && big.length === 7 && big[0].n === 0 && huge.length === 3 && JSON.stringify(big).length <= 1500000);
+  }
+  ok("🔴 every save keeps the version before it, and Undo puts it back", (UI.match(/history:seHistory\(snap,w\.history\)/g) || []).length === 2 && /content:h\.content,layout:h\.layout,blocks:h\.blocks,photoPick:h\.photoPick/.test(UI));
   ok("🔴 the preview shows the draft; the AI's changes go into the draft, not the site", /const preview=\{\.\.\.client,website:\{\.\.\.w,content:draft\.content,(extraPages:draft\.extraPages\|\|w\.extraPages\|\|\[\],)?layout:draft\.layout,blocks:draft\.blocks,photoPick:draft\.photoPick[,}]/.test(UI) && /if\(job\.draft\) setDraft\(d=>\(\{\.\.\.d,\.\.\.job\.draft\}\)\)/.test(UI));
   ok("links and photo addresses are never rewritten by the dash cleaner", /blocks:seDeDashBlocks\(draft\.blocks\)/.test(UI) && !/blocks:siteDeDash\(/.test(UI));
   ok("the conversation stays on his device only", /localStorage\.setItem\(store,JSON\.stringify\(msgs\.slice\(-30\)\)\)/.test(UI));

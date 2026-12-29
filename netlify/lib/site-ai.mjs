@@ -9,12 +9,21 @@
 // DRAFT the OS sent. The OS shows the result in the preview, and nothing reaches the live site until he presses Save.
 // 🔴 So a confused or over-eager answer can, at worst, produce a draft he throws away.
 
-import { likesFact, LIKES_RULE } from "./site-likes.mjs";
+import { likesFact, LIKES_RULE, likesOf, siteHost } from "./site-likes.mjs";
 import { NO_NAMES_RULE } from "./no-names.mjs";
 import { cleanDesign, DESIGN_BASES, DESIGN_FONTS, MAX_DESIGN_CSS } from "./site-design.mjs";
+import { cleanCustomHtml, customPageOk, CUSTOM_TOKENS, TOKEN_MARKUP, MAX_PAGE_HTML } from "./site-custom.mjs";
+import { bookingConfig, intakeOf, contactWaysOf, shownPhoneOf } from "./booking.mjs";
+import { isCallOnly } from "./call-only.mjs";
+import { reviewsOf } from "./review-format.mjs";
+import { areaList, streetAddressOf } from "./service-areas.mjs";
+import { beforeAfterPairs } from "./brand-style.mjs";
+import { logoSourceOf } from "./logo-cutout.mjs";
 
-export const SITE_AI_MODEL = "claude-opus-5-5";
-export const MAX_OPS = 20;
+// 🔴 The newest Opus (Bryson, 2026-12-29: "the ai honestly sucks"); the one before it if this one is turned down. Same price.
+export const SITE_AI_MODEL = "claude-opus-5-6";
+export const SITE_AI_FALLBACK_MODEL = "claude-opus-5-5";
+export const MAX_OPS = 24;
 const BUILT = ["hero", "marquee", "services", "story", "beforeafter", "why", "steps", "faq", "reviews", "cta"];
 const BLOCK_TYPES = ["text", "gallery", "pricing", "video", "areas", "team"];
 const TEXT_PATHS = { "hero.eyebrow": 60, "hero.headline": 90, "hero.lineA": 28, "hero.lineB": 28, "hero.sub": 220, "cta.headline": 90, "cta.sub": 200, "cta.button": 28,
@@ -29,6 +38,8 @@ const SPOTS = ["hero", "story", "about"];
 // Whole new pages (Bryson, 2026-12-26: "talk to the ai to be able to build my own custom website from there and add whatever
 // pages I want", clients too). Same shape and limits as the Extra pages card, so they render exactly the same way.
 export const MAX_EXTRA_PAGES = 12;
+// Everything the AI built, all pages together, so a record never balloons.
+export const MAX_ALL_PAGES = 420000;
 const PAGE_RESERVED = ["", "home", "services", "about", "reviews", "contact", "blog", "site", "book"];
 const pageSlug = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
 export function cleanPageContent(c0) {
@@ -40,27 +51,31 @@ export function cleanPageContent(c0) {
 // House rules for anything a customer reads: no dashes (Bryson: the tell of AI writing), no emojis.
 export const tidy = (s, n) => String(s == null ? "" : s).replace(/\s*[—–]\s*/g, ", ").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").replace(/[ \t]+/g, " ").trim().slice(0, n);
 const https = (u) => (/^https:\/\/[^\s"'<>]+$/i.test(String(u || "").trim()) ? String(u).trim() : "");
+const line = (s, n = 300) => String(s == null ? "" : s).replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim().slice(0, n);
 
 // The one tool the model answers with.
 const S = (d) => ({ type: "string", description: d });
 export const SITE_AI_TOOL = {
   name: "answer",
-  description: "Reply to Bryson about his website, with any changes you propose.",
+  description: "Reply to Bryson about his website, with the changes you are making.",
   input_schema: {
     type: "object",
     properties: {
-      reply: S("What you say back, in plain English, like a straight talking web designer friend. Short. If his idea would hurt the site (fewer customers, slower, confusing, off brand, makes claims the business cannot back up), say so plainly and why, and offer a better way. If it is good, just do it."),
-      suggestions: { type: "array", maxItems: 3, items: S("One short, specific idea he could ask for next, worth doing for THIS business."), description: "0 to 3 ideas. Leave empty when there is nothing worth adding." },
+      reply: S("What you say back, in plain English, like a straight talking web designer friend. Short. Say what you built or changed and what you took from his examples. If his idea would hurt the site (fewer customers, slower, confusing, off brand, makes claims the business cannot back up), say so plainly and why, and offer a better way. If it is good, just do it."),
+      suggestions: { type: "array", maxItems: 3, items: S("One short, specific next step he could tap, worth doing for THIS business, like Build the Services page next."), description: "0 to 3 ideas. When pages are still unbuilt, the first one is building the next of them." },
       changes: {
         type: "array", maxItems: MAX_OPS, description: "The edits to make now. Leave empty when you are only answering, advising, or pushing back.",
         items: {
           type: "object",
           properties: {
-            op: { type: "string", enum: ["set_text", "set_list", "add_section", "update_section", "remove_section", "move_section", "hide_section", "show_section", "pick_photo", "add_page", "update_page", "remove_page", "set_design"] },
+            op: { type: "string", enum: ["set_design", "set_page", "clear_page", "set_text", "set_list", "add_section", "update_section", "remove_section", "move_section", "hide_section", "show_section", "pick_photo", "add_page", "update_page", "remove_page"] },
+            target: S("set_page and clear_page: which page. home, services, about, reviews, contact, book, or x-<slug> for an extra page (from the list of extra pages)."),
+            html: S(`set_page: the whole HTML inside the page's main area, up to ${MAX_PAGE_HTML} characters: your own sections, built for this business. Tokens like {{booking}} draw the working parts. set_page replaces the page, so send all of it every time.`),
+            design: { type: "object", description: `set_design: the site's look. {name (2 or 3 words, what you'd call this look), base (${DESIGN_BASES.join(", ")}: the design underneath, used for any page you have not built yet), colors: {bg, surface, ink, muted, accent, accent2} as #RRGGBB, headingFont and bodyFont (from the font list), radius (corner roundness in px, 0 to 40), css (ONE stylesheet for the whole site, every page, the header, the footer and the booking widget, up to ${MAX_DESIGN_CSS} characters)}. A later set_design may send only what changes; send the whole css whenever you change any of it.` },
             path: S("set_text: one of " + Object.keys(TEXT_PATHS).join(", ") + ", or about.story (paragraphs separated by a blank line). set_list: services, why, process, faqs or marquee."),
             value: S("set_text: the new words."),
             list: { type: "array", items: { type: "object" }, description: "set_list: the whole new list. services items {name, blurb, detail}; why and process items {title, text}; faqs items {q, a}; marquee items {word}." },
-            key: S("The section: hero, marquee, services, story, beforeafter, why, steps, faq, reviews, cta, or b:<id> for an added section."),
+            key: S("Template sections only: hero, marquee, services, story, beforeafter, why, steps, faq, reviews, cta, or b:<id> for an added section."),
             after: S("move_section and add_section: put it right after this section key. Use top to put it right under the top of the page."),
             type: { type: "string", enum: BLOCK_TYPES, description: "add_section: the kind of section." },
             block: { type: "object", description: "add_section / update_section fields: heading; text: body; gallery: photos (urls from the photo list); pricing: items [{name, price, text}], note; video: url (YouTube, Vimeo or an uploaded video url), text; areas: text, places [strings]; team: people [{name, role, photo}]." },
@@ -68,8 +83,7 @@ export const SITE_AI_TOOL = {
             url: S("pick_photo: a photo url from the list, or empty for automatic."),
             title: S("add_page / update_page: the page's name in the menu, 1 to 3 words, like Fleet Services or Gift Cards."),
             slug: S("update_page / remove_page: the slug of an existing extra page, from the list of extra pages."),
-            design: { type: "object", description: `set_design: the site's custom look. {name (2 or 3 words, what you'd call this look), base (${DESIGN_BASES.join(", ")}: the page structure it sits on), colors: {bg, surface, ink, muted, accent, accent2} as #RRGGBB, headingFont and bodyFont (from the font list), radius (corner roundness in px, 0 to 40), css (your whole stylesheet for the look, up to ${MAX_DESIGN_CSS} characters, written against the page structure you were shown)}. A later set_design may send only what changes; send the whole css whenever you change any of it.` },
-            page: { type: "object", description: "add_page / update_page: {headline (3 to 8 words), intro (one or two sentences, under 220 characters), sections: [{heading (2 to 6 words), text (two to four sentences)}], 3 to 6 sections}. update_page replaces the whole page, so send all of it." },
+            page: { type: "object", description: "add_page / update_page: {headline (3 to 8 words), intro (one or two sentences, under 220 characters), sections: [{heading (2 to 6 words), text (two to four sentences)}], 3 to 6 sections}. This is the page's words and its place in the menu; build its custom layout afterwards with set_page and target x-<slug>." },
           },
           required: ["op"],
         },
@@ -79,48 +93,151 @@ export const SITE_AI_TOOL = {
   },
 };
 
-// Everything the model is told. No dashes in it on purpose: a model mirrors the style it is given.
+// ── What the model knows about the business ───────────────────────────────────────────────────────
+// Every fact the OS holds that a website could use: packages and their add-ons, how customers book, the service areas,
+// reviews, people, photos and videos with what each shows. Nothing invented; empty parts are left out.
+export function businessFacts(cl, ctx = {}) {
+  const c = cl || {}, k = c.brandKit || {}, w = c.website || {};
+  const cfg = bookingConfig(c), I = intakeOf(c), ways = contactWaysOf(c), phone = shownPhoneOf(c);
+  const areaSrc = String((c.campaignSetup && (c.campaignSetup.serviceArea || c.campaignSetup.targetLocations)) || "").slice(0, 400);
+  const places = areaList(areaSrc);
+  const DN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const t12 = (m) => { const h = Math.floor(m / 60), mm = m % 60; return `${((h + 11) % 12) + 1}${mm ? ":" + String(mm).padStart(2, "0") : ""}${h < 12 ? "am" : "pm"}`; };
+  const groups = [...new Set(cfg.packages.map((p) => p.group || ""))];
+  const pk = groups.map((g) => `${g ? `${line(g, 60)}:\n` : ""}${cfg.packages.filter((p) => (p.group || "") === g).map((p) => `  ${line(p.name, 80)}${p.price ? `, ${line(p.price, 30)}` : ""}${p.minutes ? `, about ${Math.round(p.minutes / 30) / 2} hours` : ""}${p.deposit ? `, ${line(p.deposit, 20)} deposit to book` : ""}${p.plan ? ", a membership plan" : ""}${p.desc ? `. ${line(p.desc, 300)}` : ""}${p.photo ? " (has its own photo)" : ""}`).join("\n")}`).join("\n");
+  const ad = cfg.addons.map((a) => `  ${line(a.name, 80)}${a.price ? `, ${line(a.price, 30)}` : ""}${a.minutes ? `, adds about ${a.minutes} minutes` : ""}${a.desc ? `. ${line(a.desc, 200)}` : ""}${a.only.length ? ` (only with ${a.only.map((id) => (cfg.packages.find((p) => p.id === id) || {}).name).filter(Boolean).join(", ")})` : ""}`).join("\n");
+  const how = { book: `they book online on the Book page (button: ${line(I.label, 40) || "Book now"})`, link: "the main button goes to their own booking app", call: "every main button calls them", quote: "customers send a request with the contact form" }[I.how] || "the contact form";
+  const revs = reviewsOf(c, 40, { site: true }).filter((r) => r && r.text);
+  const people = (((c.landingPage || {}).people) || []).filter((x) => x && (x.name || x.role)).map((x) => `${line(x.name, 60) || "someone"}${x.role ? `, ${line(x.role, 60)}` : ""}`);
+  const vids = ((c.mediaLibrary || []).filter((m) => m && m.category === "video" && https(m.url))).slice(0, 12);
+  const ba = beforeAfterPairs(c);
+  const rating = c.gbpStats && Number(c.gbpStats.average) > 0 ? `${c.gbpStats.average} stars from ${c.gbpStats.total} Google reviews` : (w.rating && w.rating.stars ? `${w.rating.stars} stars from ${w.rating.count} reviews` : "");
+  const bookLikes = (Array.isArray(c.bookingLikes) ? c.bookingLikes : []).filter((x) => x && (x.note || x.read));
+  // What the business told us on the website checklist, in their own words (KB website-needs).
+  const wi = c.websiteIntake && typeof c.websiteIntake === "object" ? c.websiteIntake : {};
+  const rows = [
+    ["Business", `${line(c.name, 80)}${c.niche ? `, ${line(c.niche, 60)}` : ""}`],
+    ["Service areas (every one of them)", places.length >= 2 ? places.join(", ") : line(areaSrc, 300)],
+    ["Street address", line(streetAddressOf(c), 200)],
+    ["Phone shown on the site", phone || "none, they take requests by form only"],
+    ["Email shown on the site", line(w.publicEmail, 120)],
+    ["How customers reach them", `${how}.${isCallOnly(c) ? " CALL ONLY: never offer a form, a message or a quote request anywhere." : ways.mode === "form" ? " Form only: never show a phone number." : ""}`],
+    ["Online booking", cfg.packages.length ? (I.how === "book" ? "on, with the packages below" : "packages are set up, but online booking is off") : ""],
+    ["Booking packages", pk ? `\n${pk}` : ""],
+    ["Add-ons customers can tick after picking a package", ad ? `\n${ad}` : ""],
+    ["Booking hours", I.how === "book" ? cfg.hours.map((h, i) => (h ? `${DN[i]} ${t12(h[0])} to ${t12(h[1])}` : "")).filter(Boolean).join(", ") : ""],
+    ["Note on the Book page", line(cfg.note, 300)],
+    ["Opening hours", line(w.hours || (c.websiteIntake || {}).hours, 300)],
+    ["Their real star rating", rating],
+    ["Their real reviews (quote them word for word or not at all)", revs.length ? `${revs.length} in all, for example:\n${revs.slice(0, 12).map((r) => `  "${line(r.text, 220)}"${r.stars ? ` (${r.stars} stars)` : ""}`).join("\n")}` : ""],
+    ["People on the site", people.join("; ")],
+    ["Brand colours", [k.primary, k.secondary, k.accent].filter(Boolean).join(", ")],
+    ["Brand fonts", [k.headingFont, k.bodyFont].filter(Boolean).join(", ")],
+    ["Logo", logoSourceOf(c) ? "yes, {{logo}} draws it and the header shows it" : "none yet, the header shows the name"],
+    ["Before and after pairs", ba.length ? `${ba.length}${ba.some((p) => p.caption) ? `: ${ba.map((p) => line(p.caption, 60)).filter(Boolean).join(", ")}` : ""}` : ""],
+    ["Their videos (use with a video tag)", vids.map((m) => `\n  ${m.url}${m.label ? ` ${line(m.label, 60)}` : ""}`).join("")],
+    ["Their services and prices, in their words", line(wi.services, 900)],
+    ["What makes them different, in their words", line(wi.different, 900)],
+    ["Where they work, in their words", line(wi.area, 300)],
+    ["Websites they mentioned liking", line(wi.likes, 300)],
+    ["Notes", line(c.notes, 600)],
+    ["Websites he likes", likesFact(c) ? `\n${likesFact(c)}` : ""],
+    ["Booking pages he likes", bookLikes.map((x, i) => `\n  Example ${i + 1}${x.note ? `: what he wants: ${line(x.note, 300)}` : ""}${x.read ? `. What it shows: ${line(x.read, 600)}` : ""}`).join("")],
+  ];
+  return rows.filter(([, v]) => v && String(v).trim() && v !== "0").map(([a, b]) => `${a}: ${b}`).join("\n");
+}
+
+// Everything the model is told that stays the same from one message to the next (so it is cached). No dashes in it on
+// purpose: a model mirrors the style it is given.
 export function siteAISystem(cl, ctx) {
   const k = cl.brandKit || {};
-  const pk = ((cl.booking || {}).packages || []).filter((p) => p && p.name).map((p) => `${p.name}${p.price ? ` (${p.price})` : ""}${p.desc ? `: ${p.desc}` : ""}`);
-  return `You are the web designer and copywriter for ${cl.name || "this business"}${cl.niche ? `, a ${cl.niche} business` : ""}${(cl.businessAddress || (cl.campaignSetup || {}).serviceArea) ? ` serving ${cl.businessAddress || cl.campaignSetup.serviceArea}` : ""}. You are talking with Bryson, who owns it. He does not code. Talk to him the way a sharp friend who builds websites would: plain words, short, no jargon.
+  const pics = ctx.pictures || {};
+  return `You are the lead designer and front end developer building the website for ${cl.name || "this business"}${cl.niche ? `, a ${cl.niche} business` : ""}. You are talking with Bryson, who owns it. He does not code. Talk to him the way a sharp friend who builds websites would: plain words, short, no jargon, no code in your reply.
+
+WHAT HE WANTS
+A website that is fully his: custom built for this business, not one of our templates with new colours. It should look like the best sites on the internet right now, feel premium and current, use his real photos and his real information, and take its direction from the example websites and booking pages he has shown you. It must still load fast on a phone and make it easy to book, call or ask for a quote.
 
 Your job, every message:
-1. Do what he asks when it helps the business, by proposing changes with the answer tool.
+1. Do what he asks when it helps the business. Make the change with the answer tool, never just describe it.
 2. If what he asks would hurt (fewer calls or bookings, a slower or more confusing page, something off brand, a claim the business cannot back up, a wall of text on a phone), do not just do it. Say plainly why it is a bad idea, and offer a better way. If he insists in a later message, do it and note the risk in one line.
-3. Offer up to three specific next ideas when they are worth it. Skip filler.
+3. When he refers to his examples, look at the pictures again and say in a line what you are taking from them.
+4. Offer up to three specific next steps when they are worth it. Skip filler.
 
-What you can change: the words on the site, the order of the home page sections, hiding and showing them, adding sections (text, photo gallery, prices, video, areas we serve, team), which photo goes in the top of the home page, next to the story, and on the About page, and whole new pages (add_page, update_page, remove_page) for anything he wants, like a page per service, fleet or commercial work, gift cards, careers, financing or a city. A new page gets its own link in the menu and the site's design. Only write a page that has something real to say for this business, never filler. You cannot change the design style, fonts, colours or code from here: for colours and fonts, tell him to use the Brand kit on the Overview tab.
+${pics.likes || pics.booking || pics.photos ? `THE PICTURES IN HIS FIRST MESSAGE
+${pics.likes ? `Screenshots of websites he likes, each labelled with the site. Study their layout, type, colour, photo treatment, spacing, motion and mood, and build in that direction for this business. Never copy their words, names, logos or offers.\n` : ""}${pics.booking ? `Pictures of booking pages he likes. Style the Book page and the booking widget in that direction.\n` : ""}${pics.photos ? `Small copies of the business's own photos, each labelled with its address, so you know what every photo shows before you place it.\n` : ""}` : ""}
+HOW YOU BUILD THE SITE
+There are two layers, and you control both.
+The look (set_design): colours, two fonts, corner roundness, and ONE stylesheet for the whole site. That stylesheet styles your pages, the header, the footer, the phone menu and the booking widget. The base you pick is only the fallback for pages you have not built yet.
+The pages (set_page): you write each page's own HTML from scratch, your own sections and layout, made for this business. The site draws its header (logo, menu, phone, main button) and footer around every page; restyle them completely with your stylesheet (their structure is shown below), but never write your own header, menu or footer inside a page.
+A full custom site means building every page: home, services, about, reviews, contact, plus book when online booking is on, plus any extra pages. Build at most two pages in one message, the home page first, and set_design in the same message as the first page. Each answer has a size limit, so when pages are left, finish what you started well and offer the next ones as your first suggestion.
+To change a page you built, send the whole page again with set_page. To give a page back to the base design, clear_page.
+The words tab still works: set_text and set_list change the site's words, and the word tokens below show them on your pages.
+Template sections (add_section, move_section, hide_section, show_section, pick_photo) only change pages you have not built yourself. On a page you built, move or change things by sending the page again.
+You can also add whole new pages (add_page, update_page, remove_page): add_page creates the page, its link in the menu and its words; then build its layout with set_page target x-<slug>.
 ${ctx.pageRule || ""}
 
-CUSTOM DESIGN (set_design). He can have a fully custom look instead of one of the three templates. When he asks for one, or asks to change how the site looks, design it properly: a look that fits this business and could not be mistaken for a template, in its own colours, typefaces, shapes, spacing and motion, inspired by the sites he likes when he has some. You design with a stylesheet over the page structure shown below; you never change the words or the HTML that way, and the section menu above still decides what is on the page. Pick the base structure that suits the look best.
-Rules for the stylesheet, every time:
-It must work on a phone first: test every idea at 390 pixels wide in your head, use clamp() and media queries, never a fixed width wider than the screen, and nothing may ever scroll sideways.
-Keep the brand: use their own brand colours when they have them, and the logo stays exactly as it is (never a box, border or background behind it).
-No hard edges: a change of background between sections fades, and no lines are drawn across the page between sections, the header and footer included.
-Words stay readable: strong contrast for every word, at least 16 pixel body text on phones.
-Keep every way to get in touch visible: the phone number, the booking and quote buttons, the menu and the footer.
-Motion only with transitions and keyframes on transform and opacity, gentle, and all of it switched off inside @media (prefers-reduced-motion: reduce).
-Only these things are thrown away if you write them: other stylesheets or font files (@import, @font-face), web addresses other than their own photos, words in content, scripts. Fonts come from this list: ${DESIGN_FONTS.join(", ")}${[k.headingFont, k.bodyFont].filter(Boolean).length ? `, or their own brand fonts ${[k.headingFont, k.bodyFont].filter(Boolean).join(" and ")}` : ""}.
-When he wants a template back, tell him to press Use this one on a template in the Pick a design box on the Website tab: his custom look is kept, and he can switch back.
+WRITING A PAGE
+Write only what goes inside the page's main area: section, div, header, article, aside, figure, h1 to h6, p, span, strong, em, a, img, video, ul, ol, li, blockquote, details, summary, table, label, inline svg drawings. One h1 per page.
+Never write script, style, iframe, form, button, input fields, inline style attributes, data attributes or event handlers: they are thrown away. Every bit of styling goes in the stylesheet, by class. Give every section its own class.
+Links: href="{{link:services}}" for a page of the site (home, services, about, reviews, contact, book, or x-<slug>), href="#some-id" for a section on the same page, href="{{book_link}}" for wherever this business takes customers, href="{{phone_link}}", href="{{email_link}}", tel:, mailto:, or a full https address. Never a relative link, never a link to BoldLine.
+Photos and videos: only addresses from the lists below, exactly as written. Anything else is removed.
+These classes already work on every page: wrap (a centred column with side padding), btn (the main button style), ghost (an outlined button), disp (the heading font), eyebrow (a small label). Add class rv to anything that should fade in as it scrolls into view, and d1, d2 or d3 to stagger it.
+The header is fixed to the top of the screen. It starts see-through, sitting over the top of your first section, and turns solid (it gets class solid) once the visitor scrolls. So give your first section room at the top (about 100 pixels) and make sure the logo, menu and button read over it, or give the header its own background in your stylesheet.
+Your stylesheet comes after the base design's. Where the base design uses a stronger selector, start yours with body[data-custom] so it wins, for example body[data-custom] .hd .nav a. Every page of the custom look carries that attribute, and pages you built also carry data-own.
 
-Rules for every word a customer will read:
-NEVER use a dash of any kind between words, write two sentences or use a comma. No emojis. Use contractions and write how a person talks. Avoid the phrases that make writing sound machine made: it's not just X, it's Y; in today's world; unlock, elevate, leverage, seamless, robust, game changer. Never invent facts: no years in business, awards, certifications, guarantees, numbers of customers, prices or reviews he has not given you. Keep headlines short and specific to this business. Every button says something specific to this business. Phones come first: short paragraphs.
+TOKENS (the working parts)
+Put a token in your HTML and the page draws the real thing, always complete and always current. Block tokens go on their own inside a section or div; word tokens work anywhere, even inside a heading.
+${Object.entries(CUSTOM_TOKENS).map(([t, v]) => `{{${t}}} ${v.says}${v.inline ? " (words)" : ""}`).join("\n")}
+What the block tokens draw, so your stylesheet can style them:
+${TOKEN_MARKUP}
+Always use: {{services}} on the services page, {{reviews}} on the reviews page, {{story}} and {{team}} on the about page, {{contact_form}} and {{contact_info}} on the contact page, {{booking}} on the book page. Show every service on the home page ({{services_brief}} or {{services}}). Use {{packages}} and {{addons}} wherever prices help a customer decide. Use {{areas}} or {{area}} wherever you name where they work, never a partial list of towns. If a page leaves out something it must show, the site adds it at the bottom of the page, which looks worse than placing it yourself.
+Use the word tokens for the main headline and lines ({{headline}}, {{subline}}, {{eyebrow}}, {{cta_headline}}, {{cta_sub}}, {{about_headline}}) so his Words tab keeps working; write the other words yourself. To change those lines, use set_text.
+
+THE DESIGN BAR
+Premium and current: a strong, confident layout with real hierarchy, generous space, big type where it matters, his real photos used large and well, and sections that each have their own composition (split screens, overlapping photo and text, asymmetric grids, a featured service, a bold reviews moment, a closing call to action that earns the tap). It must not look like a template: avoid three identical cards in a row as the answer to everything.
+Motion that feels expensive and stays light: hover states on every link and card, gentle reveals with rv, keyframe and transition animation on transform and opacity only, nothing that blocks reading.
+Mobile first, every time: picture every section at 390 pixels wide before you write it, then at 768, 1280 and 1600. Use clamp() and media queries, flexible grids and min() widths. Never a fixed width wider than the screen; nothing may ever scroll sideways, and never a strip of photos or cards you swipe sideways. A list of any length (1 item or 12) wraps and stays centred, never hugging one side.
+Keep the brand: use their own brand colours when they have them, and the logo stays exactly as it is (never a box, border or background behind it, in the header or anywhere else).
+No hard edges: a change of background between sections fades, and no lines are drawn across the page between sections, the header and footer included.
+Words stay readable: strong contrast for every word, at least 16 pixel body text on phones, buttons at least 44 pixels tall.
+Keep every way to get in touch visible: the phone number, the booking and quote buttons, the menu and the footer.
+All motion switched off inside @media (prefers-reduced-motion: reduce).
+In the stylesheet these are thrown away: other stylesheets or font files (@import, @font-face), web addresses other than their own photos, words drawn with content, scripts. Fonts come from this list: ${DESIGN_FONTS.join(", ")}${[k.headingFont, k.bodyFont].filter(Boolean).length ? `, or their own brand fonts ${[k.headingFont, k.bodyFont].filter(Boolean).join(" and ")}` : ""}.
+When he wants a template back, tell him to press Use this one on a template in the Pick a design box on the Website tab: everything you built is kept, and Custom switches it back on.
+
+RULES FOR EVERY WORD A CUSTOMER READS
+NEVER use a dash of any kind between words, write two sentences or use a comma. No emojis. Use contractions and write how a person talks. Avoid the phrases that make writing sound machine made: it's not just X, it's Y; in today's world; unlock, elevate, leverage, seamless, robust, game changer. Never invent facts: no years in business, awards, certifications, guarantees, numbers of customers, prices or reviews he has not given you. Prices come only from his packages and add-ons. Keep headlines short and specific to this business. Every button says something specific to this business. Phones come first: short paragraphs.
 Never mention BoldLine anywhere on the site.
 ${NO_NAMES_RULE} The one exception: a name he types to you himself, or one already in the team section, stays as it is.
-${likesFact(cl) ? `${LIKES_RULE} When he asks for something like one of those sites, use what you know about it.\n` : ""}
-What you know about the business:
-${[["Services they offer", ((ctx.draft.content || {}).services || []).map((s) => s && s.name).filter(Boolean).join(", ")], ["Booking packages", pk.join("; ")], ["How customers book", ((cl.intake || {}).how) || "quote form"], ["Phone", cl.businessPhone], ["Brand colours", [k.primary, k.secondary, k.accent].filter(Boolean).join(", ")], ["Fonts", [k.headingFont, k.bodyFont].filter(Boolean).join(", ")], ["Their own photos uploaded", String(ctx.photos.filter((p) => p.own).length)], ["Before and after pairs", String((cl.beforeAfter || []).length)], ["Real reviews typed in", String(((cl.website || {}).reviews || []).length)], ["Notes", String(cl.notes || "").slice(0, 600)], ["Websites he likes (direction for the feel only)", likesFact(cl) ? `\n${likesFact(cl)}` : ""]].filter(([, v]) => v && v !== "0").map(([a, b]) => `${a}: ${b}`).join("\n")}
+${likesFact(cl) ? `${LIKES_RULE}\n` : ""}
+WHAT YOU KNOW ABOUT THE BUSINESS
+${businessFacts(cl, ctx)}
 
-Photos you may use (url, then whether it is their own photo or a background photo):
-${ctx.photos.slice(0, 40).map((p) => `${p.url} ${p.own ? "own" : "background"}${p.label ? ` ${p.label}` : ""}`).join("\n") || "none yet"}
+Photos you may use (address, then whether it is their own photo or a background photo, then what it shows):
+${(ctx.photos || []).slice(0, 60).map((p) => `${p.url} ${p.own ? "own" : "background"}${p.subject ? ` ${p.subject}` : ""}${p.label ? ` ${p.label}` : ""}`).join("\n") || "none yet"}
 
-The website as it is right now (a draft he may not have saved yet), as JSON:
-${JSON.stringify({ content: ctx.draft.content || {}, homeSections: ctx.layout, addedSections: ctx.draft.blocks || [], photoPicks: ctx.draft.photoPick || {}, extraPages: (ctx.draft.extraPages || []).map((p) => ({ slug: p.slug, title: p.title, page: p.content })) }).slice(0, 80000)}
-
-${ctx.draft.design ? `The custom look the draft uses right now (${ctx.draft.design.on === false ? "saved, but the live site is on a template" : "in use"}), as JSON:\n${JSON.stringify(ctx.draft.design).slice(0, 40000)}\n` : "The site uses a template right now, not a custom look.\n"}
-${ctx.structure ? `The page structure your stylesheet styles (the home page, words shortened, as the ${ctx.structureBase || "base"} structure draws it):\n${ctx.structure}\nOther pages use the same header, footer and section classes.\n` : ""}
 Answer only with the answer tool.`;
+}
+
+// What changes from one message to the next: the draft as it is right now, the pages built so far, and the structures
+// the stylesheet styles. Goes in his latest message, after everything that is cached.
+export function siteAIState(ctx) {
+  const d = ctx.draft || {}, D = d.design || null;
+  const pages = (D && D.pages) || {};
+  const extra = (d.extraPages || []).map((p) => ({ slug: p.slug, title: p.title, page: p.content }));
+  const all = ["home", "services", "about", "reviews", "contact", ...(ctx.bookOn ? ["book"] : []), ...extra.map((p) => `x-${p.slug}`)];
+  const built = all.filter((id) => typeof pages[id] === "string" && pages[id].trim());
+  return `THE WEBSITE RIGHT NOW (a draft he may not have saved yet)
+Pages on the site: ${all.join(", ")}. Built by you: ${built.length ? built.join(", ") : "none yet"}. ${built.length < all.length ? `Still drawn by the base design: ${all.filter((x) => !built.includes(x)).join(", ")}.` : "Every page is yours."}
+${D ? `The custom look (${D.on === false ? "saved, but the live site is on a template right now" : "in use"}), as JSON without the pages:\n${JSON.stringify({ ...D, pages: undefined }).slice(0, 70000)}\n` : "There is no custom look yet: the site uses a template. Building pages starts with set_design.\n"}
+${built.map((id) => `The ${id} page you built:\n${pages[id].slice(0, 60000)}`).join("\n\n")}
+
+The site's words and template sections, as JSON:
+${JSON.stringify({ content: d.content || {}, homeSections: ctx.layout || [], addedSections: d.blocks || [], photoPicks: d.photoPick || {}, extraPages: extra }).slice(0, 60000)}
+
+${ctx.structure ? `The header, phone menu and footer the site draws around every page (tags and classes, words shortened). Restyle them with your stylesheet:\n${ctx.structure}\n` : ""}
+${ctx.pageStructure ? `How the base design draws a page you have not built yet (so the look carries over):\n${ctx.pageStructure}\n` : ""}
+${ctx.bookStructure ? `The booking widget inside {{booking}} (style it with your stylesheet to match the booking pages he likes):\n${ctx.bookStructure}\n` : ""}`;
 }
 
 // ── Applying what the model proposed ───────────────────────────────────────────────────────────────
@@ -144,9 +261,14 @@ const labelOf = (key, blocks) => {
   return b ? `the ${b.type} section${b.heading ? ` "${b.heading}"` : ""}` : key;
 };
 
-// Pure: (draft, ops, {layout, photos}) -> {draft, done: [plain English], skipped: [plain English]}.
+const PAGE_NAMES = { home: "Home", services: "Services", about: "About", reviews: "Reviews", contact: "Contact", book: "Book" };
+// The look goes first, then new pages, then everything else, then the pages it built: so one answer can design the look,
+// add a page and build its layout, in whatever order the model wrote them.
+const OP_ORDER = { set_design: 0, add_page: 1, set_page: 3, clear_page: 3 };
+
+// Pure: (draft, ops, {layout, photos, videos, cl}) -> {draft, done: [plain English], skipped: [plain English]}.
 // `layout` is the resolved home order the draft renders with (site-render homeLayout), so a move always has a place.
-export function applySiteOps(draft0, ops, { layout = [], photos = [], cl = null } = {}) {
+export function applySiteOps(draft0, ops, { layout = [], photos = [], videos = [], cl = null } = {}) {
   const d = { content: JSON.parse(JSON.stringify(draft0.content || {})), blocks: JSON.parse(JSON.stringify(draft0.blocks || [])), photoPick: { ...(draft0.photoPick || {}) },
     extraPages: JSON.parse(JSON.stringify(Array.isArray(draft0.extraPages) ? draft0.extraPages : [])),
     ...(draft0.design ? { design: JSON.parse(JSON.stringify(draft0.design)) } : {}),
@@ -160,7 +282,12 @@ export function applySiteOps(draft0, ops, { layout = [], photos = [], cl = null 
     const cta = at("cta");
     L.splice(i >= 0 ? i + 1 : (cta >= 0 ? cta : L.length), 0, entry);
   };
-  for (const o of (Array.isArray(ops) ? ops : []).slice(0, MAX_OPS)) {
+  const list = (Array.isArray(ops) ? ops : []).slice(0, MAX_OPS).map((o, i) => ({ o, i, r: OP_ORDER[o && o.op] == null ? 2 : OP_ORDER[o && o.op] }))
+    .sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.o);
+  const okPhotos = photos.map((p) => (p && p.url) || p).filter(Boolean), okMedia = videos.map((v) => (v && v.url) || v).filter(Boolean);
+  const bookOn = cl ? intakeOf(cl).how === "book" : true;
+  const pageName = (id) => PAGE_NAMES[id] || ((d.extraPages.find((p) => `x-${p.slug}` === id) || {}).title) || id;
+  for (const o of list) {
     const op = o && o.op;
     if (op === "set_text") {
       if (o.path === "about.story") { d.content.about = { ...(d.content.about || {}), story: String(o.value || "").split(/\n\s*\n/).map((p) => tidy(p, 700)).filter(Boolean).slice(0, 4) }; done.push("Rewrote your story"); continue; }
@@ -231,6 +358,24 @@ export function applySiteOps(draft0, ops, { layout = [], photos = [], cl = null 
       if (!nd) { skipped.push("Didn't change the look: it needs at least a background, text and accent colour"); continue; }
       const first = !d.design || d.design.on === false;
       d.design = nd; done.push(first ? `Designed a custom look: ${nd.name}` : `Updated the custom look${nd.name ? `: ${nd.name}` : ""}`);
+    } else if (op === "set_page" || op === "clear_page") {
+      // A page built from scratch (KB site-custom-build): its own HTML, cleaned in ./site-custom.mjs, kept with the look.
+      const id = String(o.target || "").trim().toLowerCase();
+      if (!customPageOk(id) || (id.startsWith("x-") && !d.extraPages.some((p) => `x-${p.slug}` === id))) { skipped.push(`Couldn't find the page "${id || "?"}"`); continue; }
+      if (op === "clear_page") {
+        if (d.design && d.design.pages && d.design.pages[id]) { const pages = { ...d.design.pages }; delete pages[id]; d.design = { ...d.design, pages }; done.push(`Gave the ${pageName(id)} page back to the base design`); }
+        else skipped.push(`The ${pageName(id)} page was already the base design's`);
+        continue;
+      }
+      if (id === "book" && !bookOn) { skipped.push("Online booking is off, so there's no Book page yet. Turn it on in the Booking card, then ask again."); continue; }
+      if (!d.design) { skipped.push(`Didn't build the ${pageName(id)} page: it needs the custom look first`); continue; }
+      const html = cleanCustomHtml(o.html, { okPhotos, okMedia });
+      if (!html || html.replace(/<[^>]+>/g, "").replace(/\{\{[a-z_]+\}\}/g, "").trim().length < 20) { skipped.push(`Didn't build the ${pageName(id)} page: nothing usable came through`); continue; }
+      const pages = { ...((d.design && d.design.pages) || {}) }, was = !!pages[id];
+      pages[id] = html;
+      if (Object.values(pages).reduce((n, x) => n + String(x || "").length, 0) > MAX_ALL_PAGES) { skipped.push(`Didn't build the ${pageName(id)} page: the site's pages are too big all together. Trim one first.`); continue; }
+      d.design = { ...d.design, pages, on: true };
+      done.push(was ? `Rebuilt the ${pageName(id)} page` : `Built the ${pageName(id)} page from scratch`);
     } else skipped.push("Skipped a change I couldn't make");
   }
   // The top of the page always first.

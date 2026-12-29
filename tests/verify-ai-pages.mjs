@@ -45,7 +45,7 @@ const page = (h = "Fleet washing done right") => ({ headline: h, intro: "We keep
 {
   const P = A.siteAISystem({ name: "Covet", website: {} }, { draft: { content: {}, extraPages: [{ slug: "gift-cards", title: "Gift Cards", content: page() }] }, layout: [], photos: [], pageRule: "This is a client's website. Their agreement includes 3 extra pages" });
   ok("it knows it can add whole pages", /whole new pages \(add_page, update_page, remove_page\)/.test(P));
-  ok("it sees the pages the site has", /"slug":"gift-cards"/.test(P));
+  ok("it sees the pages the site has", /"slug":"gift-cards"/.test(A.siteAIState({ draft: { content: {}, extraPages: [{ slug: "gift-cards", title: "Gift Cards", content: page() }] }, layout: [] })));
   ok("a client's allowance is in the brief", /agreement includes 3 extra pages/.test(P));
   ok("🔴 the brief itself has no dashes", !/[\u2013\u2014]/.test(P.replace(/"intro":"[^"]*"/g, "")));
   const bg = readFileSync(new URL("../netlify/functions/site-ai-background.mjs", import.meta.url), "utf8");
@@ -59,7 +59,7 @@ const page = (h = "Fleet washing done right") => ({ headline: h, intro: "We keep
   ok("the draft carries the pages", /const seDraftOf=\(w,cl\)=>\(\{[^\n]*\n\s*extraPages:/.test(ui));
   ok("save writes them, cleaned, and Undo brings the old ones back", /extraPages:xp,layout:draft\.layout/.test(ui) && /"extraPages" in h\?\{extraPages:h\.extraPages\}/.test(ui) && /const snap=\{extraPages:w\.extraPages/.test(ui));
   ok("🔴 saving a client's paid page asks first", /if\(isClient\)\{ const allow=wdExtraAllowance\(wdTerms\(client\)\)/.test(ui) && /Save it to the website anyway\?/.test(ui));
-  ok("the preview can show each new page", /setPvPage\(id\)/.test(ui) && /"x-"\+p\.slug===pvPage/.test(ui));
+  ok("the preview can show each new page", /setPvPage\(id\)/.test(ui) && /\.\.\.\(draft\.extraPages\|\|\[\]\)\.map\(p=>\["x-"\+p\.slug,p\.title\]\)\]/.test(ui) && /page=\{pvShown\}/.test(ui));
 }
 
 // ── Screen recordings of sites he likes ──
