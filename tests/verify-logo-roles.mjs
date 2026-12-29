@@ -30,7 +30,14 @@ n = M.applyLogoRole(cl, "c1/logo/icon.png", "main");
 ok("making the icon the main logo leaves no icon (never the same picture twice)", n.brandLogo === U("icon") && !n.brand.iconUrl);
 n = M.applyLogoRole(cl, "c1/logo/icon.png", "other");
 ok("the icon set to other: no icon, main unchanged", !n.brand.iconUrl && n.brandLogo === U("full"));
-ok("a photo can't be given a logo job", !!M.applyLogoRole(cl, "c1/photo/p.jpg", "main").error);
+n = M.applyLogoRole(cl, "c1/photo/p.jpg", "icon");
+ok("a picture filed as a photo can be picked straight in as the icon (it becomes a logo)", n.brand.iconUrl === U("p") && n.mediaLibrary.find((x) => x.path === "c1/photo/p.jpg").category === "logo" && n.brandLogo === U("full"));
+// 🔴 The landing page's own logo field used to win over every Assets choice (Bryson: "it doesnt let me change the main logo").
+const withLp = { ...cl, landingPage: { headline: "x", logo: "https://old-site.example/logo.png" } };
+n = M.applyLogoRole(withLp, "c1/logo/white.png", "main");
+ok("🔴 choosing a main logo moves the landing page's logo too, so both pages change", n.landingPage.logo === U("white") && n.brandLogo === U("white"));
+ok("a landing page with no logo of its own is left alone", !("logo" in (M.applyLogoRole({ ...cl, landingPage: { headline: "x" } }, "c1/logo/white.png", "main").landingPage || {})));
+ok("the Main label follows the logo the pages really show", M.logoRoleOf({ ...cl, landingPage: { logo: U("white") } }, lib[2]) === "main" && M.logoRoleOf({ ...cl, landingPage: { logo: U("white") } }, lib[1]) === "other");
 ok("an unknown job is refused", !!M.applyLogoRole(cl, "c1/logo/icon.png", "banner").error);
 ok("🔴 the record it was given is never changed", cl.brandLogo === U("full") && cl.brand.iconUrl === U("icon"));
 
@@ -62,6 +69,12 @@ const ui = src("../index.html");
 ok("Assets shows Main logo / Icon / Other on each logo", /\["main","Main logo",/.test(ui) && /\["icon","Icon",/.test(ui) && /handleLogoRole\(m,v\)/.test(ui));
 ok("the Brand kit's logo upload is always the main logo", /bkUpload\(client, file, "logo", \{ role:"main" \}\)/.test(ui));
 ok("a cropped logo keeps its job", /osLogoRole\(client, media\)/.test(ui) && /lRole === "icon" \? \{ brand:/.test(ui));
+
+// The Logos panel at the top of Assets (Bryson, 2026-12-29: "under assets it doesnt let me change the main logo, icons").
+ok("Assets has a Main logo slot and an Icon slot, each with Upload and Choose from Assets", /\["main","Main logo",/.test(ui) && /\["icon","Icon","The small logo\./.test(ui) && /uploadLogoRole\(f,role\)/.test(ui) && /Choose from Assets/.test(ui));
+ok("🔴 the slot shows the logo the pages really show (landing page field first)", ui.slice(ui.indexOf("const osShownLogo = "), ui.indexOf("const osShownLogo = ") + 600).includes("return h((c.landingPage || {}).logo) || h(c.brandLogo)"));
+ok("🔴 the OS keeps the server's logo answer, landing page field included, so a later save can't undo it", /next\.landingPage = \{ \.\.\.next\.landingPage, logo: d\.landingLogo \|\| "" \}/.test(ui) && (ui.match(/onUpdate\(osTakeLogo\(client,/g) || []).length >= 3);
+ok("uploading into a slot sends its job", /bkUpload\(client, file, "logo", \{ role \}\)/.test(ui));
 
 // "Meet the doctor" only where a customer sees a doctor (Bryson, 2026-12-29). The old check read "Covet" as a vet.
 {

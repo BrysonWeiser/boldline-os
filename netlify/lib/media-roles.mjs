@@ -136,6 +136,9 @@ export const iconUrlOf = (cl) => { const u = String(((cl && cl.brand) || {}).ico
 export function logoRoleOf(cl, m) {
   if (!isLogoImg(m) || !m.url) return "";
   if (iconUrlOf(cl) === m.url) return "icon";
+  // The logo the pages actually show (the landing page's own field first, as logoSourceOf reads it).
+  const shown = String(((cl && cl.landingPage) || {}).logo || (cl && cl.brandLogo) || "");
+  if (shown && (cl.mediaLibrary || []).some((x) => x && x.url === shown && isLogoImg(x))) return m.url === shown ? "main" : "other";
   const main = logoEntryOf(cl);
   return main && main.url === m.url ? "main" : "other";
 }
@@ -146,9 +149,12 @@ const withIcon = (c, url) => { const brand = { ...(c.brand || {}) }; if (url) br
 export function applyLogoRole(cl, path, role) {
   const c = cl || {};
   if (!LOGO_ROLES.includes(role)) return { error: "Pick main logo, icon or other." };
-  const m = (c.mediaLibrary || []).find((x) => x && x.path === path);
-  if (!m || !isLogoImg(m) || !m.url) return { error: "Mark it as a logo first." };
+  let m = (c.mediaLibrary || []).find((x) => x && x.path === path);
+  if (!m || !m.url || !imageUseOf(m)) return { error: "That image could not be found." };
   let next = c;
+  // A picture still filed as a photo can be picked straight in (Bryson picks his logo from Assets): it becomes a logo.
+  if (!isLogoImg(m)) { const lm = { ...m, category: "logo" }; delete lm.subject; delete lm.both;
+    next = { ...c, mediaLibrary: (c.mediaLibrary || []).map((x) => (x === m ? lm : x)) }; m = lm; }
   const wasIcon = iconUrlOf(c) === m.url, wasMain = logoRoleOf(c, m) === "main";
   if (role === "main") { if (wasIcon) next = withIcon(next, ""); return pointLogoAt(next, m.url); }
   if (role === "icon") { next = withIcon(next, m.url); return wasMain ? dropLogo(next, m.url) : next; }
@@ -177,7 +183,11 @@ export function applyImageUse(cl, path, use, subject) {
 }
 
 // The chosen image becomes THE logo everywhere one is read (website, landing page, emails, portal).
-const pointLogoAt = (c, url) => ({ ...c, brandLogo: url, brand: { ...(c.brand || {}), logoUrl: url } });
+// 🔴 The landing page's own logo field WINS over brandLogo on both page types (logoSourceOf), so a logo set there once
+// (often copied from their old website) made every later "Main logo" choice invisible (Bryson, 2026-12-29: "under assets
+// it doesnt let me change the main logo"). Choosing a main logo now moves that field too. KB logo-roles.
+export const pointLogoAt = (c, url) => ({ ...c, brandLogo: url, brand: { ...(c.brand || {}), logoUrl: url },
+  ...(c.landingPage && c.landingPage.logo ? { landingPage: { ...c.landingPage, logo: url } } : {}) });
 // An image that WAS the logo stops being one: the next logo in the library takes over, or there is none.
 export function dropLogo(c, url) {
   const cands = (c.mediaLibrary || []).filter((m) => isLogoImg(m) && m.url && m.url !== url && m.url !== iconUrlOf(c));
@@ -185,6 +195,7 @@ export function dropLogo(c, url) {
   const nextLogo = cands.find((m) => !looksLikeIcon(m)) || cands[0];
   if (nextLogo) return pointLogoAt(c, nextLogo.url);
   const out = { ...c }; delete out.brandLogo;
+  if (out.landingPage && out.landingPage.logo === url) { out.landingPage = { ...out.landingPage }; delete out.landingPage.logo; }
   if (out.brand && out.brand.logoUrl === url) { out.brand = { ...out.brand }; delete out.brand.logoUrl; }
   return out;
 }

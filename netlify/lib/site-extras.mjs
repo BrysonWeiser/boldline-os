@@ -15,7 +15,7 @@
 
 import { healthBlocks } from "./health-mode.mjs";
 import { bookingConfig, intakeOf, shownPhoneOf, contactWaysOf, DAY_NAMES } from "./booking.mjs";
-import { areaList, joinAreas } from "./service-areas.mjs";
+import { areaList, joinAreas, streetAddressOf } from "./service-areas.mjs";
 
 export const MAX_POPUPS = 6;
 export const CHAT_MAX_TURNS = 20;
@@ -82,7 +82,7 @@ export function chatBrief(cl, C, base) {
   L.push("", "FACTS. This is everything you know. Never go beyond it.");
   L.push(`- Business: ${name}`);
   if (phone) L.push(`- Phone: ${phone}`);
-  if (cl && cl.businessAddress) L.push(`- Address: ${str(cl.businessAddress, 200)}`);
+  if (streetAddressOf(cl)) L.push(`- Address: ${str(streetAddressOf(cl), 200)}`);
   if (places.length) L.push(`- Service area (always name every place if you name it): ${joinAreas(places)}`);
   else if (C.area) L.push(`- Service area: ${C.area}`);
   if (C.services && C.services.length) {

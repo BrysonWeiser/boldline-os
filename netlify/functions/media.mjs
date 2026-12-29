@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { gbpReady, loadConn, accessToken, addPhoto, photoAllowed, PHOTO_CATS } from "../lib/gbp.mjs";
 import { dispatchAlert } from "../lib/alerts-shared.mjs";
-import { applyImageUse, applyLogoRole, dropLogo, iconUrlOf, looksLikeIcon, logoEntryOf, SUBJECT_KEYS } from "../lib/media-roles.mjs";
+import { applyImageUse, applyLogoRole, dropLogo, iconUrlOf, looksLikeIcon, logoEntryOf, pointLogoAt, SUBJECT_KEYS } from "../lib/media-roles.mjs";
 import { applyLogoClean } from "../lib/logo-cutout.mjs";
 
 const BUCKET = "client-media";
@@ -112,7 +112,7 @@ export default async (req) => {
     if (next.error) return json({ ok: false, error: next.error }, 400);
     const { error: useErr } = await supabaseAdmin.from("clients").update({ data: next, updated_at: new Date().toISOString() }).eq("id", data.id);
     if (useErr) { console.error("Media use save failed:", useErr); return json({ ok: false, error: "save failed" }, 500); }
-    return json({ ok: true, mediaLibrary: next.mediaLibrary, brandLogo: next.brandLogo || "", brand: next.brand || {} }, 200);
+    return json({ ok: true, mediaLibrary: next.mediaLibrary, brandLogo: next.brandLogo || "", brand: next.brand || {}, landingLogo: (next.landingPage || {}).logo || "" }, 200);
   }
 
   // Main logo, icon logo or other (KB logo-roles).
@@ -121,7 +121,7 @@ export default async (req) => {
     if (next.error) return json({ ok: false, error: next.error }, 400);
     const { error: roleErr } = await supabaseAdmin.from("clients").update({ data: next, updated_at: new Date().toISOString() }).eq("id", data.id);
     if (roleErr) { console.error("Media logo-role save failed:", roleErr); return json({ ok: false, error: "save failed" }, 500); }
-    return json({ ok: true, mediaLibrary: next.mediaLibrary, brandLogo: next.brandLogo || "", brand: next.brand || {} }, 200);
+    return json({ ok: true, mediaLibrary: next.mediaLibrary, brandLogo: next.brandLogo || "", brand: next.brand || {}, landingLogo: (next.landingPage || {}).logo || "" }, 200);
   }
 
   if (action === "delete") {
@@ -138,7 +138,7 @@ export default async (req) => {
       console.error("Media delete save failed:", updateError);
       return json({ ok: false, error: "save failed" }, 500);
     }
-    return json({ ok: true, mediaLibrary: nextData.mediaLibrary, brandLogo: nextData.brandLogo || "", brand: nextData.brand || {} }, 200);
+    return json({ ok: true, mediaLibrary: nextData.mediaLibrary, brandLogo: nextData.brandLogo || "", brand: nextData.brand || {}, landingLogo: (nextData.landingPage || {}).logo || "" }, 200);
   }
 
   const { data: pub } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(path);
@@ -170,7 +170,7 @@ export default async (req) => {
   if (category === "logo" && /^image\//.test(String(body.contentType || "image/")) ) {
     const main = logoEntryOf(client), role = ["main", "icon", "other"].includes(body.role) ? body.role
       : main && looksLikeIcon(entry) && !looksLikeIcon(main) && !iconUrlOf(client) ? "icon" : "main";
-    if (role === "main") { nextData.brandLogo = entry.url; nextData.brand = { ...(client.brand || {}), logoUrl: entry.url }; }
+    if (role === "main") { nextData.brandLogo = entry.url; nextData.brand = { ...(client.brand || {}), logoUrl: entry.url }; if (client.landingPage && client.landingPage.logo) nextData.landingPage = pointLogoAt(client, entry.url).landingPage; }
     if (role === "icon") nextData.brand = { ...(client.brand || {}), iconUrl: entry.url };
   }
   const { error: updateError } = await supabaseAdmin.from("clients").update({ data: nextData, updated_at: new Date().toISOString() }).eq("id", data.id);
@@ -179,5 +179,5 @@ export default async (req) => {
     return json({ ok: false, error: "save failed" }, 500);
   }
 
-  return json({ ok: true, mediaLibrary: nextData.mediaLibrary, brandLogo: nextData.brandLogo || "", brand: nextData.brand || {} }, 200);
+  return json({ ok: true, mediaLibrary: nextData.mediaLibrary, brandLogo: nextData.brandLogo || "", brand: nextData.brand || {}, landingLogo: (nextData.landingPage || {}).logo || "" }, 200);
 };

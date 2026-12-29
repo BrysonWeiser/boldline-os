@@ -29,5 +29,24 @@ const long = cl({ campaignSetup: { serviceArea: Array.from({ length: 14 }, (_, i
 ok("a long list is no longer chopped at 120 letters", /Townname13/.test(words(renderSite(long, "contact", { base: "https://x/site/x", theme: "aurora" }))));
 ok("🔴 both AI writers are told to name every place or none", /\$\{AREA_RULE\}/.test(src("netlify/functions/generate-landing.mjs")) && /\$\{AREA_RULE\}/.test(src("netlify/functions/site-build-background.mjs")) && !/[—–]/.test(A.AREA_RULE));
 
+// 🔴 Covet's footer, 2026-12-29: towns typed one per line read "Gilbert, Arizona Chandler, Arizona ...", and the towns sat
+// in the business address box, so they were printed under Contact (and mapped on the Contact page).
+{
+  const towns = "Gilbert, Arizona\nChandler, Arizona\nTempe, Arizona\nMesa, Arizona\nApache Junction, Arizona\nQueen Creek, Arizona";
+  ok("one town per line stays one town per line", A.areaList(towns).join("|") === "Gilbert|Chandler|Tempe|Mesa|Apache Junction|Queen Creek", A.areaList(towns));
+  ok("...even squashed onto one line", A.areaList(towns.replace(/\n/g, " ")).join("|") === "Gilbert|Chandler|Tempe|Mesa|Apache Junction|Queen Creek");
+  ok("real names that start with a state stay whole", A.areaList("Kansas City, Overland Park").join("|") === "Kansas City|Overland Park" && A.areaList("Virginia Beach, Norfolk, Virginia").join("|") === "Virginia Beach|Norfolk");
+  const cov = { id: "c", name: "Covet Detailing", niche: "Auto Detailing", leadToken: "T", landingSlug: "covet", businessAddress: towns, campaignSetup: { serviceArea: towns }, website: { published: true, content: { hero: { headline: "Covet" } } } };
+  for (const pg of ["home", "contact"]) {
+    const h = renderSite(cov, pg, { base: "https://x/site/x", theme: "editorial" }), ft = h.slice(h.indexOf('<footer class="ft"'));
+    ok(`${pg}: the towns read properly ("Serving Gilbert, Chandler ...")`, /Serving Gilbert, Chandler, Tempe, Mesa, Apache Junction and Queen Creek/.test(ft) && !/Arizona Chandler/.test(h));
+    ok(`🔴 ${pg}: a list of towns is never shown as the address under Contact`, !/<h4>Contact<\/h4>[^]*?Gilbert/.test(ft.split("</div>").slice(0, 4).join("</div>")) && !h.includes('"address":'));
+  }
+  ok("🔴 the Contact page doesn't map a list of towns", !/class="map/.test(renderSite(cov, "contact", { base: "https://x/site/x", theme: "editorial" })));
+  ok("a real street address still shows and maps", /class="map/.test(renderSite({ ...cov, businessAddress: "1234 Main St, Mesa, AZ 85201" }, "contact", { base: "https://x/site/x", theme: "editorial" })) && A.streetAddressOf({ businessAddress: "1234 Main St\nMesa, AZ" }) === "1234 Main St, Mesa, AZ");
+  const hb = renderSite({ ...cov, booking: { on: true, packages: [{ id: "a", name: "Full detail", price: "$200", minutes: 120 }] } }, "home", { base: "https://x/site/x", theme: "editorial" });
+  ok("with nothing to call or email, Contact offers booking online", /<h4>Contact<\/h4><a href="https:\/\/x\/site\/x\/book\/" data-page="book">Book online<\/a>/.test(hb));
+}
+
 if (fails.length) { console.log(`✕ ${fails.length} failed, ${pass} passed`); fails.forEach((f) => console.log("  ✕ " + f)); process.exit(1); }
 console.log(`✓ verify-service-areas: ${pass} checks passed`);

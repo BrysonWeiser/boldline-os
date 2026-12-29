@@ -21,6 +21,11 @@ export function areaList(raw) {
     // "Mesa AZ" / "Mesa Arizona": the state rides on the town, it is not a town of its own.
     const words = p.split(" ");
     while (words.length > 1 && STATES.has(words[words.length - 1].toLowerCase().replace(/\./g, ""))) words.pop();
+    // 🔴 "Gilbert, Arizona Chandler, Arizona Tempe" (one town per line, squashed onto one line somewhere): the state of
+    // the town before leads this piece. Only dropped when that same state also stands on its own in the list, and never
+    // from a real name like "Kansas City", "Virginia Beach" or "Colorado Springs" (Bryson, 2026-12-29, footer screenshot).
+    if (words.length > 1 && STATES.has(words[0].toLowerCase()) && !/^(city|beach|springs|falls|heights|township|gap|park)$/i.test(words[words.length - 1])
+      && new RegExp(`(^|,)\\s*${esc(words[0])}\\s*(,|$)`, "i").test(String(raw).replace(/\s+/g, " ").replace(new RegExp(`(\\S)\\s+(?=${esc(words[0])}\\s)`, "gi"), "$1,"))) words.shift();
     if (words.length > 2 && STATES.has(words.slice(-2).join(" ").toLowerCase())) words.splice(-2);
     p = words.join(" ").replace(/^(and|&)\s+/i, "").trim();
     if (!p || STATES.has(p.toLowerCase().replace(/\./g, "")) || FILLER.test(p) || p.length > 40) continue;
@@ -64,3 +69,10 @@ export const clientAreas = (cl) => { const cs = (cl && cl.campaignSetup) || {}; 
 
 // What the writers are told. Kept here so the landing page and the website writer can never say it differently.
 export const AREA_RULE = "If you name the service area anywhere, name EVERY place in it, in full. Never list some of the towns and leave others out, and never add a place that is not listed. If the full list is too long for a line, say the region in general words instead.";
+
+// A real address ("1234 Main St, Mesa, AZ", or one town), or nothing. A mobile business often puts its towns in the address box;
+// a list of towns is not where to find them, so the website's Contact column, Contact page and Google listing data leave
+// it out (the "Serving ..." line already names every town). Bryson, 2026-12-29. KB service-areas.
+export const streetAddressOf = (cl) => { const a = String((cl && cl.businessAddress) || "").trim();
+  // One town ("Phoenix, AZ") is still a fine thing to show; two or more is a service area, not an address.
+  return /\d/.test(a) || /\bp\.?\s?o\.?\s+box\b/i.test(a) || areaList(a).length <= 1 ? a.replace(/\s*\n\s*/g, ", ") : ""; };

@@ -35,7 +35,7 @@ ok("nothing else in the library changes", JSON.stringify(both.mediaLibrary.slice
 // 2. The server action: only this client's own images, and deleting the logo can't leave a dead link.
 const MS = src("netlify/functions/media.mjs");
 ok("🔴 the switch only runs after the 'is this file theirs' check", MS.indexOf("if (!path.startsWith(`${data.id}/`) && !fromTheirDemo)") < MS.indexOf('if (action === "use")') && /action !== "use"\)/.test(MS));
-ok("it answers with where the logo now points, so the OS can't save over it", /return json\(\{ ok: true, mediaLibrary: next\.mediaLibrary, brandLogo: next\.brandLogo \|\| "", brand: next\.brand \|\| \{\} \}/.test(MS));
+ok("it answers with where the logo now points, so the OS can't save over it", /return json\(\{ ok: true, mediaLibrary: next\.mediaLibrary, brandLogo: next\.brandLogo \|\| "", brand: next\.brand \|\| \{\}, landingLogo: \(next\.landingPage \|\| \{\}\)\.logo \|\| "" \}/.test(MS));
 ok("deleting the logo hands the job to the next logo", /if \(gone && gone\.url && client\.brandLogo === gone\.url\) nextData = dropLogo\(nextData, gone\.url\);/.test(MS));
 ok("🔴 the portal preview can't switch anything (every POST refused there)", /if\(BL_PREVIEW\)\{var _blFetch=window\.fetch;window\.fetch=function\(u,o\)\{var m=\(\(o&&o\.method\)\|\|'GET'\)\.toUpperCase\(\);if\(m==='GET'/.test(src("netlify/functions/portal.mjs")));
 
@@ -63,7 +63,7 @@ ok("no dashes or emojis in what the client reads", words.length > 20 && !/[—�
 // 5. The OS.
 const S = src("index.html");
 ok("🔴 the OS gallery has the same three buttons, on photos and logos only", /\{\(m\.category==="photo"\|\|m\.category==="logo"\)&&\(\s*<div role="group" aria-label="Use this image as"/.test(S) && /\[\["photo","Photo"\],\["logo","Logo"\],\["both","Both"\]\]/.test(S));
-ok("🔴 the OS takes the server's logo back after a switch, so its next save can't undo it", /const handleMediaUse = async[\s\S]{0,700}if\(d\.brandLogo\) next\.brandLogo = d\.brandLogo; else delete next\.brandLogo;/.test(S));
+ok("🔴 the OS takes the server's logo back after a switch, so its next save can't undo it", /const handleMediaUse = async[\s\S]{0,700}onUpdate\(osTakeLogo\(client,/.test(S) && /if \(d\.brand\) \{ if \(d\.brandLogo\) next\.brandLogo = d\.brandLogo; else delete next\.brandLogo; \}/.test(S));
 ok("cropping a Both image keeps it Both, and the logo follows the crop", /media\.both \? \{ \.\.\.x, both: true \}/.test(S) && /\{ brandLogo: fresh\.url, brand: \{ \.\.\.\(client\.brand \|\| \{\}\), logoUrl: fresh\.url \} \}/.test(S));
 // Every reader asks the shared question, never the raw category.
 for (const f of ["netlify/lib/site-render.mjs", "netlify/functions/landing.mjs", "netlify/lib/portal-brand.mjs", "netlify/lib/website-needs.mjs", "netlify/functions/site-ai-background.mjs"])
