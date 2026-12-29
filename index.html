@@ -5021,18 +5021,18 @@ function CropStudio({ client, media, onDone, onCancel }) {
       // Cutting from the on-screen copy would hand back a 300px image off a 12MP photo.
       const sx = nat.w / el.clientWidth, sy = nat.h / el.clientHeight;
       let cw = Math.round(box.w * sx), ch = Math.round(box.h * sy);
-      const cap = 1600, over = Math.max(cw, ch) / cap;
-      const ow = over > 1 ? Math.round(cw / over) : cw;
-      const oh = over > 1 ? Math.round(ch / over) : ch;
+      // 🔴 No size cap (Bryson, 2026-12-29: keep the size and resolution): the crop is every pixel of the area picked.
+      // A logo or a PNG/WebP stays a lossless PNG, see-through parts included; a photo is saved at top JPEG quality.
+      const ow = cw, oh = ch, lossless = media.category === "logo" || /\.(png|webp)(\?|$)/i.test(String(media.url || media.path || ""));
       const cv = document.createElement("canvas"); cv.width = ow; cv.height = oh;
       const ctx = cv.getContext("2d");
-      ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, ow, oh);
+      if (!lossless) { ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, ow, oh); }
       ctx.drawImage(el, Math.round(box.x * sx), Math.round(box.y * sy), cw, ch, 0, 0, ow, oh);
-      const blob = await new Promise((res) => cv.toBlob(res, "image/jpeg", 0.88));
+      const blob = await new Promise((res) => cv.toBlob(res, lossless ? "image/png" : "image/jpeg", 0.95));
       if (!blob) throw new Error("The crop could not be created. Try a slightly smaller area.");
 
       const base = String(media.label || "photo").replace(/\.[^.]+$/, "");
-      const name = `${base}-cropped.jpg`;
+      const name = `${base}-cropped.${lossless ? "png" : "jpg"}`;
       const tok = encodeURIComponent(client.portalToken);
       const cat = media.category === "logo" ? "logo" : "photo";
       // A cropped logo keeps its job: the main logo stays the main logo, the icon stays the icon (KB logo-roles).
@@ -5042,7 +5042,7 @@ function CropStudio({ client, media, onDone, onCancel }) {
         body: JSON.stringify({ filename: name, category: cat }),
       }).then((r) => r.json());
       if (!sign || !sign.ok) throw new Error((sign && sign.error) || "Could not start the upload.");
-      const put = await fetch(sign.signedUrl, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: blob });
+      const put = await fetch(sign.signedUrl, { method: "PUT", headers: { "Content-Type": lossless ? "image/png" : "image/jpeg" }, body: blob });
       if (!put.ok) throw new Error("The upload was refused.");
       const conf = await fetch(`/.netlify/functions/media?action=confirm&token=${tok}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -7245,14 +7245,17 @@ function WebsiteDemosScreen({onBack,isDesktop,onCreateClient}){
 // ── Their own photos and videos on a demo (Bryson, 2026-11-05: "make sure for the social media ones that it takes
 // pictures and videos etc from what's shown on the accounts"). Instagram, Facebook and TikTok don't let an outside
 // system read an account (KB meta-parked-work item 5), so he saves or screenshots them on his phone and adds them
-// here. Photos are shrunk on the phone first (2000px, so the demo stays fast) and go in front of the stock photos;
+// here. Photos go up at their own size (the page shows a screen-sized copy) and go in front of the stock photos;
 // videos become one section on the home page. They are the business's own work: this private demo only.
+// Kept at their own size and resolution (Bryson, 2026-12-29); the demo page asks storage for a screen-sized copy.
+// An iPhone HEIC photo becomes a full-size JPEG so a browser can show it.
 const demoPrepPhoto=async(file)=>{
-  try{ const bm=await createImageBitmap(file); const k=Math.min(1,2000/Math.max(bm.width,bm.height));
-    const cv=document.createElement("canvas"); cv.width=Math.max(1,Math.round(bm.width*k)); cv.height=Math.max(1,Math.round(bm.height*k));
-    cv.getContext("2d").drawImage(bm,0,0,cv.width,cv.height);
-    const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",0.86)); if(blob) return blob; }catch(e){}
-  return /^image\/(jpeg|png|webp)$/.test(file.type)?file:null; };
+  if(/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return file;
+  try{ const bm=await createImageBitmap(file);
+    const cv=document.createElement("canvas"); cv.width=bm.width; cv.height=bm.height;
+    cv.getContext("2d").drawImage(bm,0,0);
+    const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",0.95)); if(blob) return blob; }catch(e){}
+  return null; };
 // A phone video (Instagram reel, TikTok) is taller than wide, and is shown that way.
 const demoVideoTall=(file)=>new Promise(res=>{ let done=false; const fin=(v)=>{ if(!done){ done=true; res(v); } };
   try{ const u=URL.createObjectURL(file); const v=document.createElement("video"); v.preload="metadata"; v.muted=true;
@@ -11133,16 +11136,33 @@ const bkSvgColors = (t) => { const counts = new Map();   // same as svgColors in
 // 🔴 PHOTOS STRAIGHT OFF A PHONE MADE THE WHOLE OS LAG (Bryson, 2026-12-01: "i just uploaded 6 photos and now the
 // whole os is laggy"). A phone photo is 3 to 12 MB and 4000+ pixels wide, and the OS was storing them as-is AND showing
 // them at full size even as 64px previews, so six of them meant decoding dozens of megapixels on every screen. Two
-// fixes, both here: a photo is shrunk to 2000px before it uploads (the same as demo photos and the client portal),
-// and every preview asks storage for a small copy (osThumb). Pages and ads still get full quality. KB os-photo-weight.
-const osShrinkPhoto = async (file) => {
-  if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type || "")) return file;   // GIF, SVG and video go up untouched
+// fixes: every preview asks storage for a small copy (osThumb). (Uploads used to be shrunk to 2000px too; no longer.)
+// 🔴 EVERY UPLOAD KEEPS ITS OWN SIZE AND RESOLUTION (Bryson, 2026-12-29: "make sure when i upload files especially ones
+// with images and or videos that the os keeps the same size and resolution that they are in the file"). The file goes up
+// exactly as it is: no shrinking, no re-saving. The OS's own previews still ask storage for a small copy (osThumb) and
+// the website and landing page ask for a screen-sized copy, so nothing gets slower; the original stays in storage.
+// The one exception: an iPhone HEIC photo, which most browsers cannot show at all, becomes a JPEG at its FULL size.
+// KB os-photo-weight.
+const osIsHeic = (f) => /^image\/hei[cf]$/i.test((f && f.type) || "") || /\.hei[cf]$/i.test((f && f.name) || "");
+const osKeepPhoto = async (file) => {
+  if (!osIsHeic(file)) return file;
+  try { const bm = await createImageBitmap(file);
+    const cv = document.createElement("canvas"); cv.width = bm.width; cv.height = bm.height;
+    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bm, 0, 0);
+    const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.95)); if (!blob) return file;
+    const name = String(file.name || "photo").replace(/\.[^.]+$/, "") + ".jpg";
+    try { return new File([blob], name, { type: "image/jpeg" }); } catch (e) { blob.name = name; return blob; }
+  } catch (e) { return file; } };
+// Only for screenshots the AI studies (Websites you like): the AI reads pictures up to a set size, so these alone are
+// made smaller. They are never shown on a page.
+const osAiShot = async (file) => {
+  if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type || "")) return file;
   try { const bm = await createImageBitmap(file); const k = Math.min(1, 2000 / Math.max(bm.width, bm.height));
     if (k === 1 && file.size < 900000) return file;
     const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(bm.width * k)); cv.height = Math.max(1, Math.round(bm.height * k));
     const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bm, 0, 0, cv.width, cv.height);
     const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.86));
-    if (!blob || (k === 1 && blob.size >= file.size)) return file;   // a too-big photo is always made smaller
+    if (!blob || (k === 1 && blob.size >= file.size)) return file;
     const name = String(file.name || "photo").replace(/\.[^.]+$/, "") + ".jpg";
     try { return new File([blob], name, { type: "image/jpeg" }); } catch (e) { blob.name = name; return blob; }
   } catch (e) { return file; } };
@@ -11175,7 +11195,7 @@ const osLogoRole = (cl, m) => {
   return main && main.url === m.url ? "main" : "other";
 };
 const bkUpload = async (client, file0, category, { confirm = true, subject = "", role = "" } = {}) => {
-  const file = category === "photo" ? await osShrinkPhoto(file0) : file0;
+  const file = await osKeepPhoto(file0);
   const tok = encodeURIComponent(client.portalToken || "");
   const sign = await fetch(`/.netlify/functions/media?action=sign&token=${tok}`, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ filename: file.name || "file", category }) }).then((r) => r.json()).catch(() => ({}));
   if (!sign || !sign.ok) throw new Error((sign && sign.error) || "Could not start the upload.");
@@ -11430,10 +11450,13 @@ async function baSplitImage(file) {
   const wide = bm.width >= bm.height * 1.2, tall = bm.height >= bm.width * 1.2;
   if (!wide && !tall) return null;
   const hw = wide ? Math.floor(bm.width / 2) : bm.width, hh = wide ? bm.height : Math.floor(bm.height / 2);
-  const k = Math.min(1, 1600 / Math.max(hw, hh)), base = String(file.name || "photo").replace(/\.[^.]+$/, "");
-  const half = async (sx, sy, tag) => { const cv = document.createElement("canvas"); cv.width = Math.round(hw * k); cv.height = Math.round(hh * k);
-    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bm, sx, sy, hw, hh, 0, 0, cv.width, cv.height);
-    const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.88)); return new File([blob], `${base}-${tag}.jpg`, { type: "image/jpeg" }); };
+  // Each half at the file's own resolution (Bryson, 2026-12-29: keep the size and resolution). A PNG or WebP stays
+  // lossless PNG; a photo is saved at top JPEG quality.
+  const base = String(file.name || "photo").replace(/\.[^.]+$/, ""), png = /^image\/(png|webp)$/i.test(file.type || "");
+  const half = async (sx, sy, tag) => { const cv = document.createElement("canvas"); cv.width = hw; cv.height = hh;
+    const g = cv.getContext("2d"); if (!png) { g.fillStyle = "#fff"; g.fillRect(0, 0, hw, hh); } g.drawImage(bm, sx, sy, hw, hh, 0, 0, hw, hh);
+    const blob = await new Promise((r) => cv.toBlob(r, png ? "image/png" : "image/jpeg", 0.95));
+    return new File([blob], `${base}-${tag}.${png ? "png" : "jpg"}`, { type: png ? "image/png" : "image/jpeg" }); };
   return [await half(0, 0, "before"), await half(wide ? bm.width - hw : 0, wide ? 0 : bm.height - hh, "after")];
 }
 // BRAND-PACK-END
@@ -11653,7 +11676,7 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
   const addBaFound = async () => { const rows=(baFound&&baFound.rows)||[]; if(!rows.length) return; setBusy("bafile");
     let latestLib = lib, added = [], failed = 0;
     for (let i=0;i<rows.length;i++) { const r=rows[i]; say("bafile",`Uploading pair ${i+1} of ${rows.length}...`,true);
-      try { const b = await bkUpload(client, await osShrinkPhoto(r.before), "before-after"); const a = await bkUpload(client, await osShrinkPhoto(r.after), "before-after");
+      try { const b = await bkUpload(client, await osKeepPhoto(r.before), "before-after"); const a = await bkUpload(client, await osKeepPhoto(r.after), "before-after");
         latestLib = a.mediaLibrary || b.mediaLibrary || latestLib;
         added.push({ id: r.id, before: b.url, after: a.url, caption: String(r.caption||"").trim().slice(0,120), addedAt: new Date().toISOString() }); } catch(e){ failed++; } }
     if (added.length) onUpdate({...client, mediaLibrary: latestLib, beforeAfter:[...pairs, ...added].slice(-6)});
@@ -12562,7 +12585,7 @@ function SitesILikeCard({client,onUpdate}){
     if (likes.length >= 12) { setMsg({ t:"That's 12. Remove one to add another.", ok:false }); return; }
     const paths = [];
     for (let i=0;i<shots.length;i++) { setBusy(`Uploading screenshot ${i+1} of ${shots.length}`);
-      try { paths.push(await ofUpload(cur.current, await osShrinkPhoto(shots[i]), "likes")); } catch (e) { setBusy(""); setMsg({ t:e.message, ok:false }); return; } }
+      try { paths.push(await ofUpload(cur.current, await osAiShot(shots[i]), "likes")); } catch (e) { setBusy(""); setMsg({ t:e.message, ok:false }); return; } }
     const videos = [], frames = []; let noFrames = false;
     for (let i=0;i<vids.length;i++) { setBusy(`Taking pictures from video ${i+1} of ${vids.length}`);
       const fr = await ofVideoFrames(vids[i], vids.length > 1 ? 4 : 8); if (!fr.length) noFrames = true;
@@ -13155,7 +13178,7 @@ function BookingExamples({client,onUpdate,sub,lbl,small}){
     if(list.length>=12){ setMsg({t:"That's 12. Remove one to add another.",ok:false}); return; }
     const up=[];
     for(let i=0;i<files.length;i++){ setBusy(`Uploading ${i+1} of ${files.length}`);
-      try{ const f=files[i], g=/^image\//.test(f.type||"")?await osShrinkPhoto(f):f; up.push({path:await ofUpload(cur.current,g,"booking"),name:String(f.name||"file").slice(0,120),type:g.type||f.type||""}); }
+      try{ const f=files[i], g=/^image\//.test(f.type||"")?await osKeepPhoto(f):f; up.push({path:await ofUpload(cur.current,g,"booking"),name:String(f.name||"file").slice(0,120),type:g.type||f.type||""}); }
       catch(e){ setBusy(""); setMsg({t:e.message,ok:false}); return; } }
     setBusy("");
     const ex={id:uid()+uid(),note:note.trim().slice(0,800),files:up,read:"",addedAt:new Date().toISOString()};

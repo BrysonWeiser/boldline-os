@@ -70,6 +70,16 @@ ok("Assets shows Main logo / Icon / Other on each logo", /\["main","Main logo",/
 ok("the Brand kit's logo upload is always the main logo", /bkUpload\(client, file, "logo", \{ role:"main" \}\)/.test(ui));
 ok("a cropped logo keeps its job", /osLogoRole\(client, media\)/.test(ui) && /lRole === "icon" \? \{ brand:/.test(ui));
 
+// 🔴 The server gate: every action the function handles (and the OS calls) must be allowed through. "logo-role" wasn't,
+// so every press said "Invalid action" in the live OS (Bryson, 2026-12-29).
+{ const MS = readFileSync(new URL("../netlify/functions/media.mjs", import.meta.url), "utf8");
+  const listed = JSON.parse((MS.match(/const MEDIA_ACTIONS = (\[[^\]]*\])/) || [, "[]"])[1]);
+  const handled = [...MS.matchAll(/if \(action === "([a-z-]+)"\)/g)].map((m) => m[1]);
+  const called = [...ui.matchAll(/functions\/media\?action=([a-z-]+)/g)].map((m) => m[1]);
+  ok("🔴 every action media.mjs handles is let through its gate", handled.length >= 6 && handled.every((a) => listed.includes(a)));
+  ok("🔴 every action the OS sends to media.mjs is let through", called.includes("logo-role") && called.every((a) => listed.includes(a)));
+  ok("the gate refuses anything else", /if \(!MEDIA_ACTIONS\.includes\(action\)\) return json\(\{ ok: false, error: "Invalid action" \}, 400\)/.test(MS)); }
+
 // The Logos panel at the top of Assets (Bryson, 2026-12-29: "under assets it doesnt let me change the main logo, icons").
 ok("Assets has a Main logo slot and an Icon slot, each with Upload and Choose from Assets", /\["main","Main logo",/.test(ui) && /\["icon","Icon","The small logo\./.test(ui) && /uploadLogoRole\(f,role\)/.test(ui) && /Choose from Assets/.test(ui));
 ok("🔴 the slot shows the logo the pages really show (landing page field first)", ui.slice(ui.indexOf("const osShownLogo = "), ui.indexOf("const osShownLogo = ") + 600).includes("return h((c.landingPage || {}).logo) || h(c.brandLogo)"));

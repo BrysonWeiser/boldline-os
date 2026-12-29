@@ -123,8 +123,10 @@ ok("🔴 several photos picked at once are copied before the picker is cleared",
 
 // 🔴 Bryson, 2026-12-01: "i just uploaded 6 photos and now the whole os is laggy". Full-size phone photos, stored as-is
 // and shown at full size even as tiny previews. KB os-photo-weight.
-ok("🔴 a photo is shrunk before it uploads (logos and other files are not)", /const file = category === "photo" \? await osShrinkPhoto\(file0\) : file0;/.test(UI)
-  && /Math\.min\(1, 2000 \/ Math\.max\(bm\.width, bm\.height\)\)/.test(UI) && /k === 1 && blob\.size >= file\.size/.test(UI));
+// 🔴 Superseded 2026-12-29 (Bryson: "keeps the same size and resolution that they are in the file"): uploads are no longer
+// shrunk. The lag fix that still holds is the small preview copies below.
+ok("🔴 every upload keeps its own size and resolution; only an iPhone HEIC photo becomes a FULL-size JPEG", /const file = await osKeepPhoto\(file0\);/.test(UI)
+  && /const osKeepPhoto = async \(file\) => \{\n  if \(!osIsHeic\(file\)\) return file;/.test(UI) && /cv\.width = bm\.width; cv\.height = bm\.height;/.test(UI) && !/osShrinkPhoto/.test(UI));
 ok("🔴 previews ask storage for a small copy, never the full photo", (UI.match(/typeof osThumb==="function"\?osThumb\(/g) || []).length >= 7
   && !/<img key=\{m\.path\} src=\{m\.url\}/.test(UI));
 const SR = src("netlify/lib/site-render.mjs");

@@ -34,7 +34,7 @@ ok("nothing else in the library changes", JSON.stringify(both.mediaLibrary.slice
 
 // 2. The server action: only this client's own images, and deleting the logo can't leave a dead link.
 const MS = src("netlify/functions/media.mjs");
-ok("🔴 the switch only runs after the 'is this file theirs' check", MS.indexOf("if (!path.startsWith(`${data.id}/`) && !fromTheirDemo)") < MS.indexOf('if (action === "use")') && /action !== "use"\)/.test(MS));
+ok("🔴 the switch only runs after the 'is this file theirs' check", MS.indexOf("if (!path.startsWith(`${data.id}/`) && !fromTheirDemo)") < MS.indexOf('if (action === "use")') && /const MEDIA_ACTIONS = \[[^\]]*"use"/.test(MS));
 ok("it answers with where the logo now points, so the OS can't save over it", /return json\(\{ ok: true, mediaLibrary: next\.mediaLibrary, brandLogo: next\.brandLogo \|\| "", brand: next\.brand \|\| \{\}, landingLogo: \(next\.landingPage \|\| \{\}\)\.logo \|\| "" \}/.test(MS));
 ok("deleting the logo hands the job to the next logo", /if \(gone && gone\.url && client\.brandLogo === gone\.url\) nextData = dropLogo\(nextData, gone\.url\);/.test(MS));
 ok("🔴 the portal preview can't switch anything (every POST refused there)", /if\(BL_PREVIEW\)\{var _blFetch=window\.fetch;window\.fetch=function\(u,o\)\{var m=\(\(o&&o\.method\)\|\|'GET'\)\.toUpperCase\(\);if\(m==='GET'/.test(src("netlify/functions/portal.mjs")));

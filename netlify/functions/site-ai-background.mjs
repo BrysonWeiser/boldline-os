@@ -58,15 +58,21 @@ export default async (req) => {
 
   await writeJob(db, clientId, { id: jobId, status: "running", startedAt: new Date().toISOString() });
   try {
-    const msg = await new Anthropic().messages.create({
-      model: SITE_AI_MODEL, max_tokens: 8000,
+    // 🔴 NO FORCED TOOL. The model this uses refuses a forced tool_choice with an error (KB website-builder), which made
+    // every message here answer "The AI couldn't answer just now". It is asked to answer with the tool (auto); a plain
+    // text answer is still shown, with no changes. A safety decline on one model is retried on another in the same call.
+    const req = { model: SITE_AI_MODEL, max_tokens: 16000,
       system: `${siteAISystem(cl, { draft, layout, photos, pageRule })}\n\n${NO_DASH_RULE}`,
-      tools: [SITE_AI_TOOL], tool_choice: { type: "tool", name: "answer" },
-      messages: turns,
-    });
+      tools: [SITE_AI_TOOL], tool_choice: { type: "auto" }, messages: turns };
+    const ai = new Anthropic();
+    let msg;
+    try { msg = await ai.beta.messages.create({ ...req, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }); }
+    catch (e) { if (!(e && e.status === 400)) throw e; msg = await ai.messages.create(req); }
+    if (msg.stop_reason === "refusal") throw new Error("refusal");
     const use = (msg.content || []).find((c) => c.type === "tool_use" && c.name === "answer");
-    if (!use) throw new Error("The AI didn't answer. Try again.");
-    const a = cleanAnswer(use.input);
+    const said = (msg.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
+    if (!use && !said) throw new Error("The AI didn't answer. Try again.");
+    const a = cleanAnswer(use ? use.input : { reply: said, suggestions: [], changes: [] });
     const applied = applySiteOps(draft, a.changes, { layout, photos });
     // The house writing rules on the words only, never on a link or photo address.
     applied.draft.content = humanizeDeep(applied.draft.content);
