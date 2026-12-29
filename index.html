@@ -12829,6 +12829,14 @@ const bkT12 = (m) => { const h = Math.floor(m/60), mm = m%60; return `${((h+11)%
 const BK_TIMES = Array.from({length:37},(_,i)=>300+i*30);   // 5:00 AM to 11:00 PM
 const bkDur = (m) => { const h=Math.floor(m/60), r=m%60; return h?`${h} hr${r?` ${r} min`:""}`:`${r} min`; };
 const bkHttps = (u) => /^https:\/\/[^\s"'<>]+$/i.test(String(u||"").trim());
+// Size prices, VIP and extra questions on the booking page (Bryson, 2026-12-29, KB website-booking-intake). The usual
+// car sizes, and a package's price for a size as written in its description ("Truck $280"), like the server reads it.
+const BK_CAR_SIZES = [["Coupe / Sedan","Ex. Honda Civic, Toyota Camry, Tesla Model 3"],["Small SUV","Ex. Honda CR-V, Toyota RAV4, Mazda CX-5"],["Truck","Ex. Ford F-150, Toyota Tacoma, Chevy Silverado"],["Large SUV","Ex. Chevy Tahoe, Ford Expedition, Toyota 4Runner"],["Van / Minivan","Ex. Honda Odyssey, Toyota Sienna, Ford Transit"]];
+const BK_VIP = [["weekly","VIP weekly"],["every-2-weeks","VIP every 2 weeks"],["monthly","VIP monthly"]];
+const bkSizePrice = (p, z) => { const set = String(((p&&p.prices)||{})[z.id]||"").trim(); if (set) return set;
+  const k = String(z.name||"").toLowerCase().replace(/\s*\/\s*/g,"/").replace(/\s+/g," ").trim().replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/\//g,"\\s*\\/\\s*");
+  const m = k && String((p&&p.desc)||"").match(new RegExp(`(?:^|[^a-z])${k}\\s*:?\\s*(\\$\\s?\\d{1,3}(?:,\\d{3})*(?:\\.\\d{2})?)`,"i"));
+  return m ? m[1].replace(/\s/g,"") : String((p&&p.price)||""); };
 // Where the website's main buttons go right now. Same outcomes as intakeOf in netlify/lib/booking.mjs.
 // Phone, form or both on the landing page and website (mirror of contactWaysOf in netlify/lib/booking.mjs, KB
 // landing-contact-ways; verify-contact-ways runs both).
@@ -12871,7 +12879,10 @@ function BookingCard({client,onUpdate}){
   const tz = b0.tz || "America/Phoenix";
   const [cfg,setCfg] = useState(()=>({ packages:(b0.packages||[]).map(p=>({...p})), addons:(b0.addons||[]).map(a=>({...a,only:[...(a.only||[])]})), hours:(Array.isArray(b0.hours)&&b0.hours.length===7?b0.hours:BK_DEFAULT_HOURS).map(h=>h?[...h]:null),
     buffer:b0.buffer!=null?b0.buffer:30, leadHours:b0.leadHours!=null?b0.leadHours:12, daysAhead:b0.daysAhead||21, note:b0.note||"", cta:b0.cta||"",
-    askAddress:b0.askAddress!==false, addressLabel:b0.addressLabel||"" }));
+    askAddress:b0.askAddress!==false, addressLabel:b0.addressLabel||"",
+    vehicle:{on:false,sizes:[],note:"",details:true,...(b0.vehicle||{}),sizes:((b0.vehicle||{}).sizes||[]).map(z=>({...z}))},
+    vip:{on:false,packages:[],note:"",...(b0.vip||{}),options:BK_VIP.map(([key,label])=>{ const o=((b0.vip||{}).options||[]).find(x=>x&&x.key===key); return o?{...o}:{key,label:"",off:""}; })},
+    questions:(b0.questions||[]).map(q=>({...q})), depositPct:Number(b0.depositPct)||0 }));
   const [saved,setSaved] = useState(false);
   const [blk,setBlk] = useState({date:"",from:480,to:1020,note:""});
   const siteLive = !!(client.website && typeof client.website==="object" && client.website.published);
@@ -12883,6 +12894,11 @@ function BookingCard({client,onUpdate}){
   const setAdd = (i,k,v)=>setCfg(c=>({...c,addons:c.addons.map((a,j)=>j===i?{...a,[k]:v}:a)}));
   const addAdd = ()=>setCfg(c=>({...c,addons:[...c.addons,{id:uid().slice(0,8),name:"",price:"",minutes:0,desc:"",only:[]}]}));
   const delAdd = (i)=>setCfg(c=>({...c,addons:c.addons.filter((_,j)=>j!==i)}));
+  const setV = (k,v)=>setCfg(c=>({...c,vehicle:{...c.vehicle,[k]:v}}));
+  const setSize = (i,k,v)=>setV("sizes",cfg.vehicle.sizes.map((z,j)=>j===i?{...z,[k]:v}:z));
+  const setVip = (k,v)=>setCfg(c=>({...c,vip:{...c.vip,[k]:v}}));
+  const setVipOpt = (key,k,v)=>setVip("options",cfg.vip.options.map(o=>o.key===key?{...o,[k]:v}:o));
+  const setQ = (i,v)=>setCfg(c=>({...c,questions:c.questions.map((q,j)=>j===i?{...q,label:v}:q)}));
   const depBad = cfg.packages.some(p=>String(p.depositLink||"").trim()&&!bkHttps(p.depositLink));
   // The business's own photos, for the picture on each package's card (leIsPhoto: photos, and a logo marked as both).
   const bkPhotos = (client.mediaLibrary||[]).filter(m=>leIsPhoto(m)&&bkHttps(m.url));
@@ -12892,8 +12908,15 @@ function BookingCard({client,onUpdate}){
       deposit:String(p.deposit||"").trim(),depositLink:bkHttps(p.depositLink)?String(p.depositLink).trim():"",photo:bkHttps(p.photo)?String(p.photo).trim():""})).filter(p=>p.name);
     const ids = new Set(packages.map(p=>p.id));
     const addons = (cfg.addons||[]).map(a=>({id:a.id,name:String(a.name||"").trim(),price:String(a.price||"").trim(),minutes:Number(a.minutes)||0,desc:String(a.desc||"").trim(),
-      only:(a.only||[]).filter(x=>ids.has(x))})).filter(a=>a.name);
-    onUpdate({...client, booking:{...b0, ...cfg, packages, addons, cta:String(cfg.cta||"").trim(), note:String(cfg.note||"").trim(), addressLabel:String(cfg.addressLabel||"").trim(), tz, ...extra}});
+      only:(a.only||[]).filter(x=>ids.has(x)),oneOf:String(a.oneOf||"").trim()})).filter(a=>a.name);
+    const sizes = cfg.vehicle.sizes.map(z=>({id:z.id,name:String(z.name||"").trim(),ex:String(z.ex||"").trim()})).filter(z=>z.name);
+    const sids = new Set(sizes.map(z=>z.id));
+    packages.forEach(p=>{ p.prices = Object.fromEntries(Object.entries(p.prices||{}).map(([k,v])=>[k,String(v||"").trim()]).filter(([k,v])=>sids.has(k)&&v)); });
+    const vehicle = {on:!!cfg.vehicle.on&&sizes.length>0, sizes, note:String(cfg.vehicle.note||"").trim(), details:cfg.vehicle.details!==false};
+    const vip = {on:!!cfg.vip.on, packages:(cfg.vip.packages||[]).filter(x=>ids.has(x)), note:String(cfg.vip.note||"").trim(),
+      options:cfg.vip.options.map(o=>({key:o.key,label:String(o.label||"").trim(),off:String(o.off||"").trim()})).filter(o=>o.label)};
+    const questions = cfg.questions.map(q=>({id:q.id,label:String(q.label||"").trim()})).filter(q=>q.label);
+    onUpdate({...client, booking:{...b0, ...cfg, packages, addons, vehicle, vip, questions, depositPct:Number(cfg.depositPct)||0, cta:String(cfg.cta||"").trim(), note:String(cfg.note||"").trim(), addressLabel:String(cfg.addressLabel||"").trim(), tz, ...extra}});
     setSaved(true); setTimeout(()=>setSaved(false),1500);
   };
   const I = osIntake(client);
@@ -12972,6 +12995,21 @@ function BookingCard({client,onUpdate}){
       </>}
 
       {I.wanted==="book"&&<>
+      <div style={sub}>Vehicle first (optional)</div>
+      <label style={{display:"flex",alignItems:"center",gap:8,fontSize:12,color:C.textDim,cursor:"pointer",marginBottom:8}}><input type="checkbox" checked={!!cfg.vehicle.on} onChange={e=>setV("on",e.target.checked)}/>Customers pick their vehicle size first, and each package shows its price for that size</label>
+      {cfg.vehicle.on&&<div style={{display:"grid",gap:8,marginBottom:10}}>
+        {cfg.vehicle.sizes.length===0&&<button onClick={()=>setV("sizes",BK_CAR_SIZES.map(([name,ex])=>({id:uid().slice(0,8),name,ex})))} style={small(true)}>Use the usual car sizes</button>}
+        {cfg.vehicle.sizes.map((z,i)=>(
+          <div key={z.id||i} style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"flex-end"}}>
+            <div style={{flex:"1 1 150px",minWidth:0}}><div style={lbl}>Size</div><input value={z.name} onChange={e=>setSize(i,"name",e.target.value)} placeholder="Coupe / Sedan" style={inp}/></div>
+            <div style={{flex:"2 1 220px",minWidth:0}}><div style={lbl}>Examples under it</div><input value={z.ex||""} onChange={e=>setSize(i,"ex",e.target.value)} placeholder="Ex. Honda Civic, Toyota Camry" style={inp}/></div>
+            <button onClick={()=>setV("sizes",cfg.vehicle.sizes.filter((_,j)=>j!==i))} style={small(false)}>Remove</button>
+          </div>))}
+        {cfg.vehicle.sizes.length<8&&<button onClick={()=>setV("sizes",[...cfg.vehicle.sizes,{id:uid().slice(0,8),name:"",ex:""}])} style={small(false)}>+ Add a size</button>}
+        <div><div style={lbl}>Line for anyone unsure (optional)</div><input value={cfg.vehicle.note||""} onChange={e=>setV("note",e.target.value)} placeholder="Not sure? Pick the closest one and we'll confirm when we arrive." style={inp}/></div>
+        <label style={{display:"flex",alignItems:"center",gap:8,fontSize:12,color:C.textDim,cursor:"pointer"}}><input type="checkbox" checked={cfg.vehicle.details!==false} onChange={e=>setV("details",e.target.checked)}/>Also ask year, make, model and color (optional for them)</label>
+        <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6}}>Each package below gets a price for every size. Leave one blank and it uses the price written in What's included (like "Truck $280"), or the package's own price.</div>
+      </div>}
       <div style={sub}>Packages</div>
       <PriceListImport client={client} lbl={lbl} small={small} onAdd={(found,replace)=>setCfg(c=>{
         const made=(found.packages||[]).map(p=>({id:uid().slice(0,8),name:p.name,price:p.price,minutes:p.minutes||120,desc:p.desc,group:p.group||"",plan:!!p.plan}));
@@ -12992,6 +13030,9 @@ function BookingCard({client,onUpdate}){
             <div style={{flex:1,minWidth:0}}><div style={lbl}>What's included (optional)</div><input value={p.desc} onChange={e=>setPkg(i,"desc",e.target.value)} placeholder="Hand wash, wax, interior vacuum and wipe down" style={inp}/></div>
             <button onClick={()=>delPkg(i)} style={small(false)}>Remove</button>
           </div>
+          {cfg.vehicle.on&&cfg.vehicle.sizes.some(z=>z.name)&&<div><div style={lbl}>Price by size</div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(130px,1fr))",gap:8}}>{cfg.vehicle.sizes.filter(z=>z.name).map(z=>(
+              <div key={z.id}><div style={{...lbl,fontWeight:500}}>{z.name}</div><input value={(p.prices||{})[z.id]||""} onChange={e=>setPkg(i,"prices",{...(p.prices||{}),[z.id]:e.target.value})} placeholder={bkSizePrice({...p,prices:{}},z)||"$"} style={inp}/></div>))}</div></div>}
           <div><div style={lbl}>Group on the booking page (optional)</div><input value={p.group||""} onChange={e=>setPkg(i,"group",e.target.value)} placeholder="Interior, Exterior, Memberships..." style={inp}/></div>
           <div style={{display:"flex",gap:8,alignItems:"flex-end"}}>
             {p.photo&&<img src={p.photo} alt="" style={{width:64,height:40,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:6,flexShrink:0}}/>}
@@ -13024,11 +13065,26 @@ function BookingCard({client,onUpdate}){
             <div style={{flex:1,minWidth:0}}><div style={lbl}>What it is (optional)</div><input value={a.desc||""} onChange={e=>setAdd(i,"desc",e.target.value)} placeholder="For seats and carpets with a lot of pet hair" style={inp}/></div>
             <button onClick={()=>delAdd(i)} style={small(false)}>Remove</button>
           </div>
+          <div><div style={lbl}>Pick-one group (optional)</div><input value={a.oneOf||""} onChange={e=>setAdd(i,"oneOf",e.target.value)} placeholder="Stain removal" style={inp}/>
+            <div style={{fontSize:10.5,color:C.textMuted,marginTop:4}}>Add-ons with the same group name are levels of one thing (light, heavy). Customers can pick only one.</div></div>
           {cfg.packages.filter(p=>p.name).length>1&&<div><div style={lbl}>Works with {(a.only||[]).length?"only these":"every package"} (tick to limit it)</div>
             <div style={{display:"flex",flexWrap:"wrap",gap:"6px 14px"}}>{cfg.packages.filter(p=>p.name).map(p=>(
               <label key={p.id} style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:C.textDim,cursor:"pointer"}}><input type="checkbox" checked={(a.only||[]).includes(p.id)} onChange={e=>setAdd(i,"only",e.target.checked?[...(a.only||[]),p.id]:(a.only||[]).filter(x=>x!==p.id))}/>{p.name}</label>))}</div></div>}
         </div>))}
       <button onClick={addAdd} style={small(false)}>+ Add an add-on</button>
+      <div style={{...sub,marginTop:18}}>How often? (VIP, optional)</div>
+      <label style={{display:"flex",alignItems:"center",gap:8,fontSize:12,color:C.textDim,cursor:"pointer",marginBottom:8}}><input type="checkbox" checked={!!cfg.vip.on} onChange={e=>setVip("on",e.target.checked)}/>Offer a repeat schedule with money off every visit after the first</label>
+      {cfg.vip.on&&<div style={{display:"grid",gap:8,marginBottom:6}}>
+        <div><div style={lbl}>Offered with</div><div style={{display:"flex",flexWrap:"wrap",gap:"6px 14px"}}>{cfg.packages.filter(p=>p.name&&!p.plan).map(p=>(
+          <label key={p.id} style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:C.textDim,cursor:"pointer"}}><input type="checkbox" checked={(cfg.vip.packages||[]).includes(p.id)} onChange={e=>setVip("packages",e.target.checked?[...(cfg.vip.packages||[]),p.id]:(cfg.vip.packages||[]).filter(x=>x!==p.id))}/>{p.name}</label>))}</div></div>
+        {cfg.vip.options.map(o=>(
+          <div key={o.key} style={{display:"grid",gridTemplateColumns:"minmax(0,2fr) minmax(0,1fr)",gap:8}}>
+            <div><div style={lbl}>{o.key==="weekly"?"Every week":o.key==="monthly"?"Every month":"Every 2 weeks"} (blank to leave out)</div><input value={o.label} onChange={e=>setVipOpt(o.key,"label",e.target.value)} placeholder={(BK_VIP.find(x=>x[0]===o.key)||[])[1]} style={inp}/></div>
+            <div><div style={lbl}>Money off each visit</div><input value={o.off} onChange={e=>setVipOpt(o.key,"off",e.target.value)} placeholder={o.key==="weekly"?"$100":o.key==="monthly"?"$50":"$80"} style={inp}/></div>
+          </div>))}
+        <div><div style={lbl}>Line under the choices (optional, $X is the money off)</div><input value={cfg.vip.note||""} onChange={e=>setVip("note",e.target.value)} placeholder="Your first visit is a full Full Detail. After that, every Full Detail is $X off, on a set schedule. Cancel anytime." style={inp}/></div>
+        <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6}}>Customers see only the money off, never a price per visit. Their first visit is the normal price. While this is on, packages ticked as a subscription or membership are hidden from the booking page, since this replaces them.</div>
+      </div>}
       {cfg.packages.length>0&&payOn&&<div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:8}}>Deposits are optional. Right after booking, customers pay the deposit {osPay(client).charge==="full"?"(or the full price) ":""}whichever way they pick from How customers pay below, straight into the business's own account. Card payments mark themselves paid; payment links you mark. Use an exact amount like $50.</div>}
       {cfg.packages.length>0&&!payOn&&<div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:8}}>Deposits are optional. Paste a payment link from the business's own Stripe, Square or PayPal, and after booking the customer gets a "Pay the deposit" button. The money goes straight to the business, never through BoldLine. Mark it paid below once it lands.</div>}
       {depBad&&<div style={{fontSize:11,color:C.red,marginTop:6}}>A deposit link needs to start with https:// (copy it from the payment page's address bar). Until it does, that package has no deposit.</div>}
@@ -13058,6 +13114,14 @@ function BookingCard({client,onUpdate}){
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:8,marginTop:8}}>
         <div><div style={lbl}>Ask for an address?</div><select value={cfg.askAddress?"yes":"no"} onChange={e=>set("askAddress",e.target.value==="yes")} style={sel}><option value="yes">Yes, we go to them</option><option value="no">No, they come to us</option></select></div>
         {cfg.askAddress&&<div><div style={lbl}>How to ask it</div><input value={cfg.addressLabel} onChange={e=>set("addressLabel",e.target.value)} placeholder="Service address" style={inp}/></div>}
+        <div><div style={lbl}>Deposit</div><select value={cfg.depositPct||0} onChange={e=>set("depositPct",Number(e.target.value))} style={sel}><option value={0}>The amount set on each package</option>{[20,25,30,40,50].map(n=><option key={n} value={n}>{n===50?"Half":`${n}%`} of their total</option>)}</select></div>
+      </div>
+      <div style={{marginTop:8}}><div style={lbl}>Extra questions on the details step (optional)</div>
+        {cfg.questions.length===0&&<div style={{fontSize:11,color:C.textMuted,marginBottom:6}}>Like "Gate code or parking notes" or "Any pets?". With none, they get one "Anything we should know?" box.</div>}
+        {cfg.questions.map((q,i)=>(
+          <div key={q.id||i} style={{display:"flex",gap:8,marginBottom:6}}><input value={q.label} onChange={e=>setQ(i,e.target.value)} placeholder="Gate code or parking notes" style={{...inp,flex:1,minWidth:0}}/>
+            <button onClick={()=>set("questions",cfg.questions.filter((_,j)=>j!==i))} style={small(false)}>Remove</button></div>))}
+        {cfg.questions.length<8&&<button onClick={()=>set("questions",[...cfg.questions,{id:uid().slice(0,8),label:""}])} style={small(false)}>+ Add a question</button>}
       </div>
       <button onClick={()=>save()} style={{...small(true),width:"100%",padding:"11px",marginTop:12}}>{saved?"✓ Saved":"Save booking setup"}</button>
       {isOwned(client)&&<BookingExamples client={client} onUpdate={onUpdate} sub={sub} lbl={lbl} small={small}/>}
@@ -13126,7 +13190,14 @@ const bsInstructions = (cl) => `Connect this dashboard's bookings to the website
 1. RECEIVE website bookings. Add an endpoint (POST, JSON) and give me its https address. BoldLine sends:
    {"event":"booking.created" | "booking.cancelled" | "booking.test", "source":"boldline-website", "sentAt": ISO,
     "business": "${cl.name}", "booking": {"id","status","packageId","packageName","price","minutes" (the add-ons' time included),"addons":[{"id","name","price","minutes"}],"start","end"
-    (ISO, UTC),"timezone","name","phone","email","address","notes","deposit":{"amount","kind","paid","link"} or null,"createdAt"}}
+    (ISO, UTC),"timezone","name","phone","email","address","notes","deposit":{"amount","kind","paid","link"} or null,"createdAt",
+    "vehicle":{"size","year","make","model","color"} (only when the booking page asks for the vehicle),
+    "vip":"weekly" | "every-2-weeks" | "monthly" (only when they picked a repeat plan; left out for One time),
+    "details":[{"label","value"}] (the answers to the booking page's own questions, like gate code or pets; left out when none)}}
+   - "price" is the TOTAL: the package's price for their vehicle size plus the add-ons. "packageName" is the package
+     (a VIP booking is still "Full Detail"). Each add-on's "price" is what it was charged. Show the vehicle, the plan and
+     every detail on the job; "notes" is a plain one-line copy of the details for screens that only show notes.
+   - A VIP booking is the first visit at the full price. Set up the repeat schedule for it ("vip" says how often).
    - Save booking.created as a job, keyed by booking.id so a resend never makes a duplicate.
    - booking.cancelled: cancel the job with that booking.id.
    - booking.test: answer 200 and save nothing.

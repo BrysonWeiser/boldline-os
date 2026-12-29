@@ -17,6 +17,24 @@ export const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"
 export const DEFAULT_HOURS = [null, [480, 1020], [480, 1020], [480, 1020], [480, 1020], [480, 1020], [480, 1020]];
 export const MAX_PACKAGES = 12;
 export const MAX_ADDONS = 20;
+// 🔴 SIZE PRICES, VIP PLANS, PICK-ONE ADD-ONS, EXTRA QUESTIONS, A DEPOSIT OF PART OF THE TOTAL (Bryson, 2026-12-29, the Covet
+// Detailing booking steps: "1. Your car: required size choice ... 2. Package ... showing the exact price for the size they
+// picked ... How often? ... VIP weekly: $100 off ... 3. Add ons ... Stain removal is pick one level only ... 5. Details ...
+// Then the deposit: half the total"). Every part is off unless the business sets it, so other businesses are unchanged.
+export const VIP_KEYS = ["weekly", "every-2-weeks", "monthly"];
+export const MAX_SIZES = 8, MAX_QUESTIONS = 8;
+// "Coupe / Sedan" and "Coupe/Sedan" are the same size.
+const sizeKey = (n) => String(n || "").toLowerCase().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ").trim();
+// A package's price for one size: the price set for that size, else one written in its description ("Truck $280"),
+// else the package's own price.
+export function sizePriceOf(pkg, size) {
+  if (!pkg || !size) return pkg ? pkg.price : "";
+  const set = str(((pkg.prices || {})[size.id]), 30);
+  if (set) return set;
+  const k = sizeKey(size.name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\//g, "\\s*\\/\\s*");
+  const m = k && String(pkg.desc || "").match(new RegExp(`(?:^|[^a-z])${k}\\s*:?\\s*(\\$\\s?\\d{1,3}(?:,\\d{3})*(?:\\.\\d{2})?)`, "i"));
+  return m ? m[1].replace(/\s/g, "") : pkg.price;
+}
 
 const num = (v, d, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : d; };
 const str = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
@@ -44,8 +62,12 @@ export function bookingConfig(cl) {
         // A subscription / membership package. Its customers never get the "time for another" email.
         plan: !!p.plan,
         // The heading it sits under on the booking page, as the price list groups them ("Interior", "Memberships").
-        group: str(p.group, 60) };
-      return { ...pk, payNote: payNoteFor(cl, pk) };
+        group: str(p.group, 60),
+        // A price per vehicle size, keyed by size id (booking.vehicle.sizes).
+        prices: Object.fromEntries(Object.entries((p.prices && typeof p.prices === "object") ? p.prices : {}).map(([k, v]) => [str(k, 40), str(v, 30)]).filter(([k, v]) => k && v).slice(0, MAX_SIZES)) };
+      // A deposit of part of the total says so on the card (worked out from what they pick).
+      const pct = num(b.depositPct, 0, 0, 100);
+      return { ...pk, payNote: pct && (online || depositLink) && (payAmountFor(cl, pk) || {}).kind !== "full" ? `${pct}% deposit` : payNoteFor(cl, pk) };
     });
   // ADD-ONS (Bryson, 2026-12-26: "add ons ... dont add them as their own package but an add on section"). Extras a
   // customer ticks after picking a package. Their time is added to the job, so the open times shown are long enough.
@@ -55,9 +77,28 @@ export function bookingConfig(cl) {
     .filter((a) => a && a.id && str(a.name, 80))
     .slice(0, MAX_ADDONS)
     .map((a) => ({ id: str(a.id, 40), name: str(a.name, 80), price: str(a.price, 30), minutes: num(a.minutes, 0, 0, 480), desc: str(a.desc, 200),
-      only: (Array.isArray(a.only) ? a.only : []).map((x) => str(x, 40)).filter((x) => ids.has(x)) }));
+      only: (Array.isArray(a.only) ? a.only : []).map((x) => str(x, 40)).filter((x) => ids.has(x)),
+      // Add-ons sharing a "pick one" name are levels of one thing (stain removal light / heavy): a customer picks one.
+      oneOf: str(a.oneOf, 60) }));
+  // The vehicle step: a required size (each with its own examples), a line for the unsure, and optional year, make,
+  // model and colour.
+  const v0 = (b.vehicle && typeof b.vehicle === "object") ? b.vehicle : {};
+  const sizes = (Array.isArray(v0.sizes) ? v0.sizes : []).filter((x) => x && x.id && str(x.name, 60)).slice(0, MAX_SIZES)
+    .map((x) => ({ id: str(x.id, 40), name: str(x.name, 60), ex: str(x.ex, 140) }));
+  const vehicle = v0.on && sizes.length ? { on: true, title: str(v0.title, 40) || "Your car", sizes, note: str(v0.note, 240), details: v0.details !== false } : { on: false, sizes: [] };
+  // VIP: how often, on the packages it is offered with. Shown as the money off only, never a price per visit. Today's
+  // visit is the normal price; the plan is recorded for the business to set up.
+  const p0 = (b.vip && typeof b.vip === "object") ? b.vip : {};
+  const vipOpts = (Array.isArray(p0.options) ? p0.options : []).filter((o) => o && VIP_KEYS.includes(o.key) && str(o.label, 60)).slice(0, 3)
+    .map((o) => ({ key: o.key, label: str(o.label, 60), off: str(o.off, 20) }));
+  const vipPk = (Array.isArray(p0.packages) ? p0.packages : []).map((x) => str(x, 40)).filter((x) => ids.has(x));
+  const vip = p0.on && vipOpts.length && vipPk.length ? { on: true, title: str(p0.title, 40) || "How often?", once: str(p0.once, 40) || "One time", options: vipOpts, packages: vipPk, note: str(p0.note, 300) } : { on: false, options: [], packages: [] };
+  const questions = (Array.isArray(b.questions) ? b.questions : []).filter((q) => q && q.id && str(q.label, 100)).slice(0, MAX_QUESTIONS)
+    .map((q) => ({ id: str(q.id, 40), label: str(q.label, 100) }));
   return {
-    on: !!b.on, packages, addons, hours,
+    on: !!b.on, packages, addons, hours, vehicle, vip, questions,
+    // Part of the total taken as the deposit (50 = half), when there is a way to pay online or a payment link.
+    depositPct: num(b.depositPct, 0, 0, 100),
     tz: str(b.tz, 60) || "America/Phoenix",
     step: num(b.step, 30, 15, 120),            // a start time every N minutes
     leadHours: num(b.leadHours, 12, 0, 168),   // nobody can book sooner than this
@@ -182,7 +223,8 @@ export function daySlots(cl, ymd, pkg, now = Date.now()) {
 export const addonsFor = (cfg, pkg) => (cfg.addons || []).filter((a) => !a.only.length || (pkg && a.only.includes(pkg.id)));
 export function pickAddons(cfg, pkg, ids) {
   const want = new Set((Array.isArray(ids) ? ids : String(ids || "").split(",")).map((x) => String(x).trim()).filter(Boolean));
-  return addonsFor(cfg, pkg).filter((a) => want.has(a.id));
+  const seen = new Set();
+  return addonsFor(cfg, pkg).filter((a) => want.has(a.id)).filter((a) => { if (!a.oneOf) return true; const k = a.oneOf.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
 }
 export const withAddons = (pkg, list) => (pkg ? { ...pkg, minutes: Math.min(720, pkg.minutes + (list || []).reduce((n, a) => n + (a.minutes || 0), 0)) } : pkg);
 
@@ -197,7 +239,8 @@ export function bookingDays(cl, pkgId, now = Date.now(), addIds = []) {
 }
 
 // What the website may know: the packages and the business's phone, nothing about other bookings.
-export const publicBooking = (cl) => { const c = bookingConfig(cl); return { on: bookingOn(cl), packages: c.packages.map(({ depositLink, ...p }) => p), addons: c.addons, note: c.note, cta: c.cta, tz: c.tz }; };
+export const publicBooking = (cl) => { const c = bookingConfig(cl); return { on: bookingOn(cl), packages: c.packages.map(({ depositLink, ...p }) => p), addons: c.addons, note: c.note, cta: c.cta, tz: c.tz,
+  vehicle: c.vehicle, vip: c.vip, questions: c.questions }; };
 
 // ── A new booking ───────────────────────────────────────────────────────────
 // Checks everything again on the server, against the record as it is right now. Returns the booking and
@@ -205,8 +248,17 @@ export const publicBooking = (cl) => { const c = bookingConfig(cl); return { on:
 export function makeBooking(cl, body, now = Date.now(), id = (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(now)) {
   const cfg = bookingConfig(cl);
   if (!bookingOn(cl)) return { error: "Online booking is not open right now. Please call us." };
-  const pkg0 = cfg.packages.find((p) => p.id === String((body && body.packageId) || ""));
-  if (!pkg0) return { error: "Please pick a package." };
+  const pkgBase = cfg.packages.find((p) => p.id === String((body && body.packageId) || ""));
+  if (!pkgBase) return { error: "Please pick a package." };
+  if (cfg.vip.on && pkgBase.plan) return { error: "Please pick a package." };
+  // The vehicle: a size is required when the business asks for it, and sets the package's price.
+  const v = (body && body.vehicle) || {};
+  const size = cfg.vehicle.on ? cfg.vehicle.sizes.find((x) => x.id === String(v.size || "")) : null;
+  if (cfg.vehicle.on && !size) return { error: "Please pick your vehicle size." };
+  const pkg0 = size ? { ...pkgBase, price: sizePriceOf(pkgBase, size) } : pkgBase;
+  const vehicle = size ? { size: size.name, year: str(v.year, 12), make: str(v.make, 40), model: str(v.model, 40), color: str(v.color, 30) } : null;
+  // VIP: only on the packages it is offered with; "One time" (or anything else) is no plan.
+  const vipOpt = cfg.vip.on && cfg.vip.packages.includes(pkg0.id) ? cfg.vip.options.find((o) => o.key === String((body && body.vip) || "")) : null;
   const extras = pickAddons(cfg, pkg0, body && body.addons);
   const pkg = withAddons(pkg0, extras);
   const start = Date.parse(String((body && body.start) || ""));
@@ -214,7 +266,11 @@ export function makeBooking(cl, body, now = Date.now(), id = (globalThis.crypto 
   const ymd = ymdIn(cfg.tz, start);
   const ok = daySlots(cl, ymd, pkg, now).some((s) => Date.parse(s.start) === start);
   if (!ok) return { error: "Sorry, that time was just taken or is no longer open. Please pick another.", taken: true };
-  const name = str(body.name, 120), phone = str(body.phone, 40), email = str(body.email, 160), address = str(body.address, 240), notes = str(body.notes, 800);
+  const name = str(body.name, 120), phone = str(body.phone, 40), email = str(body.email, 160), address = str(body.address, 240);
+  // The business's own questions (gate code, pets, water and power...), in its order, answered or not.
+  const ans = (body && body.answers && typeof body.answers === "object") ? body.answers : {};
+  const details = cfg.questions.map((q) => ({ label: q.label, value: str(ans[q.id], 500) })).filter((x) => x.value);
+  const notes = str(body.notes, 800) || details.map((x) => `${x.label} ${x.value}`).join(" | ").slice(0, 800);
   if (!name) return { error: "Please add your name." };
   if (!phone && !email) return { error: "Please add a phone number or an email so we can confirm." };
   if (cfg.askAddress && !address) return { error: "Please add the address." };
@@ -227,17 +283,27 @@ export function makeBooking(cl, body, now = Date.now(), id = (globalThis.crypto 
   // through its own account, its payment links, in person) and the customer picks.
   // Paid in full online: the add-ons with a plain price are added to what is charged. One priced in words ("varies")
   // is settled with the business, and the lead says what was picked either way.
+  // The total: the package's price (for their size) plus the add-ons with a plain price.
+  const totalC = cents(pkg0.price) + extras.reduce((n, a) => n + cents(a.price), 0);
+  const total = cents(pkg0.price) && (size || extras.some((a) => cents(a.price))) ? money(totalC) : pkg0.price;
   let ch = payAmountFor(cl, pkg0);
   if (ch && ch.kind === "full" && extras.length) { const c = ch.cents + extras.reduce((n, a) => n + cents(a.price), 0); ch = { ...ch, cents: c, label: money(c) }; }
+  // A deposit of part of the total (Covet: half). Not when the business takes the full price online.
+  const pctC = cfg.depositPct && cents(pkg0.price) ? Math.round((totalC * cfg.depositPct) / 100) : 0;
+  if (pctC >= 50 && payOf(cl).online && !(ch && ch.kind === "full")) ch = { cents: pctC, kind: "deposit", label: money(pctC) };
   const deposit = ch ? { amount: ch.label, kind: ch.kind, pay: true, via: payOf(cl).connected, link: "", paid: false }
-    : pkg.depositLink ? { amount: pkg.deposit, link: pkg.depositLink, paid: false } : null;
+    : pkg.depositLink ? { amount: pctC >= 50 ? money(pctC) : pkg.deposit, link: pkg.depositLink, paid: false } : null;
   const addons = extras.map((a) => ({ id: a.id, name: a.name, price: a.price, minutes: a.minutes }));
   const addLine = addons.map((a) => a.name + (a.price ? ` (${a.price})` : "")).join(", ");
-  const booking = { id, packageId: pkg.id, packageName: pkg.name, price: pkg.price, minutes: pkg.minutes, plan: pkg.plan, addons,
+  const booking = { id, packageId: pkg.id, packageName: pkg.name, price: total, packagePrice: pkg0.price, minutes: pkg.minutes, plan: pkg.plan || !!vipOpt, addons,
+    ...(vehicle ? { vehicle } : {}), ...(vipOpt ? { vip: vipOpt.key, vipLabel: vipOpt.label, vipOff: vipOpt.off } : {}), ...(details.length ? { details } : {}),
     start: new Date(start).toISOString(), end: new Date(end).toISOString(), address, name, phone, email, notes, deposit,
     status: "booked", createdAt: new Date(now).toISOString() };
+  const carLine = vehicle ? [vehicle.size, [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" "), vehicle.color].filter(Boolean).join(", ") : "";
   const lead = { name, phone, email, source: "booking", page: str(body.page, 500), receivedAt: new Date(now).toISOString(), leadId: id, bookingId: id,
-    message: [`Booked: ${pkg.name}${pkg.price ? ` (${pkg.price})` : ""} on ${when}.`, addLine ? `Add-ons: ${addLine}.` : "", address ? `Address: ${address}.` : "", deposit ? (deposit.kind === "full" ? `Payment of ${deposit.amount} due online when they booked, not paid yet.` : `Deposit${deposit.amount ? ` of ${deposit.amount}` : ""} not paid yet.`) : "", notes ? `Notes: ${notes}` : ""].filter(Boolean).join("\n") };
+    message: [`Booked: ${pkg.name}${pkg0.price ? ` (${pkg0.price})` : ""} on ${when}.`, carLine ? `Vehicle: ${carLine}.` : "",
+      vipOpt ? `${vipOpt.label}${vipOpt.off ? `, ${vipOpt.off} off every visit after this first one` : ""}. Set up the schedule with them.` : "",
+      addLine ? `Add-ons: ${addLine}.` : "", total !== pkg0.price ? `Total: ${total}.` : "", ...details.map((x) => `${x.label} ${x.value}`), address ? `Address: ${address}.` : "", deposit ? (deposit.kind === "full" ? `Payment of ${deposit.amount} due online when they booked, not paid yet.` : `Deposit${deposit.amount ? ` of ${deposit.amount}` : ""} not paid yet.`) : "", notes && !details.length ? `Notes: ${notes}` : ""].filter(Boolean).join("\n") };
   return { booking, lead, when };
 }
 
@@ -258,8 +324,11 @@ export function bookingConfirmEmail(cl, booking) {
     preheader: `${booking.packageName}, ${when}`,
     heading: `You're booked${first ? `, ${first}` : ""}.`,
     paras: ["Here are the details. We'll see you then."],
-    rows: [["What", `${booking.packageName}${booking.price ? ` (${booking.price})` : ""}`],
+    rows: [["What", `${booking.packageName}${(booking.packagePrice || booking.price) ? ` (${booking.packagePrice || booking.price})` : ""}`],
+      ...(booking.vehicle ? [["Vehicle", [booking.vehicle.size, [booking.vehicle.year, booking.vehicle.make, booking.vehicle.model].filter(Boolean).join(" "), booking.vehicle.color].filter(Boolean).join(", ")]] : []),
+      ...(booking.vip ? [["Plan", `${booking.vipLabel || booking.vip}${booking.vipOff ? `, ${booking.vipOff} off every visit after this one` : ""}`]] : []),
       ...((booking.addons || []).length ? [["Add-ons", booking.addons.map((a) => a.name + (a.price ? ` (${a.price})` : "")).join(", ")]] : []),
+      ...(booking.packagePrice && booking.price !== booking.packagePrice ? [["Total", booking.price]] : []),
       ["When", when], ["Where", booking.address || ""]],
     button: dep ? { href: dep.link, label: payLabel(dep) } : null,
     after: [dep ? `Your time is held. Pay ${payPhrase(dep)} to lock it in.` : "",
