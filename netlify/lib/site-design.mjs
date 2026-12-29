@@ -2,14 +2,16 @@
 // fully custom build it but i still want to keep the option to do one of the templates", and he chose "AI designs it").
 // KB `site-custom-design`.
 //
-// The AI never writes the page's HTML. It designs a LOOK: colours, typefaces, corner shape and its own stylesheet, laid
-// over one of the proven page structures (Showcase, Cinematic or Editorial). That is what keeps every rule we enforce on
-// a website working under a custom look: booking, the chat, the phone layout, logos without a box, every service area,
-// no links back to BoldLine. The stylesheet it writes is cleaned here before it can reach a page (cleanDesignCss), and
-// a short guard stylesheet goes after it so the few things that must never change cannot be undone by it.
+// It designs a LOOK: colours, typefaces, corner shape and its own stylesheet, laid over one of the proven page structures
+// (Showcase, Cinematic or Editorial). 🔴 Since 2026-12-29 it also BUILDS PAGES FROM SCRATCH (Bryson: "its using the templates
+// we normally have for clients ... its not changing them or making anything custom"): `pages` holds its own HTML per page,
+// cleaned and drawn by ./site-custom.mjs with the working parts (booking, the form, reviews, every service area) plugged in,
+// so a page it has not built yet is the base design's page in the custom look. The stylesheet it writes is cleaned here
+// before it can reach a page (cleanDesignCss), and a short guard stylesheet goes after it so the few things that must
+// never change cannot be undone by it.
 //
 // Stored on `website.design` = { on, base, name, colors: {bg, surface, ink, muted, accent, accent2}, headingFont,
-// bodyFont, radius, css, at }. `on` says the live site uses it; switching to a template turns it off and keeps it, so
+// bodyFont, radius, css, pages, at }. `on` says the live site uses it; switching to a template turns it off and keeps it, so
 // switching back is one press.
 
 export const DESIGN_BASES = ["showcase", "cinematic", "editorial"];
@@ -18,7 +20,7 @@ export const DESIGN_FONTS = ["Inter", "Manrope", "DM Sans", "Outfit", "Sora", "S
   "Bricolage Grotesque", "Plus Jakarta Sans", "Instrument Sans", "Instrument Serif", "Playfair Display", "Cormorant Garamond",
   "DM Serif Display", "Bodoni Moda", "Libre Caslon Text", "Lora", "Oswald", "Bebas Neue", "Anton", "Barlow", "Barlow Condensed",
   "Montserrat", "Poppins", "Work Sans", "IBM Plex Sans", "Archivo Black", "Big Shoulders Display", "Figtree", "Onest"];
-export const MAX_DESIGN_CSS = 30000;
+export const MAX_DESIGN_CSS = 60000;
 
 const hex = (v) => { const t = String(v || "").trim(); const m = t.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i); if (!m) return "";
   const h = m[1].length === 3 ? m[1].split("").map((c) => c + c).join("") : m[1]; return "#" + h.toUpperCase(); };
@@ -62,7 +64,9 @@ export function cleanDesign(d0, { prev = null, photos = [], cl = null } = {}) {
   const out = { on: true, base, name: tidy(d.name, 40) || p.name || "Custom", colors,
     headingFont: fontOk(d.headingFont, cl) || fontOk(p.headingFont, cl), bodyFont: fontOk(d.bodyFont, cl) || fontOk(p.bodyFont, cl),
     radius: Math.max(0, Math.min(40, Math.round(r))),
-    css: d.css != null ? cleanDesignCss(d.css, photos.map((x) => (x && x.url) || x)) : String(p.css || ""), at: new Date().toISOString() };
+    css: d.css != null ? cleanDesignCss(d.css, photos.map((x) => (x && x.url) || x)) : String(p.css || ""),
+    // The pages it built stay with the look (set_page in ./site-ai.mjs writes them).
+    ...(p.pages && typeof p.pages === "object" ? { pages: { ...p.pages } } : {}), at: new Date().toISOString() };
   return out;
 }
 
@@ -87,7 +91,7 @@ export function designedClient(cl, D) {
 
 // After the AI's stylesheet, always: nothing it writes can make the page scroll sideways or put the logo in a box.
 export const DESIGN_GUARD = `html{overflow-x:clip}body{max-width:100%;overflow-x:hidden}
-.hd .brand img{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;outline:0!important}`;
+.hd .brand img,.x-logo{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;outline:0!important}`;
 
 // The page as the AI needs to see it to style it: tags and classes, words cut short, no styles, scripts or drawings.
 export function designStructure(html, max = 18000) {

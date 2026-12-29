@@ -45,7 +45,7 @@ const good = { name: "Midnight Garage", base: "editorial", colors: { bg: "#0e2a2
   ok("🔴 a custom look draws the page on its base structure, in its own colours, fonts and corners", /data-theme="editorial"/.test(html) && /--bg:#0E2A22/.test(html) && /--ac:#C9A86A/.test(html)
     && /Cormorant\+Garamond/.test(html) && /:root\{--r:4px\}/.test(html));
   ok("its stylesheet is on the page, followed by the guard", html.indexOf(".hero h1{letter-spacing:-.02em}") > 0 && html.indexOf(D.DESIGN_GUARD) > html.indexOf(".hero h1{letter-spacing:-.02em}"));
-  ok("🔴 the guard: nothing scrolls sideways, the logo never sits in a box", /overflow-x:clip/.test(D.DESIGN_GUARD) && /\.hd \.brand img\{background:none!important/.test(D.DESIGN_GUARD));
+  ok("🔴 the guard: nothing scrolls sideways, the logo never sits in a box", /overflow-x:clip/.test(D.DESIGN_GUARD) && /\.hd \.brand img,\.x-logo\{background:none!important/.test(D.DESIGN_GUARD));
   ok("🔴 even a stylesheet saved before cleaning can't leave the style tag", !/<script>alert/.test(R.renderSite({ ...cl, website: { ...cl.website, design: { ...d, css: "</style><script>alert(1)</script>" } } }, "home", { base: "https://covet.example" })));
   ok("switched off, the site is the template again", /data-theme="showcase"/.test(R.renderSite({ ...cl, website: { ...cl.website, design: { ...d, on: false } } }, "home", { base: "https://covet.example" })));
   ok("a preview of the custom look works while it is off, and a template preview shows the template", /--bg:#0E2A22/.test(R.renderSite({ ...cl, website: { ...cl.website, design: { ...d, on: false } } }, "home", { base: "https://covet.example", theme: "custom" }))
@@ -64,30 +64,33 @@ const good = { name: "Midnight Garage", base: "editorial", colors: { bg: "#0e2a2
     && r.done[0] === "Designed a custom look: Midnight Garage" && /Updated the custom look/.test(r.done[1]));
   ok("a design with no colours is skipped and said so", A.applySiteOps({}, [{ op: "set_design", design: { css: ".a{}" } }], {}).skipped.length === 1);
   ok("set_design is on the AI's menu", A.SITE_AI_TOOL.input_schema.properties.changes.items.properties.op.enum.includes("set_design"));
-  const sys = A.siteAISystem({ ...cl, brandKit: { headingFont: "Covet Serif" } }, { draft: { ...cl.website, design: D.cleanDesign(good) }, layout: [], photos: [], structure: "<body><header class=\"hd\"></header></body>", structureBase: "editorial" });
+  const sys = A.siteAISystem({ ...cl, brandKit: { headingFont: "Covet Serif" } }, { photos: [] })
+    + A.siteAIState({ draft: { ...cl.website, design: D.cleanDesign(good) }, layout: [], structure: "<body><header class=\"hd\"></header></body>" });
   ok("🔴 the AI is told every page rule for its stylesheet (phone first, no sideways scroll, logo, fades, contrast, contact, reduced motion)",
     /390 pixels wide/.test(sys) && /nothing may ever scroll sideways/.test(sys) && /never a box, border or background behind it/.test(sys) && /No hard edges/.test(sys)
     && /strong contrast/.test(sys) && /Keep every way to get in touch visible/.test(sys) && /prefers-reduced-motion: reduce/.test(sys));
-  ok("it sees the current look, the page structure, and the fonts it may use (their own included)", /The custom look the draft uses right now/.test(sys) && /<header class="hd">/.test(sys) && /Covet Serif/.test(sys) && /Cormorant Garamond/.test(sys));
+  ok("it sees the current look, the page structure, and the fonts it may use (their own included)", /The custom look \(in use\)/.test(sys) && /<header class="hd">/.test(sys) && /Covet Serif/.test(sys) && /Cormorant Garamond/.test(sys));
   ok("no dashes in what it is told", !/[—–]/.test(sys));
   const st = D.designStructure(R.renderSite(cl, "home", { base: "https://covet.example" }));
   ok("the structure it sees is tags and classes, without styles, scripts or addresses", st.length > 500 && st.length <= 18000 && /class="hd"/.test(st) && !/<style|<script|href=/.test(st));
-  ok("🔴 the background job hands it the structure and the draft's design, and applies set_design with the client", /designStructure\(renderSite\(dcl, "home"/.test(BG) && /design: d0\.design \|\| cl\.website\.design/.test(BG) && /applySiteOps\(draft, a\.changes, \{ layout, photos, cl \}\)/.test(BG));
+  ok("🔴 the background job hands it the structures and the draft's design, and applies the changes with the client", /const home = renderSite\(dcl, "home", view\)/.test(BG) && /designStructure\(mainOf\(renderSite\(dcl, "book", view\)\)/.test(BG)
+    && /design: d0\.design \|\| cl\.website\.design/.test(BG) && /applySiteOps\(draft, a\.changes, \{ layout, photos, videos, cl \}\)/.test(BG));
 }
 
 // ── The OS ───────────────────────────────────────────────────────────────────
 {
   ok("🔴 the draft carries the look, so the preview shows it and Save keeps it", /design:w\.design&&w\.design\.colors\?JSON\.parse\(JSON\.stringify\(w\.design\)\):null\}\);/.test(UI)
-    && /\.\.\.revPatch\(\),\.\.\.\(draft\.design\?\{design:draft\.design\}:\{\}\)\}\};/.test(UI) && /\.\.\.\(draft\.design\?\{design:draft\.design\}:\{\}\),history:\[snap/.test(UI));
+    && /\.\.\.revPatch\(\),\.\.\.\(draft\.design\?\{design:draft\.design\}:\{\}\)\}\};/.test(UI) && /\.\.\.\(draft\.design\?\{design:draft\.design\}:\{\}\),history:seHistory\(snap,w\.history\)/.test(UI));
   ok("undo brings the old look back", /design:w\.design\|\|null,at:new Date/.test(UI) && /\.\.\.\("design" in h\?\{design:h\.design\|\|undefined\}:\{\}\)/.test(UI));
   ok("the editor preview shows the custom look while it is on", /draft\.design&&draft\.design\.on!==false\?"custom":\(w\.theme\|\|"aurora"\)/.test(UI));
-  ok("🔴 the Pick a design box has a Custom tile next to the templates: Design it with the AI, or Use this one / Change it with the AI",
-    /Custom, designed with the AI/.test(UI) && /Design it with the AI<\/button>/.test(UI) && /theme="custom" height=\{720\}/.test(UI) && /Change it with the AI<\/button>/.test(UI));
+  ok("🔴 the Pick a design box has a Custom tile next to the templates: Build it with the AI, or Use this one / Change it with the AI",
+    /Custom, built with the AI/.test(UI) && /Build it with the AI<\/button>/.test(UI) && /theme="custom" height=\{720\}/.test(UI) && /Change it with the AI<\/button>/.test(UI));
   ok("🔴 picking a template keeps the custom look, switched off; picking it again switches it on", /save\(\{theme:id,\.\.\.\(w\.design\?\{design:\{\.\.\.w\.design,on:false\}\}:\{\}\)\}\)/.test(UI) && /save\(\{design:\{\.\.\.w\.design,on:true\}\}\)/.test(UI));
   ok("only where the AI editor is: his own businesses and Signature clients", /aiDesign=isOwned\(client\)\|\|wdTerms\(client\)\.tier==="signature"/.test(UI) && /\{aiDesign&&\(w\.design&&w\.design\.colors\?/.test(UI));
   ok("the button opens the AI chat and sends the request", /window\.dispatchEvent\(new CustomEvent\("bl-site-ai",\{detail:\{text:SITE_AI_DESIGN_ASK\}\}\)\)/.test(UI) && /window\.addEventListener\("bl-site-ai",on\)/.test(UI)
     && /useEffect\(\(\)=>\{ if\(start&&!busy\)\{ send\(start\); onStarted&&onStarted\(\); \} \},\[start\]\)/.test(UI));
-  ok("the chat offers it as a first idea", /draft&&draft\.design\?"Change the custom look":"Design me a fully custom look"/.test(UI));
+  ok("the chat offers it as a first idea, then the next page", /built\?"Build the next page":"Build my website from scratch"/.test(UI) && /x==="Build my website from scratch"\?SITE_AI_DESIGN_ASK:x/.test(UI)
+    && /not one of the templates/.test(UI.slice(UI.indexOf("const SITE_AI_DESIGN_ASK="), UI.indexOf("const SITE_AI_DESIGN_ASK=") + 400)));
   ok("light or dark is hidden for a custom look (it has its own colours)", /theme!=="aurora"&&theme!=="custom"&&<div/.test(UI));
 }
 

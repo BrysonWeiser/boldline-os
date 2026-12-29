@@ -285,10 +285,10 @@ html.mo .hero.sc .scbg img{animation:scz 2.4s var(--ease) both}
 .hero.sc .top{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .rate{display:inline-flex;align-items:center;gap:9px;padding:7px 14px;border-radius:999px;background:#fff;color:#111214;font-size:14px;font-weight:700;box-shadow:0 10px 30px -12px rgba(0,0,0,.45)}
 .rate .st{color:#F5A524;letter-spacing:1px}.rate small{font-size:13px;font-weight:500;color:#5E6166}
-body[data-page="home"] .hd:not(.solid){color:#fff}
-body[data-page="home"] .hd:not(.solid) .nav a{color:rgba(255,255,255,.82)}
-body[data-page="home"] .hd:not(.solid) .nav a:hover,body[data-page="home"] .hd:not(.solid) .nav a[aria-current]{color:#fff}
-body[data-page="home"] .hd:not(.solid) .burger{border-color:rgba(255,255,255,.35);color:#fff}
+body[data-page="home"]:not([data-own]) .hd:not(.solid){color:#fff}
+body[data-page="home"]:not([data-own]) .hd:not(.solid) .nav a{color:rgba(255,255,255,.82)}
+body[data-page="home"]:not([data-own]) .hd:not(.solid) .nav a:hover,body[data-page="home"]:not([data-own]) .hd:not(.solid) .nav a[aria-current]{color:#fff}
+body[data-page="home"]:not([data-own]) .hd:not(.solid) .burger{border-color:rgba(255,255,255,.35);color:#fff}
 .bento{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(220px,24vw);gap:14px}
 .bento a{position:relative;display:block;overflow:hidden;border-radius:var(--r);background:var(--bg2);isolation:isolate;color:#fff;min-height:220px}
 .bento a:first-child{grid-column:span 2;grid-row:span 2}

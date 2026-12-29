@@ -38,7 +38,8 @@
 //  5. NO INVENTED PROOF. Reviews are only ever real ones he typed in, or a link to Google. No
 //     fabricated testimonials, counts, ratings or years in business.
 
-import { designOf, designedClient, DESIGN_GUARD } from "./site-design.mjs";
+import { designOf, designedClient, DESIGN_GUARD, cleanDesignCss } from "./site-design.mjs";
+import { cleanCustomHtml, customUrls, CUSTOM_BASE_CSS } from "./site-custom.mjs";
 import { iconUrlOf, isPhotoImg, logoEntryOf, subjectOf } from "./media-roles.mjs";
 import { isCallOnly, callOnlyDeep } from "./call-only.mjs";
 import { logoSourceOf, logoKeptOf, logoCopyURL, logoFitJS, LOGO_FIT_CSS } from "./logo-cutout.mjs";
@@ -770,7 +771,7 @@ function themeCss(theme) {
   html.mo .cn-sc.act>*{opacity:1;transform:none}
   html.mo .cn-sc.act>:nth-child(2){transition-delay:.06s}html.mo .cn-sc.act>:nth-child(3){transition-delay:.12s}html.mo .cn-sc.act>:nth-child(4){transition-delay:.18s}
   /* The business name sits over the photo half until the header turns solid. */
-  body[data-theme=cinematic] .hd:not(.solid) .brand{color:#fff;text-shadow:0 1px 14px rgba(0,0,0,.35)}
+  body[data-theme=cinematic]:not([data-own]) .hd:not(.solid) .brand{color:#fff;text-shadow:0 1px 14px rgba(0,0,0,.35)}
   /* The menu can reach across onto the photo half on a narrower screen, so it sits in a frosted pill that reads on either. */
   body[data-theme=cinematic] .hd:not(.solid) .nav{background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;padding:11px 20px}
 }
@@ -828,10 +829,10 @@ html.mo .hero.sc .scbg img{animation:scz 2.4s var(--ease) both}
 .hero.sc .top{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .rate{display:inline-flex;align-items:center;gap:9px;padding:7px 14px;border-radius:999px;background:#fff;color:#111214;font-size:14px;font-weight:700;box-shadow:0 10px 30px -12px rgba(0,0,0,.45)}
 .rate .st{color:#F5A524;letter-spacing:1px}.rate small{font-size:13px;font-weight:500;color:#5E6166}
-body[data-page="home"] .hd:not(.solid){color:#fff}
-body[data-page="home"] .hd:not(.solid) .nav a{color:rgba(255,255,255,.82)}
-body[data-page="home"] .hd:not(.solid) .nav a:hover,body[data-page="home"] .hd:not(.solid) .nav a[aria-current]{color:#fff}
-body[data-page="home"] .hd:not(.solid) .burger{border-color:rgba(255,255,255,.35);color:#fff}
+body[data-page="home"]:not([data-own]) .hd:not(.solid){color:#fff}
+body[data-page="home"]:not([data-own]) .hd:not(.solid) .nav a{color:rgba(255,255,255,.82)}
+body[data-page="home"]:not([data-own]) .hd:not(.solid) .nav a:hover,body[data-page="home"]:not([data-own]) .hd:not(.solid) .nav a[aria-current]{color:#fff}
+body[data-page="home"]:not([data-own]) .hd:not(.solid) .burger{border-color:rgba(255,255,255,.35);color:#fff}
 .bento{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(220px,24vw);gap:14px}
 .bento a{position:relative;display:block;overflow:hidden;border-radius:var(--r);background:var(--bg2);isolation:isolate;color:#fff;min-height:220px}
 .bento a:first-child{grid-column:span 2;grid-row:span 2}
@@ -1600,7 +1601,9 @@ ${buttons ? `<div class="rv" style="display:flex;flex-wrap:wrap;gap:12px;margin-
 ${ctaBand(C, base)}`;
 }
 
-function contactBody(theme, cl, C, base) {
+// The Contact page's working parts, shared by the template page and a page the AI built ({{contact_form}},
+// {{contact_info}}, {{map}}), so a custom page can never lose the call-only rule or the form's preview guard.
+function contactParts(cl, C) {
   const phone = shownPhoneOf(cl);
   const email = String((cl && cl.website && cl.website.publicEmail) || "").trim();
   const addr = streetAddressOf(cl);   // a street address only; a list of towns is not one (KB service-areas)
@@ -1611,17 +1614,23 @@ function contactBody(theme, cl, C, base) {
   // big call button. KB landing-contact-ways.
   const callOnly = !contactWaysOf(cl).form || (intakeOf(cl).how === "call" && !!phone);
   const map = addr ? `<iframe class="map rv" loading="lazy" title="Map" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(addr)}&amp;output=embed"></iframe>` : "";
-  return `${pageHero(theme, C.cta.headline, C.cta.sub, "Contact", C.pagePh)}
-<section class="sec" style="padding-top:20px"><div class="wrap split" style="align-items:start">
-${callOnly ? `<div class="rv"><h3 class="disp" style="font-size:30px">${esc(C.cta.headline || "Talk to us")}</h3><p style="color:var(--mute);margin:10px 0 18px">The fastest way to reach us is a quick call.</p><a class="btn" href="tel:${esc(digits(phone))}">Call ${esc(phone)}</a></div>` : `<div class="rv"><form id="sf" class="form" novalidate>
+  const form = callOnly ? `<div class="rv"><h3 class="disp" style="font-size:30px">${esc(C.cta.headline || "Talk to us")}</h3><p style="color:var(--mute);margin:10px 0 18px">The fastest way to reach us is a quick call.</p><a class="btn" href="tel:${esc(digits(phone))}">Call ${esc(phone)}</a></div>` : `<div class="rv"><form id="sf" class="form" novalidate>
 <label>Your name<input name="nm" autocomplete="name" required></label>
 <label>Phone<input name="ph" type="tel" autocomplete="tel" inputmode="tel"></label>
 <label>Email<input name="em" type="email" autocomplete="email"></label>
 ${isHealth(cl) ? "" : `<label>How can we help?<textarea name="msg" rows="4"></textarea></label>`}
 <p class="err" role="alert"></p><button class="btn" type="submit">${esc(C.cta.send)}</button></form>
-<div class="thanks" id="sthx"><h3 class="disp" style="font-size:30px">Thanks, we got it.</h3><p style="color:var(--mute);margin-top:8px">We'll be in touch shortly.</p></div></div>`}
-<div><dl class="info rv d1">${phone ? `<dt>Call</dt><dd><a href="tel:${esc(digits(phone))}">${esc(phone)}</a></dd>` : ""}${email ? `<dt>Email</dt><dd><a href="mailto:${esc(email)}">${esc(email)}</a></dd>` : ""}${payLinkOf(cl) ? `<dt>Pay</dt><dd><a href="${esc(payLinkOf(cl))}" target="_blank" rel="noopener">Pay online</a></dd>` : ""}${addr ? `<dt>Visit</dt><dd>${esc(addr)}</dd>` : ""}${hours ? `<dt>Hours</dt><dd>${esc(hours)}</dd>` : ""}${C.area ? `<dt>Service area</dt><dd>${esc(C.area)}</dd>` : ""}</dl>
-${map ? `<div style="margin-top:30px">${map}</div>` : ""}</div></div></section>`;
+<div class="thanks" id="sthx"><h3 class="disp" style="font-size:30px">Thanks, we got it.</h3><p style="color:var(--mute);margin-top:8px">We'll be in touch shortly.</p></div></div>`;
+  const info = `<dl class="info rv d1">${phone ? `<dt>Call</dt><dd><a href="tel:${esc(digits(phone))}">${esc(phone)}</a></dd>` : ""}${email ? `<dt>Email</dt><dd><a href="mailto:${esc(email)}">${esc(email)}</a></dd>` : ""}${payLinkOf(cl) ? `<dt>Pay</dt><dd><a href="${esc(payLinkOf(cl))}" target="_blank" rel="noopener">Pay online</a></dd>` : ""}${addr ? `<dt>Visit</dt><dd>${esc(addr)}</dd>` : ""}${hours ? `<dt>Hours</dt><dd>${esc(hours)}</dd>` : ""}${C.area ? `<dt>Service area</dt><dd>${esc(C.area)}</dd>` : ""}</dl>`;
+  return { phone, email, addr, hours, callOnly, map, form, info };
+}
+function contactBody(theme, cl, C, base) {
+  const K = contactParts(cl, C);
+  return `${pageHero(theme, C.cta.headline, C.cta.sub, "Contact", C.pagePh)}
+<section class="sec" style="padding-top:20px"><div class="wrap split" style="align-items:start">
+${K.form}
+<div>${K.info}
+${K.map ? `<div style="margin-top:30px">${K.map}</div>` : ""}</div></div></section>`;
 }
 
 // The Book page (./booking.mjs): tap a package, pick a day and an open time, then where and who. The
@@ -1759,6 +1768,89 @@ export function siteMissing(cl, opts = {}) {
   return out;
 }
 
+// ── A PAGE THE AI BUILT (KB site-custom-build, ./site-custom.mjs) ─────────────────────────────────────────────
+// Its own HTML, cleaned again here (the record is saved by the OS, so a page never trusts what is stored), then every
+// token it placed is drawn as the real thing. Anything this page must show and the AI left out (a service, a paragraph
+// of the story, a review, a person, the form, the booking widget) is added at the end, so siteMissing still passes.
+// The custom stylesheet, cleaned again, with their own photos served through the resizer.
+const designCssFor = (D, cl, photos) => { let css = cleanDesignCss(D.css || "", customUrls(cl, photos).okPhotos);
+  for (const x of photos) if (x.own && x.raw && x.raw !== x.url) css = css.split(`url("${x.raw}")`).join(`url("${x.url}")`);
+  return css; };
+const durOf = (m) => { const n = Number(m) || 0; if (!n) return ""; if (n < 60) return `about ${n} minutes`; const h = Math.round((n / 60) * 2) / 2; return `about ${h} hour${h === 1 ? "" : "s"}`; };
+function customBody(src, { cl, C, base, page, photos, ba }) {
+  let h = cleanCustomHtml(src, customUrls(cl, photos));
+  if (!h) return "";
+  const pages = pagesFor(cl);
+  const pageHref = (id) => href(base, pages.some((p) => p.id === id) ? id : "home");
+  const I = C.intake || { how: "quote" };
+  const phone = shownPhoneOf(cl), email = String((cl && cl.website && cl.website.publicEmail) || "").trim();
+  const bookHref = I.how === "link" && httpsUrl(I.link) ? httpsUrl(I.link) : I.how === "call" && I.phone ? `tel:${digits(I.phone)}` : I.how === "book" && pages.some((p) => p.id === "book") ? href(base, "book") : href(base, "contact");
+  // Their own photos as stored go through the resizer like every other photo on the site, and count as shown.
+  const own = new Map(photos.filter((x) => x.own && x.raw).map((x) => [x.raw, x.url]));
+  h = h.replace(/(<(?:img|video|source)\b[^>]*?\s(?:src|poster)=")([^"]*)"/g, (m, a, u) => { const raw = u.replace(/&amp;/g, "&"), url = own.get(raw) || raw; markPh(C, { url }); return `${a}${esc(url)}"`; });
+  h = h.replace(/href="\{\{link:([a-z0-9-]+)\}\}"/g, (m, id) => `href="${esc(pageHref(id))}"`)
+    .replace(/href="\{\{anchor:([A-Za-z][\w-]*)\}\}"/g, (m, id) => `href="${esc(href(base, page))}#${id}"`)
+    .replace(/href="\{\{book_link\}\}"/g, () => `href="${esc(bookHref)}"`)
+    .replace(/href="\{\{phone_link\}\}"/g, () => `href="${esc(phone ? `tel:${digits(phone)}` : bookHref)}"`)
+    .replace(/href="\{\{email_link\}\}"/g, () => `href="${esc(email ? `mailto:${email}` : pageHref("contact"))}"`);
+  const K = contactParts(cl, C), cfg = bookingConfig(cl), P = sitePeopleOf(cl);
+  const img = (u, alt, cls) => `<div class="${cls}"><img src="${esc(u)}" alt="${esc(alt)}" loading="lazy" decoding="async"></div>`;
+  const areaSrc = String((cl && cl.campaignSetup && (cl.campaignSetup.serviceArea || cl.campaignSetup.targetLocations)) || "").slice(0, 400);
+  const places = areaList(areaSrc);
+  const T = {
+    name: () => esc(C.name), phone: () => esc(phone), email: () => esc(email), year: () => String(new Date().getFullYear()),
+    eyebrow: () => esc(C.hero.eyebrow), headline: () => esc(C.hero.headline), subline: () => esc(C.hero.sub), area: () => esc(C.area),
+    cta_headline: () => esc(C.cta.headline), cta_sub: () => esc(C.cta.sub), about_headline: () => esc(C.about.headline),
+    logo: () => { const L = logoOf(cl); return L ? `<img class="x-logo" src="${esc(L)}" alt="${esc(C.name)}" decoding="async">` : ""; },
+    cta: () => ctaBtn(C, base, "btn x-cta"),
+    cta_call: () => (phone ? `<a class="btn ghost x-call" href="tel:${esc(digits(phone))}">Call ${esc(phone)}</a>` : ""),
+    rating: () => rateChip(C.rating),
+    services: () => `<div class="x-services">${C.services.map((sv, i) => { const ph = takePh(C, photos, i);
+      return `<article class="x-service rv">${ph ? img(ph.url, ph.alt || sv.name, "x-service-ph") : ""}<h3>${esc(sv.name)}</h3>${sv.blurb ? `<p class="x-blurb">${esc(sv.blurb)}</p>` : ""}${sv.detail ? `<p class="x-detail">${esc(sv.detail)}</p>` : ""}</article>`; }).join("")}</div>`,
+    services_brief: () => `<div class="x-services x-brief">${C.services.map((sv) => `<article class="x-service rv"><h3>${esc(sv.name)}</h3>${sv.blurb ? `<p class="x-blurb">${esc(sv.blurb)}</p>` : ""}</article>`).join("")}</div>`,
+    packages: () => { if (!cfg.packages.length) return ""; const groups = [];
+      for (const pk of cfg.packages) { const g = pk.group || ""; let G = groups.find((x) => x.g === g); if (!G) groups.push((G = { g, list: [] })); G.list.push(pk); }
+      return `<div class="x-packages">${groups.map((G) => `<section class="x-group">${G.g ? `<h3 class="x-group-h">${esc(G.g)}</h3>` : ""}<div class="x-group-list">${G.list.map((pk) => `<article class="x-package rv">${pk.photo ? img(sitePhoto(pk.photo), pk.name, "x-package-ph") : ""}<h4>${esc(pk.name)}</h4>${pk.price ? `<p class="x-price">${esc(pk.price)}</p>` : ""}${pk.minutes ? `<p class="x-time">${esc(durOf(pk.minutes))}</p>` : ""}${pk.desc ? `<p class="x-desc">${esc(pk.desc)}</p>` : ""}</article>`).join("")}</div></section>`).join("")}</div>`; },
+    addons: () => (cfg.addons.length ? `<div class="x-addons"><h3>Add-ons</h3><ul>${cfg.addons.map((a) => `<li><span class="x-addon">${esc(a.name)}</span>${a.price ? `<span class="x-price">${esc(a.price)}</span>` : ""}${a.desc ? `<span class="x-desc">${esc(a.desc)}</span>` : ""}</li>`).join("")}</ul></div>` : ""),
+    story: () => ((C.about.story || []).length ? `<div class="x-story">${C.about.story.map((x) => `<p class="rv">${esc(x)}</p>`).join("")}</div>` : ""),
+    team: () => (P.people.length ? `<div class="x-team">${P.people.map((x) => `<figure class="x-person rv">${x.photo ? img(markPh(C, x.photo).url, x.name || x.photo.alt, "x-person-ph") : ""}<figcaption>${x.name ? `<h3>${esc(x.name)}</h3>` : ""}${x.role ? `<p class="x-role">${esc(x.role)}</p>` : ""}${x.bio ? `<p class="x-bio">${esc(x.bio)}</p>` : ""}</figcaption></figure>`).join("")}</div>` : ""),
+    why: () => (C.why.length ? `<div class="x-why">${C.why.map((w) => `<div class="x-why-item rv"><h3>${esc(w.title)}</h3><p>${esc(w.text)}</p></div>`).join("")}</div>` : ""),
+    steps: () => (C.process.length ? `<ol class="x-steps">${C.process.map((x) => `<li class="rv"><h3>${esc(x.title)}</h3><p>${esc(x.text)}</p></li>`).join("")}</ol>` : ""),
+    faq: () => (C.faqs.length ? `<div class="x-faq">${C.faqs.map((f) => `<details class="rv"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>` : ""),
+    reviews: () => { const rv = realReviews(cl); return rv.length ? `<div class="x-reviews">${rv.map((r) => `<figure class="x-review rv">${r.stars ? `<div class="x-stars" aria-label="${r.stars} stars">${"&#9733;".repeat(Math.max(1, Math.min(5, r.stars)))}</div>` : ""}<blockquote>${esc(r.text)}</blockquote>${r.name ? `<figcaption>${esc(r.name)}</figcaption>` : ""}</figure>`).join("")}</div>` : ""; },
+    review_links: () => { const listing = httpsUrl(cl && cl.website && cl.website.googleListingUrl), write = httpsUrl(cl && cl.googleReviewUrl);
+      return listing || write ? `<div class="x-review-links">${listing ? `<a class="btn" href="${esc(listing)}" target="_blank" rel="noopener">${bt("Read our Google reviews")}</a>` : ""}${write ? `<a class="btn ghost" href="${esc(write)}" target="_blank" rel="noopener">${bt("Leave a review")}</a>` : ""}</div>` : ""; },
+    areas: () => (places.length >= 2 ? `<ul class="x-areas">${places.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : C.area ? `<ul class="x-areas"><li>${esc(C.area)}</li></ul>` : ""),
+    gallery: () => { const work = photos.filter((x) => x.own && x.subject !== "place" && x.subject !== "team"); const fresh = work.filter((x) => !(C.used && C.used.has(x.url))); const list = fresh.length ? fresh : work;
+      list.forEach((x) => markPh(C, x)); return list.length ? `<div class="x-gallery">${list.map((x) => `<figure class="rv"><img src="${esc(x.url)}" alt="${esc(x.alt)}" loading="lazy" decoding="async"></figure>`).join("")}</div>` : ""; },
+    before_after: () => beforeAfterHTML(ba, { headClass: "disp rv" }),
+    contact_form: () => `<div class="x-form">${K.form}</div>`,
+    contact_info: () => K.info.replace('class="info rv d1"', 'class="info x-info rv"'),
+    map: () => K.map.replace('class="map rv"', 'class="map x-map rv"'),
+    hours: () => { const DN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], t12 = (m) => { const hh = Math.floor(m / 60), mm = m % 60; return `${((hh + 11) % 12) + 1}${mm ? ":" + String(mm).padStart(2, "0") : ""}${hh < 12 ? "am" : "pm"}`; };
+      const lines = C.bookOn ? cfg.hours.map((x, i) => (x ? `${DN[i]} ${t12(x[0])} to ${t12(x[1])}` : "")).filter(Boolean) : (K.hours ? [K.hours] : []);
+      return lines.length ? `<p class="x-hours">${lines.map(esc).join("<br>")}</p>` : ""; },
+    // The booking widget only works on the Book page (its script is drawn there); anywhere else it is the main button.
+    booking: () => (C.bookOn && page === "book" ? `<div class="x-booking">${bookingWidgetHTML(cl, { btnClass: "btn", headClass: "disp bk-h" })}</div>` : C.bookOn ? linkTo(base, "book", bt(I.label || "Book now"), "btn x-cta") : ""),
+  };
+  // A block drawn twice would repeat the form's or the widget's ids; each block token is drawn once per page.
+  const drawn = new Set();
+  const draw = (k) => { const t = T[k]; if (!t) return ""; if (!["name", "phone", "email", "year", "eyebrow", "headline", "subline", "area", "cta_headline", "cta_sub", "about_headline", "cta", "cta_call"].includes(k)) { if (drawn.has(k)) return ""; drawn.add(k); } return t(); };
+  h = h.replace(/\{\{([a-z_]+)\}\}/g, (m, k) => draw(k));
+  // What this page must show and the AI left out.
+  const txt = pageText(h), add = [];
+  const servicesHidden = homeLayout(cl).some((x) => x.key === "services" && x.hidden);
+  if (page === "services" && C.services.some((sv) => !has(txt, sv.name) || !has(txt, sv.detail || sv.blurb))) add.push("services");
+  if (page === "home" && !servicesHidden && C.services.some((sv) => !has(txt, sv.name))) add.push("services_brief");
+  if (page === "about" && (C.about.story || []).some((x) => x && !has(txt, x))) add.push("story");
+  if (page === "about" && P.people.some((x) => x.name && !has(txt, x.name))) add.push("team");
+  if (page === "reviews" && realReviews(cl).some((r) => !has(txt, r.text))) add.push("reviews");
+  if (page === "contact" && !K.callOnly && !/id="sf"/.test(h)) add.push("contact_form");
+  if (page === "book" && C.bookOn && !/id="bkp"/.test(h)) add.push("booking");
+  for (const k of add) { drawn.delete(k); const piece = draw(k); if (piece) h += `\n<section class="sec x-added"><div class="wrap">${piece}</div></section>`; }
+  return h;
+}
+
 export function renderSite(cl0, pageId = "home", opts = {}) {
   // A custom look designed with the AI (KB site-custom-design): the page is drawn from its base structure, in its own
   // colours and typefaces, with its own stylesheet on top. A preview asking for a template shows that template.
@@ -1789,7 +1881,9 @@ export function renderSite(cl0, pageId = "home", opts = {}) {
   C.used = new Set(); if (theme === "cinematic") { markPh(C, C.endPh); if (page !== "home") markPh(C, C.pagePh); }
   // Before-and-after pairs from the Brand kit: drawn on the home page once at least one is uploaded (KB brand-kit).
   const ba = beforeAfterPairs(cl);
-  const body = page === "book" && C.bookOn ? bookBody(theme, cl, C)
+  // A page the AI built from scratch replaces the base design's page (KB site-custom-build).
+  const own = D && D.pages && !post && typeof D.pages[page] === "string" && D.pages[page].trim() ? customBody(D.pages[page], { cl, C, base, page, photos, ba }) : "";
+  const body = own ? own : page === "book" && C.bookOn ? bookBody(theme, cl, C)
     : page === "services" ? servicesBody(theme, C, base, photos)
     : page === "about" ? aboutBody(theme, C, base, photos, M, cl)
     : page === "reviews" ? reviewsBody(theme, cl, C, base)
@@ -1797,6 +1891,8 @@ export function renderSite(cl0, pageId = "home", opts = {}) {
     : page === "blog" ? (post ? postBody(theme, C, base, post) : blogBody(theme, C, base, opts.posts))
     : pg.extra ? extraBody(theme, C, base, photos, pg)
     : homeBody(theme, cl, C, base, photos, M, ba);
+  // The sliders' style and script go wherever sliders are drawn: the home page, or any page the AI put them on.
+  const baOn = !!ba.length && (own ? /class="sec ba-sec"/.test(own) : page === "home");
   const label = pg.label;
   const title = page === "home" ? (C.seo.title || `${C.name}${C.niche ? " | " + C.niche : ""}`) : post ? `${clean(post.title, 70)} | ${C.name}` : `${label} | ${C.name}`;
   const desc = post ? clean(post.excerpt, 160) || C.hero.sub : pg.extra ? clean(pg.extra.content.intro, 160) || C.hero.sub : C.seo.description || C.hero.sub;
@@ -1814,12 +1910,12 @@ export function renderSite(cl0, pageId = "home", opts = {}) {
 <meta name="theme-color" content="${P.bg}">${opts.noindex ? '<meta name="robots" content="noindex">' : ""}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONTS[theme]}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="${FONTS[theme]}"></noscript>
 ${fontLinks(typeOf(theme, cl).fontHrefs)}${typeOf(theme, cl).fontFaces ? `<style>${typeOf(theme, cl).fontFaces}</style>` : ""}
-<style>${css(theme, P, cl, alt)}${IOS_NO_ZOOM}</style><style>${HPH_CSS}${WG_CSS}${SVM_CSS}${PHONE_CSS}${C.bookOn ? BOOK_CSS : ""}${X.css}${ba.length && page === "home" ? `.ba-sec{--ba-r:var(--r);--ba-mute:var(--mute)}${BEFORE_AFTER_CSS}` : ""}</style>${D ? `<style>:root{--r:${D.radius}px}${String(D.css || "").replace(/</g, "")}\n${DESIGN_GUARD}</style>` : ""}<script type="application/ld+json">${jsonLd(cl, C, base)}</script>${post ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: clean(post.title, 110), datePublished: post.publishAt, author: { "@type": "Organization", name: C.name }, mainEntityOfPage: canonical }).replace(/</g, "\\u003c")}</script>` : ""}</head>
-<body data-theme="${theme}" data-page="${page}" data-in="${M.entrance}" data-rv="${M.reveal}" data-tx="${M.transition}">
+<style>${css(theme, P, cl, alt)}${IOS_NO_ZOOM}</style><style>${HPH_CSS}${WG_CSS}${SVM_CSS}${PHONE_CSS}${C.bookOn ? BOOK_CSS : ""}${X.css}${baOn ? `.ba-sec{--ba-r:var(--r);--ba-mute:var(--mute)}${BEFORE_AFTER_CSS}` : ""}</style>${D ? `<style>:root{--r:${D.radius}px}${CUSTOM_BASE_CSS}${designCssFor(D, cl0, photos)}\n${DESIGN_GUARD}</style>` : ""}<script type="application/ld+json">${jsonLd(cl, C, base)}</script>${post ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: clean(post.title, 110), datePublished: post.publishAt, author: { "@type": "Organization", name: C.name }, mainEntityOfPage: canonical }).replace(/</g, "\\u003c")}</script>` : ""}</head>
+<body data-theme="${theme}" data-page="${page}"${D ? ` data-custom="1"` : ""}${own ? ` data-own="1"` : ""} data-in="${M.entrance}" data-rv="${M.reveal}" data-tx="${M.transition}">
 ${header(cl, base, page, C, pages)}
 <main>${body}</main>
 ${footer(cl, base, C, pages)}
-<script>${motionScript(cl, M)}</script>${logoOf(cl) ? `<script>${logoFitJS(".hd .brand img", { keep: logoKeptOf(cl, logoEntryOf(cl)), proxy: logoCopyURL(cl) })}</script>` : ""}${C.bookOn && page === "book" ? `<script>${bookingWidgetJS(cl)}</script>` : ""}${ba.length && page === "home" ? `<script>${BEFORE_AFTER_JS}</script>` : ""}${hasGl ? `<script>${glScript(P, theme, M.gl)}</script>` : ""}${opts.track ? `<script>${hitScript(opts.track, base)}</script>` : ""}${X.html}${X.js}
+<script>${motionScript(cl, M)}</script>${logoOf(cl) ? `<script>${logoFitJS(".hd .brand img", { keep: logoKeptOf(cl, logoEntryOf(cl)), proxy: logoCopyURL(cl) })}</script>` : ""}${C.bookOn && page === "book" ? `<script>${bookingWidgetJS(cl)}</script>` : ""}${baOn ? `<script>${BEFORE_AFTER_JS}</script>` : ""}${hasGl ? `<script>${glScript(P, theme, M.gl)}</script>` : ""}${opts.track ? `<script>${hitScript(opts.track, base)}</script>` : ""}${X.html}${X.js}
 </body></html>`;
   // A preview link has to stay a preview link as you click around, or Services lands on "coming soon".
   const q = String(opts.query || "");
