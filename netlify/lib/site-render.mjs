@@ -41,7 +41,7 @@
 import { iconUrlOf, isPhotoImg, logoEntryOf, subjectOf } from "./media-roles.mjs";
 import { isCallOnly, callOnlyDeep } from "./call-only.mjs";
 import { logoSourceOf, logoKeptOf, logoCopyURL, logoFitJS, LOGO_FIT_CSS } from "./logo-cutout.mjs";
-import { areaList, joinAreas, completeAreas } from "./service-areas.mjs";
+import { areaList, joinAreas, completeAreas, streetAddressOf } from "./service-areas.mjs";
 import { termsOf } from "./website-deal.mjs";
 import { bookingOn, bookingConfig, intakeOf, contactWaysOf, shownPhoneOf } from "./booking.mjs";
 import { bookingWidgetHTML, bookingWidgetJS, BOOKING_WIDGET_CSS } from "./booking-widget.mjs";
@@ -206,8 +206,10 @@ export function siteContent(cl) {
   // Every place, never cut off mid-list (Bryson, 2026-12-04, KB service-areas): the full list is used where it is shown on
   // its own, a short label only carries it when the whole thing fits, and any line the AI wrote that lists some of the
   // towns gets all of them.
-  const rawArea = clean((cl && cl.campaignSetup && (cl.campaignSetup.serviceArea || cl.campaignSetup.targetLocations)) || "", 400);
-  const PLACES = areaList(rawArea);
+  const areaSrc = String((cl && cl.campaignSetup && (cl.campaignSetup.serviceArea || cl.campaignSetup.targetLocations)) || "").slice(0, 400);
+  const rawArea = clean(areaSrc, 400);
+  // Split BEFORE the line breaks are squashed: one town per line must stay one town per line (KB service-areas).
+  const PLACES = areaList(areaSrc);
   const area = PLACES.length >= 2 ? joinAreas(PLACES) : rawArea;
   const fill = (s, n) => (PLACES.length >= 2 ? completeAreas(clean(s, n), PLACES) : clean(s, n));
   return { ...contentOf(c, name, niche, area, fill), callOnly: isCallOnly(cl) };
@@ -1144,11 +1146,15 @@ const payLinkOf = (cl) => (/^https:\/\/[^\s"'<>]+$/.test(String((cl && cl.__payL
 function footer(cl, base, C, pages = SITE_PAGES) {
   const phone = shownPhoneOf(cl);
   const email = String((cl && cl.website && cl.website.publicEmail) || "").trim();
-  const addr = String((cl && cl.businessAddress) || "").trim();
+  const addr = streetAddressOf(cl);   // a street address only; a list of towns is not one (KB service-areas)
   return `<footer class="ft"><div class="wrap">
 <div><div class="big disp">${esc(C.name)}</div>${C.area ? `<p style="color:var(--mute)">Serving ${esc(C.area)}</p>` : ""}</div>
 <div><h4>Pages</h4>${pages.map((p) => linkTo(base, p.id, esc(p.label))).join("")}</div>
-<div><h4>Contact</h4>${phone ? `<a href="tel:${esc(digits(phone))}">${esc(phone)}</a>` : ""}${email ? `<a href="mailto:${esc(email)}">${esc(email)}</a>` : ""}${payLinkOf(cl) ? `<a href="${esc(payLinkOf(cl))}" target="_blank" rel="noopener">Pay online</a>` : ""}${addr ? `<p>${esc(addr)}</p>` : ""}</div>
+${(() => { const inner = `${phone ? `<a href="tel:${esc(digits(phone))}">${esc(phone)}</a>` : ""}${email ? `<a href="mailto:${esc(email)}">${esc(email)}</a>` : ""}${payLinkOf(cl) ? `<a href="${esc(payLinkOf(cl))}" target="_blank" rel="noopener">Pay online</a>` : ""}${addr ? `<p>${esc(addr)}</p>` : ""}`;
+  // Nothing to call, email or visit: the column offers booking online (when it is on) rather than standing empty.
+  const book = pages.find((p) => p.id === "book");
+  return inner ? `<div><h4>Contact</h4>${inner}</div>` : book ? `<div><h4>Contact</h4>${linkTo(base, "book", "Book online")}</div>` : "";
+})()}
 <div class="fine">&copy; ${new Date().getFullYear()} ${esc(C.name)}. All rights reserved.</div>
 </div></footer>
 <div class="pill">${ctaBtn(C, base)}${phone && !(C.intake && C.intake.how === "call") ? `<a class="btn ghost" href="tel:${esc(digits(phone))}" aria-label="Call ${esc(phone)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span class="pl-t">Call</span></a>` : ""}</div>`;
@@ -1580,7 +1586,7 @@ ${ctaBand(C, base)}`;
 function contactBody(theme, cl, C, base) {
   const phone = shownPhoneOf(cl);
   const email = String((cl && cl.website && cl.website.publicEmail) || "").trim();
-  const addr = String((cl && cl.businessAddress) || "").trim();
+  const addr = streetAddressOf(cl);   // a street address only; a list of towns is not one (KB service-areas)
   const hours = clean((cl && cl.website && cl.website.hours) || (cl && cl.websiteIntake && cl.websiteIntake.hours), 300);   // split days run long (KB online-facts)
   // 🔴 CALL ONLY MEANS NO FORM (Bryson, 2026-12-09, Springbok's contact page: "make sure that if a website is set to call only
   // that in the contact page there isnt a form someone can fill out"). Call only is either setting he can pick: phone only
@@ -1662,7 +1668,7 @@ function jsonLd(cl, C, base) {
   const phone = shownPhoneOf(cl);
   const o = { "@context": "https://schema.org", "@type": "LocalBusiness", name: C.name, url: `${base}/` };
   if (phone) o.telephone = phone;
-  if (cl && cl.businessAddress) o.address = String(cl.businessAddress);
+  if (streetAddressOf(cl)) o.address = streetAddressOf(cl);
   if (C.area) o.areaServed = C.area;
   return JSON.stringify(o).replace(/</g, "\\u003c");
 }
