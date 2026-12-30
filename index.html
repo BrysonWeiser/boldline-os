@@ -13110,6 +13110,8 @@ function BookingCard({client,onUpdate}){
                 <span style={{fontSize:12,color:C.textMuted}}>to</span>
                 <select value={h[1]} onChange={e=>setHr(i,[h[0],Number(e.target.value)])} style={{...sel,width:"auto"}}>{BK_TIMES.map(t=><option key={t} value={t}>{bkT12(t)}</option>)}</select></>
               :<span style={{fontSize:12,color:C.textMuted}}>Closed</span>}
+            {h&&(()=>{ const no=cfg.packages.filter(p=>p.name&&!p.plan&&(Number(p.minutes)||0)>h[1]-h[0]);
+              return no.length?<div style={{flexBasis:"100%",fontSize:10.5,color:C.amber||C.gold,lineHeight:1.5}}>Too short for {no.map(p=>`${p.name} (${bkDur(Number(p.minutes)||0)})`).join(", ")}: a job has to finish by closing, so {no.length>1?"they":"it"} can't be booked {BK_DAYS[i]}s. Make the day longer to offer {no.length>1?"them":"it"}.</div>:null; })()}
           </div>))}
       </div>
 

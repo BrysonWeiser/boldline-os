@@ -109,7 +109,11 @@ export const BOOKING_WIDGET_CSS = `.bk,.bk-step{min-width:0}
 @media (prefers-reduced-motion:reduce){.bk-bar i{transition:none}}
 .bk-pn[hidden]{display:none}.bk-pn{color:var(--bk-mute);font-size:14.5px;line-height:1.55;margin:10px 0 0}
 .bk-p:hover{border-color:var(--bk-ink)}.bk-p.on{border-color:var(--bk-ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--bk-ac) 25%,transparent)}
-.bk-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.bk-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+#bkdays.bk-days{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important}
+.bk-wd{text-align:center;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--bk-mute);padding:2px 0 4px;min-width:0;overflow:hidden}
+.bk-d{display:grid;justify-items:center;gap:1px;line-height:1.15}.bk-d b{font-size:16px}.bk-d small{font-size:11px;font-weight:500;opacity:.75}
+@media (max-width:480px){.bk-days{gap:4px}.bk-d{padding:8px 2px!important}.bk-d b{font-size:15px}}
 .bk-d{min-width:0;font:inherit;font-size:14px;font-weight:600;color:var(--bk-ink);background:var(--bk-card);border:1px solid var(--bk-line);border-radius:calc(var(--bk-r) * .6);padding:10px 12px;cursor:pointer}
 .bk-d[disabled]{opacity:.35;cursor:default}.bk-d.on{background:var(--bk-ac);color:var(--bk-on);border-color:var(--bk-ac)}
 .bk-times{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:12px}
@@ -147,7 +151,12 @@ bq('[data-next]').forEach(function(b){b.onclick=function(){if(!b.disabled)bnext(
 function bdays(){var dl=d.getElementById('bkdays'),tl=d.getElementById('bktimes');dl.innerHTML='';tl.innerHTML='';BS.start=null;bmsg('Finding open times...');
 fetch('/book?token=${token}&pkg='+encodeURIComponent(BS.pkg)+(BS.add.length?'&add='+encodeURIComponent(BS.add.join(',')):'')).then(function(r){return r.json();}).then(function(j){if(!j||!j.ok){bmsg((j&&j.error)||'Online booking is down for a moment. Please call us.');return;}
 var days=j.days||[],first=null;bmsg(days.some(function(x){return x.slots.length;})?'':'No open times in the next few weeks. Please call us and we will find one.');
-days.forEach(function(x){var b=d.createElement('button');b.type='button';b.className='bk-d';b.textContent=x.label;if(!x.slots.length)b.disabled=true;else if(!first)first=b;
+function bwk(x){var m=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(x.date||'');return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3])).getUTCDay():-1;}
+if(days.length&&bwk(days[0])>=0){['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(function(n){var h=d.createElement('span');h.className='bk-wd';h.textContent=n;dl.appendChild(h);});
+for(var k=0;k<bwk(days[0]);k++){var e=d.createElement('span');e.setAttribute('aria-hidden','true');dl.appendChild(e);}}
+days.forEach(function(x){var b=d.createElement('button');b.type='button';b.className='bk-d';var md=String(x.label||'').replace(/^[A-Za-z]+,\\s*/,'').split(' ');
+if(bwk(x)>=0&&md.length===2){var nb=d.createElement('b');nb.textContent=md[1];var sm=d.createElement('small');sm.textContent=md[0];b.appendChild(nb);b.appendChild(sm);b.setAttribute('aria-label',x.label);}else b.textContent=x.label;
+if(!x.slots.length)b.disabled=true;else if(!first)first=b;
 b.onclick=function(){bq('.bk-d').forEach(function(y){y.classList.toggle('on',y===b);});btimes(x);};dl.appendChild(b);});if(first)first.click();})
 .catch(function(){bmsg('Online booking is down for a moment. Please call us.');});}
 function btimes(x){var tl=d.getElementById('bktimes');tl.innerHTML='';x.slots.forEach(function(s){var b=d.createElement('button');b.type='button';b.className='bk-t';b.textContent=s.label;

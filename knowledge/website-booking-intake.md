@@ -278,3 +278,14 @@ DOUBLE backslashes (`\\$\\s?\\d`), or `\s`/`\d` silently become `s`/`d`.
   the description as it was when the card opened (`bkSizeRead`), so swapping the text can't lose them.
 - Wording rule from the dashboard: "spray sealant", never "ceramic coating", never how long it lasts. Not enforced in code;
   lives in his package text.
+
+**2026-12-30, calendar + "Friday shows no times" (Bryson):** He asked the website AI for Sunday far left / Saturday far
+right; it can't change the widget. The day step is now a real calendar: weekday headings Sun..Sat, blank cells before the
+first date, each date under its own weekday, 7 equal columns at every width (`#bkdays.bk-days` grid pinned with !important
+so an AI page style can't undo it), date number big + month small, aria-label keeps "Fri, Jan 1". Pinned in
+verify-booking-steps at 390/768/1280/1600.
+"Friday has times but none show": a time is only offered when the WHOLE job (package minutes + add-on minutes) fits before
+closing, minus anything his dashboard sends as busy (`externalBusy`). Full Detail is ~5h, so a Friday shorter than that
+offers nothing. The OS hours editor now warns under any open day shorter than a package ("Too short for Full Detail (5 hr):
+a job has to finish by closing ..."). If the warning doesn't show and Friday is still empty, the cause is busy time from his
+dashboard (or the soonest-allowed window), not the website.
