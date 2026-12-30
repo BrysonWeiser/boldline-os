@@ -38,17 +38,19 @@ ok("Arizona never shifts its clock; a daylight-saving zone does", B.tzOffsetMin(
 ok("8:00 AM in Phoenix is 3:00 PM UTC", new Date(B.zonedToUtc("2026-10-09", 480, "America/Phoenix")).toISOString() === "2026-10-09T15:00:00.000Z");
 ok("and 9:00 AM in New York in summer is 1:00 PM UTC", new Date(B.zonedToUtc("2026-07-01", 540, "America/New_York")).toISOString() === "2026-07-01T13:00:00.000Z");
 ok("🔴 nothing sooner than the allowed window (12 hours by default)", labels(base(), "2026-10-07").length === 0 && labels(base(), "2026-10-08")[0] === "9:00 AM");
-ok("a 3 hour job must finish by closing: the last start on a 5 PM day is 2 PM", labels(base(), "2026-10-09").slice(-1)[0] === "2:00 PM");
+ok("with \"Jobs must be finished by then\", a 3 hour job must finish by closing: the last start on a 5 PM day is 2 PM", labels({ ...base(), booking: { ...base().booking, finishBy: true } }, "2026-10-09").slice(-1)[0] === "2:00 PM");
+ok("🔴 by default closing is the LAST START time: a 3 hour job can start at 5 PM on a 9 to 5 day and run on past it (Bryson)", labels(base(), "2026-10-09").slice(-1)[0] === "5:00 PM", labels(base(), "2026-10-09").slice(-3));
 ok("Sundays are closed by default", labels(base(), "2026-10-11").length === 0);
 {
   const busy = base({ bookings: [{ id: "x", start: "2026-10-09T17:00:00Z", end: "2026-10-09T20:00:00Z", status: "booked" }] });
-  ok("🔴 a booked job and the travel time around it never show again", labels(busy, "2026-10-09").join(",") === "1:30 PM,2:00 PM");
+  ok("🔴 a booked job and the travel time around it never show again", labels(busy, "2026-10-09").join(",") === "1:30 PM,2:00 PM,2:30 PM,3:00 PM,3:30 PM,4:00 PM,4:30 PM,5:00 PM", labels(busy, "2026-10-09"));
   const cancelled = base({ bookings: [{ id: "x", start: "2026-10-09T17:00:00Z", end: "2026-10-09T20:00:00Z", status: "cancelled" }] });
   ok("a cancelled booking frees its time", labels(cancelled, "2026-10-09").length === labels(base(), "2026-10-09").length);
-  const blocked = base({ booking: { on: true, packages: [PKG], blocks: [{ start: "2026-10-09T15:00:00Z", end: "2026-10-10T00:00:00Z" }] } });
+  const blocked = base({ booking: { on: true, packages: [PKG], blocks: [{ start: "2026-10-09T15:00:00Z", end: "2026-10-10T07:00:00Z" }] } });
   ok("🔴 blocked time never shows", labels(blocked, "2026-10-09").length === 0);
   const hrs = base({ booking: { on: true, packages: [PKG], hours: [null, null, null, null, null, [600, 840], null] } });
-  ok("custom hours are followed (Friday 10 to 2: one 3 hour start at 10, 10:30 or 11)", labels(hrs, "2026-10-09").join(",") === "10:00 AM,10:30 AM,11:00 AM");
+  ok("🔴 custom hours are followed (Friday 10 to 2: a 3 hour job can start from 10 through 2, never after)", labels(hrs, "2026-10-09").join(",") === "10:00 AM,10:30 AM,11:00 AM,11:30 AM,12:00 PM,12:30 PM,1:00 PM,1:30 PM,2:00 PM", labels(hrs, "2026-10-09"));
+  ok("and with \"Jobs must be finished by then\" only 10, 10:30 or 11", labels(base({ booking: { on: true, packages: [PKG], finishBy: true, hours: [null, null, null, null, null, [600, 840], null] } }), "2026-10-09").join(",") === "10:00 AM,10:30 AM,11:00 AM");
   ok("it looks ahead the set number of days (21 by default)", B.bookingDays(base(), "full", NOW).length === 21);
 }
 ok("🔴 off, or on with no package yet, means no booking at all", !B.bookingOn(base({ booking: { on: false, packages: [PKG] } })) && !B.bookingOn(base({ booking: { on: true, packages: [] } })) && B.bookingOn(base()));

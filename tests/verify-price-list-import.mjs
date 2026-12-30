@@ -48,8 +48,16 @@ const P = await import("../netlify/lib/package-read.mjs");
   ok("add-ons are read, a limit to a deleted package is dropped", cfg.addons.length === 3 && cfg.addons[2].only.length === 0);
   ok("packages keep their group", cfg.packages[0].group === "Exterior");
   ok("only add-ons that work with the package are taken", B.pickAddons(cfg, cfg.packages[1], ["x", "y"]).map((a) => a.id).join() === "y");
-  const plain = B.bookingDays(cl, "a", now)[1].slots.length, longer = B.bookingDays(cl, "a", now, "x")[1].slots.length;
-  ok("🔴 an add-on's time is added, so only long enough times show", plain === 3 && longer === 1, [plain, longer]);
+  const fin = { ...cl, booking: { ...cl.booking, finishBy: true } };
+  const plain = B.bookingDays(fin, "a", now)[1].slots.length, longer = B.bookingDays(fin, "a", now, "x")[1].slots.length;
+  ok("🔴 with \"Jobs must be finished by then\", an add-on's time is added, so only long enough times show", plain === 3 && longer === 1, [plain, longer]);
+  {
+    const d = B.bookingDays(cl, "a", now)[1], ymd = d.date;
+    const job = { id: "j", status: "booked", start: d.slots[d.slots.length - 1].start, end: new Date(Date.parse(d.slots[d.slots.length - 1].start) + 60 * 60000).toISOString() };
+    const withJob = { ...cl, bookings: [job] };
+    const p0 = B.bookingDays(withJob, "a", now)[1].slots.length, p1 = B.bookingDays(withJob, "a", now, "x")[1].slots.length;
+    ok("🔴 by default (hours are start times) an add-on's time still keeps a job off the next booking", ymd && p1 < p0, [p0, p1]);
+  }
   const day = B.bookingDays(cl, "b", now)[1];
   const m = B.makeBooking(cl, { packageId: "b", addons: ["y", "x"], start: day.slots[0].start, name: "Ana", phone: "4805550100", address: "1 Main" }, now, "id1");
   ok("the booking carries its add-ons", m.booking && m.booking.addons.length === 1 && m.booking.addons[0].name === "Engine bay", m.error);

@@ -289,3 +289,11 @@ closing, minus anything his dashboard sends as busy (`externalBusy`). Full Detai
 offers nothing. The OS hours editor now warns under any open day shorter than a package ("Too short for Full Detail (5 hr):
 a job has to finish by closing ..."). If the warning doesn't show and Friday is still empty, the cause is busy time from his
 dashboard (or the soonest-allowed window), not the website.
+
+**2026-12-30, hours = START times (Bryson, after seeing the warning: "I only want people to be able to book during those
+times. I can finish later than that but i dont want people to be able to book past the time i said so get rid of that
+safety feature"):** By default a business's working hours are now the window a job may START in. The last start offered is
+the closing time itself (close 7 PM -> 7:00 PM is offered), and the job runs on past it. Jobs still never overlap a booking,
+its travel time, blocked time or the dashboard's busy times. `booking.finishBy: true` brings back the old "must finish by
+closing" rule, set in the OS by "Closing time means": "Last start time (jobs can run later)" (default) / "Jobs must be
+finished by then". The "Too short for ..." warning shows only with finishBy on. Pinned in verify-booking.
