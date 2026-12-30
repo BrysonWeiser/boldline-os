@@ -12832,7 +12832,10 @@ const bkHttps = (u) => /^https:\/\/[^\s"'<>]+$/i.test(String(u||"").trim());
 // Size prices, VIP and extra questions on the booking page (Bryson, 2026-12-29, KB website-booking-intake). The usual
 // car sizes, and a package's price for a size as written in its description ("Truck $280"), like the server reads it.
 const BK_CAR_SIZES = [["Coupe / Sedan","Ex. Honda Civic, Toyota Camry, Tesla Model 3"],["Small SUV","Ex. Honda CR-V, Toyota RAV4, Mazda CX-5"],["Truck","Ex. Ford F-150, Toyota Tacoma, Chevy Silverado"],["Large SUV","Ex. Chevy Tahoe, Ford Expedition, Toyota 4Runner"],["Van / Minivan","Ex. Honda Odyssey, Toyota Sienna, Ford Transit"]];
-const BK_VIP = [["weekly","VIP weekly"],["every-2-weeks","VIP every 2 weeks"],["monthly","VIP monthly"]];
+// The VIP choices ARE the subscription packages (Bryson, 2026-12-29: "the vip is just the weekly, bi weekly, and monthly
+// packages"). Their money off: the package's own box, else "$100 off" in its price or description (as the server reads it).
+const bkVipOff = (p) => { const m = [String((p&&p.off)||"").trim().replace(/^(\d)/,"$$$1"), p&&p.price, p&&p.desc].map(x=>String(x||"").match(/(\$\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})?)(?:\s*off\b)?/i)).find((x,i)=>x&&(i===0||/off\b/i.test(x[0])));
+  return m ? m[1].replace(/\s/g,"") : ""; };
 const bkSizePrice = (p, z) => { const set = String(((p&&p.prices)||{})[z.id]||"").trim(); if (set) return set;
   const k = String(z.name||"").toLowerCase().replace(/\s*\/\s*/g,"/").replace(/\s+/g," ").trim().replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/\//g,"\\s*\\/\\s*");
   const m = k && String((p&&p.desc)||"").match(new RegExp(`(?:^|[^a-z])${k}\\s*:?\\s*(\\$\\s?\\d{1,3}(?:,\\d{3})*(?:\\.\\d{2})?)`,"i"));
@@ -12881,7 +12884,7 @@ function BookingCard({client,onUpdate}){
     buffer:b0.buffer!=null?b0.buffer:30, leadHours:b0.leadHours!=null?b0.leadHours:12, daysAhead:b0.daysAhead||21, note:b0.note||"", cta:b0.cta||"",
     askAddress:b0.askAddress!==false, addressLabel:b0.addressLabel||"",
     vehicle:{on:false,sizes:[],note:"",details:true,...(b0.vehicle||{}),sizes:((b0.vehicle||{}).sizes||[]).map(z=>({...z}))},
-    vip:{on:false,packages:[],note:"",...(b0.vip||{}),options:BK_VIP.map(([key,label])=>{ const o=((b0.vip||{}).options||[]).find(x=>x&&x.key===key); return o?{...o}:{key,label:"",off:""}; })},
+    vip:{packages:[...(((b0.vip||{}).packages)||[])],note:String((b0.vip||{}).note||"")},
     questions:(b0.questions||[]).map(q=>({...q})), depositPct:Number(b0.depositPct)||0 }));
   const [saved,setSaved] = useState(false);
   const [blk,setBlk] = useState({date:"",from:480,to:1020,note:""});
@@ -12897,7 +12900,6 @@ function BookingCard({client,onUpdate}){
   const setV = (k,v)=>setCfg(c=>({...c,vehicle:{...c.vehicle,[k]:v}}));
   const setSize = (i,k,v)=>setV("sizes",cfg.vehicle.sizes.map((z,j)=>j===i?{...z,[k]:v}:z));
   const setVip = (k,v)=>setCfg(c=>({...c,vip:{...c.vip,[k]:v}}));
-  const setVipOpt = (key,k,v)=>setVip("options",cfg.vip.options.map(o=>o.key===key?{...o,[k]:v}:o));
   const setQ = (i,v)=>setCfg(c=>({...c,questions:c.questions.map((q,j)=>j===i?{...q,label:v}:q)}));
   const depBad = cfg.packages.some(p=>String(p.depositLink||"").trim()&&!bkHttps(p.depositLink));
   // The business's own photos, for the picture on each package's card (leIsPhoto: photos, and a logo marked as both).
@@ -12905,7 +12907,7 @@ function BookingCard({client,onUpdate}){
   const setHr = (i,v)=>setCfg(c=>({...c,hours:c.hours.map((h,j)=>j===i?v:h)}));
   const save = (extra={}) => {
     const packages = cfg.packages.map(p=>({...p,name:String(p.name||"").trim(),price:String(p.price||"").trim(),desc:String(p.desc||"").trim(),minutes:Number(p.minutes)||120,group:String(p.group||"").trim(),
-      deposit:String(p.deposit||"").trim(),depositLink:bkHttps(p.depositLink)?String(p.depositLink).trim():"",photo:bkHttps(p.photo)?String(p.photo).trim():""})).filter(p=>p.name);
+      off:String(p.off||"").trim(),deposit:String(p.deposit||"").trim(),depositLink:bkHttps(p.depositLink)?String(p.depositLink).trim():"",photo:bkHttps(p.photo)?String(p.photo).trim():""})).filter(p=>p.name);
     const ids = new Set(packages.map(p=>p.id));
     const addons = (cfg.addons||[]).map(a=>({id:a.id,name:String(a.name||"").trim(),price:String(a.price||"").trim(),minutes:Number(a.minutes)||0,desc:String(a.desc||"").trim(),
       only:(a.only||[]).filter(x=>ids.has(x)),oneOf:String(a.oneOf||"").trim()})).filter(a=>a.name);
@@ -12913,8 +12915,7 @@ function BookingCard({client,onUpdate}){
     const sids = new Set(sizes.map(z=>z.id));
     packages.forEach(p=>{ p.prices = Object.fromEntries(Object.entries(p.prices||{}).map(([k,v])=>[k,String(v||"").trim()]).filter(([k,v])=>sids.has(k)&&v)); });
     const vehicle = {on:!!cfg.vehicle.on&&sizes.length>0, sizes, note:String(cfg.vehicle.note||"").trim(), details:cfg.vehicle.details!==false};
-    const vip = {on:!!cfg.vip.on, packages:(cfg.vip.packages||[]).filter(x=>ids.has(x)), note:String(cfg.vip.note||"").trim(),
-      options:cfg.vip.options.map(o=>({key:o.key,label:String(o.label||"").trim(),off:String(o.off||"").trim()})).filter(o=>o.label)};
+    const vip = {packages:(cfg.vip.packages||[]).filter(x=>ids.has(x)&&!packages.find(p=>p.id===x).plan), note:String(cfg.vip.note||"").trim()};
     const questions = cfg.questions.map(q=>({id:q.id,label:String(q.label||"").trim()})).filter(q=>q.label);
     onUpdate({...client, booking:{...b0, ...cfg, packages, addons, vehicle, vip, questions, depositPct:Number(cfg.depositPct)||0, cta:String(cfg.cta||"").trim(), note:String(cfg.note||"").trim(), addressLabel:String(cfg.addressLabel||"").trim(), tz, ...extra}});
     setSaved(true); setTimeout(()=>setSaved(false),1500);
@@ -13050,6 +13051,8 @@ function BookingCard({client,onUpdate}){
               : <div><div style={lbl}>Deposit payment link</div><input value={p.depositLink||""} onChange={e=>setPkg(i,"depositLink",e.target.value)} placeholder="https://buy.stripe.com/..." style={{...inp,borderColor:String(p.depositLink||"").trim()&&!bkHttps(p.depositLink)?C.red:undefined}}/></div>}
           </div>
           <label style={{display:"flex",alignItems:"center",gap:8,fontSize:12,color:C.textDim,cursor:"pointer"}}><input type="checkbox" checked={!!p.plan} onChange={e=>setPkg(i,"plan",e.target.checked)}/>This is a subscription or membership (its customers never get "time for another" emails)</label>
+          {p.plan&&<div><div style={lbl}>Money off each visit (VIP)</div><input value={p.off||""} onChange={e=>setPkg(i,"off",e.target.value)} placeholder={bkVipOff({...p,off:""})||"$100"} style={inp}/>
+            <div style={{fontSize:10.5,color:C.textMuted,marginTop:4}}>What customers see under "How often?", like "$100 off every Full Detail". How often comes from its name (weekly, every 2 weeks, monthly).</div></div>}
         </div>))}
       <button onClick={addPkg} style={small(true)}>+ Add a package</button>
       <div style={{...sub,marginTop:18}}>Add-ons</div>
@@ -13072,19 +13075,15 @@ function BookingCard({client,onUpdate}){
               <label key={p.id} style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:C.textDim,cursor:"pointer"}}><input type="checkbox" checked={(a.only||[]).includes(p.id)} onChange={e=>setAdd(i,"only",e.target.checked?[...(a.only||[]),p.id]:(a.only||[]).filter(x=>x!==p.id))}/>{p.name}</label>))}</div></div>}
         </div>))}
       <button onClick={addAdd} style={small(false)}>+ Add an add-on</button>
-      <div style={{...sub,marginTop:18}}>How often? (VIP, optional)</div>
-      <label style={{display:"flex",alignItems:"center",gap:8,fontSize:12,color:C.textDim,cursor:"pointer",marginBottom:8}}><input type="checkbox" checked={!!cfg.vip.on} onChange={e=>setVip("on",e.target.checked)}/>Offer a repeat schedule with money off every visit after the first</label>
-      {cfg.vip.on&&<div style={{display:"grid",gap:8,marginBottom:6}}>
-        <div><div style={lbl}>Offered with</div><div style={{display:"flex",flexWrap:"wrap",gap:"6px 14px"}}>{cfg.packages.filter(p=>p.name&&!p.plan).map(p=>(
-          <label key={p.id} style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:C.textDim,cursor:"pointer"}}><input type="checkbox" checked={(cfg.vip.packages||[]).includes(p.id)} onChange={e=>setVip("packages",e.target.checked?[...(cfg.vip.packages||[]),p.id]:(cfg.vip.packages||[]).filter(x=>x!==p.id))}/>{p.name}</label>))}</div></div>
-        {cfg.vip.options.map(o=>(
-          <div key={o.key} style={{display:"grid",gridTemplateColumns:"minmax(0,2fr) minmax(0,1fr)",gap:8}}>
-            <div><div style={lbl}>{o.key==="weekly"?"Every week":o.key==="monthly"?"Every month":"Every 2 weeks"} (blank to leave out)</div><input value={o.label} onChange={e=>setVipOpt(o.key,"label",e.target.value)} placeholder={(BK_VIP.find(x=>x[0]===o.key)||[])[1]} style={inp}/></div>
-            <div><div style={lbl}>Money off each visit</div><input value={o.off} onChange={e=>setVipOpt(o.key,"off",e.target.value)} placeholder={o.key==="weekly"?"$100":o.key==="monthly"?"$50":"$80"} style={inp}/></div>
-          </div>))}
-        <div><div style={lbl}>Line under the choices (optional, $X is the money off)</div><input value={cfg.vip.note||""} onChange={e=>setVip("note",e.target.value)} placeholder="Your first visit is a full Full Detail. After that, every Full Detail is $X off, on a set schedule. Cancel anytime." style={inp}/></div>
-        <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6}}>Customers see only the money off, never a price per visit. Their first visit is the normal price. While this is on, packages ticked as a subscription or membership are hidden from the booking page, since this replaces them.</div>
-      </div>}
+      <div style={{...sub,marginTop:18}}>How often? (VIP)</div>
+      {cfg.packages.some(p=>p.name&&p.plan)
+        ? <div style={{display:"grid",gap:8,marginBottom:6}}>
+          <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.55}}>Your subscription packages are the choices: {cfg.packages.filter(p=>p.name&&p.plan).map(p=>`${p.name}${bkVipOff(p)?` (${bkVipOff(p)} off)`:" (add its money off)"}`).join(", ")}. Customers see them as "One time" or one of these, with only the money off, never a price per visit. Their first visit is the normal price, and the subscription cards themselves don't show as packages.</div>
+          <div><div style={lbl}>Ask "How often?" when they pick</div><div style={{display:"flex",flexWrap:"wrap",gap:"6px 14px"}}>{cfg.packages.filter(p=>p.name&&!p.plan).map(p=>(
+            <label key={p.id} style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:C.textDim,cursor:"pointer"}}><input type="checkbox" checked={(cfg.vip.packages||[]).includes(p.id)} onChange={e=>setVip("packages",e.target.checked?[...(cfg.vip.packages||[]),p.id]:(cfg.vip.packages||[]).filter(x=>x!==p.id))}/>{p.name}</label>))}</div></div>
+          <div><div style={lbl}>Line under the choices (optional, $X is the money off)</div><input value={cfg.vip.note||""} onChange={e=>setVip("note",e.target.value)} placeholder="Your first visit is a full Full Detail. After that, every Full Detail is $X off, on a set schedule. Cancel anytime." style={inp}/></div>
+        </div>
+        : <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:6}}>Tick "This is a subscription or membership" on your weekly, every 2 weeks and monthly packages above, and they become the "How often?" choices here.</div>}
       {cfg.packages.length>0&&payOn&&<div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:8}}>Deposits are optional. Right after booking, customers pay the deposit {osPay(client).charge==="full"?"(or the full price) ":""}whichever way they pick from How customers pay below, straight into the business's own account. Card payments mark themselves paid; payment links you mark. Use an exact amount like $50.</div>}
       {cfg.packages.length>0&&!payOn&&<div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:8}}>Deposits are optional. Paste a payment link from the business's own Stripe, Square or PayPal, and after booking the customer gets a "Pay the deposit" button. The money goes straight to the business, never through BoldLine. Mark it paid below once it lands.</div>}
       {depBad&&<div style={{fontSize:11,color:C.red,marginTop:6}}>A deposit link needs to start with https:// (copy it from the payment page's address bar). Until it does, that package has no deposit.</div>}
