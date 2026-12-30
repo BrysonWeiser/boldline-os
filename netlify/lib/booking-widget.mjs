@@ -34,9 +34,9 @@ export function bookingWidgetHTML(cl, { btnClass = "btn", headClass = "bk-h" } =
   const plan = P.on ? `<div class="bk-plan" id="bkpl" data-for="${esc(P.packages.join(" "))}" hidden><h3 class="bk-g">${esc(P.title)}</h3><div class="bk-po">
 <label class="bk-o"><input type="radio" name="bkvip" value="" checked><span><b>${esc(P.once)}</b></span></label>${P.options.map((o) =>
     `<label class="bk-o"><input type="radio" name="bkvip" value="${esc(o.key)}" data-label="${esc(o.label)}" data-off="${esc(o.off)}"><span><b>${esc(o.label)}</b>${o.off ? `<i data-off="${esc(o.off)}">${esc(o.off)} off every visit</i>` : ""}</span></label>`).join("")}</div>
-<p class="bk-pn" id="bkpn" data-note="${esc(P.note)}" hidden></p></div>` : "";
+<p class="bk-pn" id="bkpn" data-note="${esc(P.note)}" hidden></p>${P.addonPct ? `<p class="bk-pn" id="bkpa" data-pct="${P.addonPct}" hidden>VIP members get ${P.addonPct}% off add-ons.</p>` : ""}</div>` : "";
   const ad = (a) => [a.price, a.minutes ? `adds ${durLabel(a.minutes)}` : ""].filter(Boolean).join(" · ");
-  const addon = (a) => `<label class="bk-a" data-for="${esc(a.only.join(" "))}"><input type="checkbox" value="${esc(a.id)}" data-name="${esc(a.name)}" data-min="${a.minutes}"${a.oneOf ? ` data-one="${esc(a.oneOf.toLowerCase())}"` : ""}><span><b>${esc(a.name)}</b>${ad(a) ? `<i>${esc(ad(a))}</i>` : ""}${a.desc ? `<em>${esc(a.desc)}</em>` : ""}</span></label>`;
+  const addon = (a) => `<label class="bk-a" data-for="${esc(a.only.join(" "))}"><input type="checkbox" value="${esc(a.id)}" data-name="${esc(a.name)}" data-min="${a.minutes}"${a.oneOf ? ` data-one="${esc(a.oneOf.toLowerCase())}"` : ""}><span><b>${esc(a.name)}</b>${ad(a) ? `<i data-p="${esc(a.price)}" data-d="${esc(a.minutes ? `adds ${durLabel(a.minutes)}` : "")}">${esc(ad(a))}</i>` : ""}${a.desc ? `<em>${esc(a.desc)}</em>` : ""}</span></label>`;
   // Levels of one thing (stain removal light, heavy) sit together under their name: pick one.
   const ones = []; cfg.addons.forEach((a) => { if (a.oneOf && !ones.some((o) => o.toLowerCase() === a.oneOf.toLowerCase())) ones.push(a.oneOf); });
   const free = cfg.addons.filter((a) => !a.oneOf);
@@ -47,8 +47,12 @@ export function bookingWidgetHTML(cl, { btnClass = "btn", headClass = "bk-h" } =
   const addons = cfg.addons.length ? `<div class="bk-step bk-ads" id="bka" hidden><h2 class="${headClass}"><span>${aNo}</span>Add-ons <small>(optional)</small></h2>${free.length ? `<div class="bk-al">${free.map(addon).join("")}</div>` : ""}${ones.map((o) =>
     `<div class="bk-one" data-one="${esc(o.toLowerCase())}"><h3 class="bk-g">${esc(o)} <small>(pick one)</small></h3><div class="bk-al">${cfg.addons.filter((a) => a.oneOf && a.oneOf.toLowerCase() === o.toLowerCase()).map(addon).join("")}</div></div>`).join("")}${nav(back, next(true))}</div>` : "";
   const vStep = V.on ? `<div class="bk-step" id="bkv"><h2 class="${headClass}"><span>${vNo}</span>${esc(V.title)}</h2><div class="bk-vs">${V.sizes.map((z) =>
-    `<button type="button" class="bk-s" data-id="${esc(z.id)}" data-name="${esc(z.name)}"><b>${esc(z.name)}</b>${z.ex ? `<em>${esc(z.ex)}</em>` : ""}</button>`).join("")}</div>${V.note ? `<p class="bk-vn">${esc(V.note)}</p>` : ""}${V.details ? `<div class="bk-vx">${[["bkvy", "Year", "numeric"], ["bkvm", "Make", "text"], ["bkvo", "Model", "text"], ["bkvc", "Color", "text"]].map(([id, l, im]) =>
-    `<label class="bk-lb">${l} (optional)<input class="bk-in" id="${id}" inputmode="${im}" autocomplete="off"></label>`).join("")}</div>` : ""}${nav(next(false))}</div>
+    `<button type="button" class="bk-s" data-id="${esc(z.id)}" data-name="${esc(z.name)}"><b>${esc(z.name)}</b>${z.ex ? `<em>${esc(z.ex)}</em>` : ""}</button>`).join("")}</div>${V.note ? `<p class="bk-vn">${esc(V.note)}</p>` : ""}</div>
+` : "";
+  // Tapping a size moves straight on (Bryson, 2026-12-29: "whenever a customer selects a vehicle option instead of having the
+  // continue button pop up just automatically continue"), so the optional year, make, model and color sit on the details step.
+  const carBoxes = V.on && V.details ? `<div class="bk-vx"><p class="bk-vt">Your vehicle (optional)</p>${[["bkvy", "Year", "numeric"], ["bkvm", "Make", "text"], ["bkvo", "Model", "text"], ["bkvc", "Color", "text"]].map(([id, l, im]) =>
+    `<label class="bk-lb">${l}<input class="bk-in" id="${id}" inputmode="${im}" autocomplete="off"></label>`).join("")}</div>
 ` : "";
   // The progress bar: every step by name, the ones done and the one they are on.
   const labels = [V.on && ["bkv", V.title], ["bkp", "Package"], cfg.addons.length && ["bka", "Add-ons"], ["bkd", "Time"], ["bkf", "Details"]].filter(Boolean);
@@ -63,7 +67,7 @@ ${cfg.askAddress ? `<label class="bk-lb">${esc(cfg.addressLabel)}<input class="b
 ` : ""}<label class="bk-lb">Your name<input class="bk-in" name="nm" autocomplete="name" required></label>
 <label class="bk-lb">Phone<input class="bk-in" id="bk-phone" name="ph" type="tel" autocomplete="tel" inputmode="tel"></label>
 <label class="bk-lb">Email<input class="bk-in" name="em" type="email" autocomplete="email"></label>
-${cfg.questions.length ? cfg.questions.map((q) => `<label class="bk-lb">${esc(q.label)}<input class="bk-in bk-q" data-q="${esc(q.id)}" autocomplete="off"></label>`).join("\n")
+${carBoxes}${cfg.questions.length ? cfg.questions.map((q) => `<label class="bk-lb">${esc(q.label)}<input class="bk-in bk-q" data-q="${esc(q.id)}" autocomplete="off"></label>`).join("\n")
     : `<label class="bk-lb">Anything we should know? (optional)<textarea class="bk-in" name="no" rows="3"></textarea></label>`}
 <p class="bk-err" role="alert"></p>${nav(back, `<button class="${btnClass} bk-next" type="submit">Book it</button>`)}</form></div>
 <div class="bk-ok" id="bkok"><h3>You're booked.</h3><p id="bkokt"></p><div id="bkdep"></div></div>
@@ -90,7 +94,7 @@ export const BOOKING_WIDGET_CSS = `.bk,.bk-step{min-width:0}
 .bk-s b{font-size:15.5px}.bk-s em{font-style:normal;color:var(--bk-mute);font-size:13px;line-height:1.45}
 .bk-s:hover{border-color:var(--bk-ink)}.bk-s.on{border-color:var(--bk-ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--bk-ac) 25%,transparent)}
 .bk-vn{color:var(--bk-mute);font-size:14.5px;margin:10px 0 0;line-height:1.5}
-.bk-vx{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:14px}
+.bk-vx{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}.bk-vt{grid-column:1/-1;margin:4px 0 -4px;font-size:13px;font-weight:600;color:var(--bk-mute)}
 .bk-plan[hidden]{display:none}.bk-plan{margin-top:8px}.bk-po{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .bk-o{display:flex;gap:11px;align-items:flex-start;padding:13px 14px;border:1px solid var(--bk-line);border-radius:calc(var(--bk-r) * .6);background:var(--bk-card);cursor:pointer;color:var(--bk-ink);min-width:0}
 .bk-o input{width:20px;height:20px;margin:1px 0 0;flex:0 0 auto;accent-color:var(--bk-ac)}.bk-o span{display:grid;gap:3px;min-width:0}.bk-o b{font-size:15px}
@@ -152,13 +156,17 @@ function bwhat(){var n=bq('.bk-a input').filter(function(i){return i.checked&&!i
 function bsum(){if(BS.start)d.getElementById('bksum').textContent=bwhat()+', '+BS.when;}
 function bprices(){bq('.bk-p').forEach(function(p){var m=p.getAttribute('data-prices');if(!m||!BS.size)return;var pr='';m.split(';').forEach(function(x){var i=x.indexOf('=');if(x.slice(0,i)===BS.size)pr=x.slice(i+1);});
 var sp=p.querySelector('span');if(sp)sp.textContent=[pr,p.getAttribute('data-dur'),p.getAttribute('data-pay')].filter(function(v){return v;}).join(' \u00b7 ');});}
-bq('.bk-s').forEach(function(z){z.onclick=function(){bq('.bk-s').forEach(function(y){y.classList.toggle('on',y===z);});BS.size=z.getAttribute('data-id');BS.sizeName=z.getAttribute('data-name');bprices();bready('bkv');if(!d.querySelector('.bk-vx'))bnext('bkv');};});
+bq('.bk-s').forEach(function(z){z.onclick=function(){bq('.bk-s').forEach(function(y){y.classList.toggle('on',y===z);});BS.size=z.getAttribute('data-id');BS.sizeName=z.getAttribute('data-name');bprices();bnext('bkv');};});
 function bplan(){var pl=d.getElementById('bkpl');if(!pl)return false;var f=' '+(pl.getAttribute('data-for')||'')+' ',on=f.indexOf(' '+BS.pkg+' ')>=0;pl.hidden=!on;
 var c=bq('input[name=bkvip]').filter(function(i){return i.checked;})[0];if(!on&&c&&c.value){bq('input[name=bkvip]').forEach(function(i){i.checked=!i.value;});c=null;}
 BS.vip=on&&c?c.value:'';BS.vipLabel=BS.vip?c.getAttribute('data-label'):'';
 bq('.bk-o i[data-off]').forEach(function(i){i.textContent=i.getAttribute('data-off')+' off every '+BS.name;});
 var pn=d.getElementById('bkpn'),off=BS.vip?c.getAttribute('data-off'):'';if(pn){var t=pn.getAttribute('data-note')||('Your first visit is a full '+BS.name+'. After that, every '+BS.name+' is $X off, on a set schedule. Cancel anytime.');
-pn.textContent=t.split('$X').join(off);pn.hidden=!BS.vip||!off;}return on;}
+pn.textContent=t.split('$X').join(off);pn.hidden=!BS.vip||!off;}
+var pa=d.getElementById('bkpa'),pct=pa&&BS.vip?+pa.getAttribute('data-pct'):0;if(pa)pa.hidden=!pct;
+bq('.bk-a i[data-p]').forEach(function(i){var pr=i.getAttribute('data-p'),m=/^\\$\\s?(\\d{1,3}(?:,\\d{3})*)(\\.\\d{2})?$/.exec(pr);
+if(pct&&m){var c=Math.round(parseFloat(m[1].replace(/,/g,'')+(m[2]||''))*(100-pct));pr='$'+(c%100?(c/100).toFixed(2):String(c/100));}
+i.textContent=[pr,i.getAttribute('data-d')].filter(function(v){return v;}).join(' \u00b7 ');});return on;}
 bq('input[name=bkvip]').forEach(function(i){i.onchange=function(){bplan();};});
 function badds(){var on=bq('.bk-a input').filter(function(i){return i.checked&&!i.parentNode.hidden;});BS.add=on.map(function(i){return i.value;});return on.reduce(function(n,i){return n+(+i.getAttribute('data-min')||0);},0);}
 bq('.bk-a input').forEach(function(i){i.onchange=function(){var one=i.getAttribute('data-one');if(one&&i.checked)bq('.bk-a input').forEach(function(o){if(o!==i&&o.getAttribute('data-one')===one)o.checked=false;});BS.mins=badds();};});

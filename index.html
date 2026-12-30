@@ -12884,7 +12884,7 @@ function BookingCard({client,onUpdate}){
     buffer:b0.buffer!=null?b0.buffer:30, leadHours:b0.leadHours!=null?b0.leadHours:12, daysAhead:b0.daysAhead||21, note:b0.note||"", cta:b0.cta||"",
     askAddress:b0.askAddress!==false, addressLabel:b0.addressLabel||"",
     vehicle:{on:false,sizes:[],note:"",details:true,...(b0.vehicle||{}),sizes:((b0.vehicle||{}).sizes||[]).map(z=>({...z}))},
-    vip:{packages:[...(((b0.vip||{}).packages)||[])],note:String((b0.vip||{}).note||"")},
+    vip:{packages:[...(((b0.vip||{}).packages)||[])],note:String((b0.vip||{}).note||""),addonPct:Number((b0.vip||{}).addonPct)||0},
     questions:(b0.questions||[]).map(q=>({...q})), depositPct:Number(b0.depositPct)||0 }));
   const [saved,setSaved] = useState(false);
   const [blk,setBlk] = useState({date:"",from:480,to:1020,note:""});
@@ -12915,7 +12915,7 @@ function BookingCard({client,onUpdate}){
     const sids = new Set(sizes.map(z=>z.id));
     packages.forEach(p=>{ p.prices = Object.fromEntries(Object.entries(p.prices||{}).map(([k,v])=>[k,String(v||"").trim()]).filter(([k,v])=>sids.has(k)&&v)); });
     const vehicle = {on:!!cfg.vehicle.on&&sizes.length>0, sizes, note:String(cfg.vehicle.note||"").trim(), details:cfg.vehicle.details!==false};
-    const vip = {packages:(cfg.vip.packages||[]).filter(x=>ids.has(x)&&!packages.find(p=>p.id===x).plan), note:String(cfg.vip.note||"").trim()};
+    const vip = {packages:(cfg.vip.packages||[]).filter(x=>ids.has(x)&&!packages.find(p=>p.id===x).plan), note:String(cfg.vip.note||"").trim(), addonPct:Number(cfg.vip.addonPct)||0};
     const questions = cfg.questions.map(q=>({id:q.id,label:String(q.label||"").trim()})).filter(q=>q.label);
     onUpdate({...client, booking:{...b0, ...cfg, packages, addons, vehicle, vip, questions, depositPct:Number(cfg.depositPct)||0, cta:String(cfg.cta||"").trim(), note:String(cfg.note||"").trim(), addressLabel:String(cfg.addressLabel||"").trim(), tz, ...extra}});
     setSaved(true); setTimeout(()=>setSaved(false),1500);
@@ -13081,6 +13081,7 @@ function BookingCard({client,onUpdate}){
           <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.55}}>Your subscription packages are the choices: {cfg.packages.filter(p=>p.name&&p.plan).map(p=>`${p.name}${bkVipOff(p)?` (${bkVipOff(p)} off)`:" (add its money off)"}`).join(", ")}. Customers see them as "One time" or one of these, with only the money off, never a price per visit. Their first visit is the normal price, and the subscription cards themselves don't show as packages.</div>
           <div><div style={lbl}>Ask "How often?" when they pick</div><div style={{display:"flex",flexWrap:"wrap",gap:"6px 14px"}}>{cfg.packages.filter(p=>p.name&&!p.plan).map(p=>(
             <label key={p.id} style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:C.textDim,cursor:"pointer"}}><input type="checkbox" checked={(cfg.vip.packages||[]).includes(p.id)} onChange={e=>setVip("packages",e.target.checked?[...(cfg.vip.packages||[]),p.id]:(cfg.vip.packages||[]).filter(x=>x!==p.id))}/>{p.name}</label>))}</div></div>
+          <div><div style={lbl}>Members' money off add-ons</div><select value={cfg.vip.addonPct||0} onChange={e=>setVip("addonPct",Number(e.target.value))} style={sel}><option value={0}>None</option>{[5,10,15,20,25].map(n=><option key={n} value={n}>{n}% off add-ons</option>)}</select></div>
           <div><div style={lbl}>Line under the choices (optional, $X is the money off)</div><input value={cfg.vip.note||""} onChange={e=>setVip("note",e.target.value)} placeholder="Your first visit is a full Full Detail. After that, every Full Detail is $X off, on a set schedule. Cancel anytime." style={inp}/></div>
         </div>
         : <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:6}}>Tick "This is a subscription or membership" on your weekly, every 2 weeks and monthly packages above, and they become the "How often?" choices here.</div>}
