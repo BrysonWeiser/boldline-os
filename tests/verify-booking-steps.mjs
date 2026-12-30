@@ -33,7 +33,7 @@ const covet = (extra = {}) => ({ id: "c1", name: "Covet Detailing", leadToken: "
     addons: [{ id: "pet", name: "Pet hair removal", price: "$40", minutes: 30 },
       { id: "st1", name: "Stain removal (light)", price: "$30", minutes: 15, oneOf: "Stain removal" }, { id: "st2", name: "Stain removal (heavy)", price: "$60", minutes: 45, oneOf: "Stain removal" }],
     vehicle: { on: true, note: "Not sure? Pick the closest one and we'll confirm when we arrive.", details: true, sizes: SIZES.map(([id, name, ex]) => ({ id, name, ex })) },
-    vip: { packages: ["full"] },
+    vip: { packages: ["full"], addonPct: 10 },
     questions: [{ id: "q1", label: "Gate code or parking notes" }, { id: "q2", label: "Any pets?" }, { id: "q3", label: "Is there water and power where the car will be?" }, { id: "q4", label: "Anything else we should know?" }],
     depositPct: 50, ...extra } });
 const NOW = Date.parse("2026-12-30T15:00:00Z");
@@ -52,21 +52,24 @@ const slotOf = (cl, pkg, add = "") => B.bookingDays(cl, pkg, NOW, add).find((d) 
   const r = B.makeBooking(cl, body, NOW, "b1"), bk = r.booking || {};
   ok("🔴 the package is priced for the size picked (Truck Full Detail $280)", bk.packagePrice === "$280", r.error || bk);
   ok("🔴 stain removal is pick one: only the first level picked is kept", (bk.addons || []).map((a) => a.id).join() === "pet,st1", bk.addons);
-  ok("🔴 the total is the size price plus the add-ons, and it is the booking's price", bk.price === "$350");
-  ok("🔴 the deposit is half the total, stored so the pay page charges it", bk.deposit && bk.deposit.amount === "$175" && bk.deposit.kind === "deposit" && bk.deposit.pay === true, bk.deposit);
+  ok("🔴 a VIP member's add-ons are 10% off (Pet hair $40 -> $36, light stain $30 -> $27)", (bk.addons || []).map((a) => a.price).join() === "$36,$27", bk.addons);
+  ok("🔴 the total is the size price plus the add-ons, and it is the booking's price", bk.price === "$343");
+  ok("🔴 the deposit is half the total, stored so the pay page charges it", bk.deposit && bk.deposit.amount === "$171.50" && bk.deposit.kind === "deposit" && bk.deposit.pay === true, bk.deposit);
+  const oneTime = B.makeBooking(cl, { ...body, vip: "" }, NOW, "b1b").booking;
+  ok("🔴 One time pays the full add-on price and half of that total", oneTime.addons.map((a) => a.price).join() === "$40,$30" && oneTime.price === "$350" && oneTime.deposit.amount === "$175");
   ok("🔴 the VIP choices are exactly the subscription packages: how often from the name, money off from its box, a bare number or its description",
     JSON.stringify(B.bookingConfig(cl).vip.options) === JSON.stringify([{ key: "weekly", label: "VIP Weekly", off: "$100", pkg: "m1" }, { key: "every-2-weeks", label: "VIP Bi-Weekly", off: "$80", pkg: "m2" }, { key: "monthly", label: "VIP Monthly", off: "$50", pkg: "m3" }]), B.bookingConfig(cl).vip.options);
   ok("how often is read from a package's name", B.vipKeyOf("Weekly Maintenance") === "weekly" && B.vipKeyOf("Every 2 Weeks") === "every-2-weeks" && B.vipKeyOf("Biweekly") === "every-2-weeks" && B.vipKeyOf("Monthly Plan") === "monthly");
   ok("with no package ticked for How often, nothing is offered", !B.bookingConfig(covet({ vip: {} })).vip.on);
-  ok("the first VIP visit is the normal price (the plan is recorded, nothing taken off today)", bk.vip === "weekly" && bk.vipOff === "$100" && bk.price === "$350");
+  ok("the first VIP visit is the normal price (the plan is recorded, nothing taken off today)", bk.vip === "weekly" && bk.vipOff === "$100" && bk.packagePrice === "$280");
   ok("the vehicle is recorded with the size's name", JSON.stringify(bk.vehicle) === JSON.stringify({ size: "Truck", year: "2021", make: "Ford", model: "F-150", color: "Black" }));
   ok("every answered question is recorded with its label, blank ones left out", JSON.stringify(bk.details) === JSON.stringify([{ label: "Gate code or parking notes", value: "1234" }, { label: "Any pets?", value: "One dog" }]));
   ok("the lead says the car, the plan, the total and the answers", /Vehicle: Truck, 2021 Ford F-150, Black\./.test(r.lead.message) && /VIP Weekly, \$100 off every visit after this first one/.test(r.lead.message)
-    && /Total: \$350\./.test(r.lead.message) && /Gate code or parking notes 1234/.test(r.lead.message));
+    && /Total: \$343\./.test(r.lead.message) && /member price \(10% off\)/.test(r.lead.message) && /Gate code or parking notes 1234/.test(r.lead.message));
   const P = S.syncPayload(cl, bk, "booking.created", NOW).booking;
   ok("🔴 the dashboard gets vehicle {size, year, make, model, color}", JSON.stringify(P.vehicle) === JSON.stringify(bk.vehicle));
-  ok("🔴 the dashboard gets addons [{name, price}] with the price charged", P.addons.map((a) => `${a.name}=${a.price}`).join() === "Pet hair removal=$40,Stain removal (light)=$30");
-  ok("🔴 the dashboard gets vip, details, packageName Full Detail and price = the total", P.vip === "weekly" && P.details.length === 2 && P.packageName === "Full Detail" && P.price === "$350");
+  ok("🔴 the dashboard gets addons [{name, price}] with the price charged", P.addons.map((a) => `${a.name}=${a.price}`).join() === "Pet hair removal=$36,Stain removal (light)=$27");
+  ok("🔴 the dashboard gets vip, details, packageName Full Detail and price = the total", P.vip === "weekly" && P.details.length === 2 && P.packageName === "Full Detail" && P.price === "$343");
   const once = B.makeBooking(cl, { ...body, vip: "" }, NOW, "b2").booking;
   ok("🔴 One time: no vip field at all, in the booking or what the dashboard gets", !("vip" in once) && !("vip" in S.syncPayload(cl, once, "booking.created", NOW).booking));
   const intr = B.makeBooking(cl, { ...body, packageId: "int", start: slotOf(cl, "int"), vip: "weekly", addons: [] }, NOW, "b3").booking;
@@ -78,7 +81,7 @@ const slotOf = (cl, pkg, add = "") => B.bookingDays(cl, pkg, NOW, add).find((d) 
   ok("a business without any of it books exactly as before (package price, no vehicle, vip or details)", pb.price === "$230" && !pb.vehicle && !pb.vip && !pb.details);
   ok("the public booking info carries the steps, never a deposit link", JSON.stringify(B.publicBooking(cl).vehicle.sizes.map((x) => x.name)) === JSON.stringify(SIZES.map((x) => x[1])) && !/depositLink/.test(JSON.stringify(B.publicBooking(cl))));
   const em = B.bookingConfirmEmail(cl, bk);
-  ok("the confirmation email lists the vehicle, the plan and the total", /Truck, 2021 Ford F-150, Black/.test(JSON.stringify(em)) && /VIP Weekly/.test(JSON.stringify(em)) && /\$350/.test(JSON.stringify(em)));
+  ok("the confirmation email lists the vehicle, the plan and the total", /Truck, 2021 Ford F-150, Black/.test(JSON.stringify(em)) && /VIP Weekly/.test(JSON.stringify(em)) && /\$343/.test(JSON.stringify(em)));
 }
 
 // ── 2. The steps on the page ───────────────────────────────────────────────────────────────────────────────
@@ -88,7 +91,9 @@ const slotOf = (cl, pkg, add = "") => B.bookingDays(cl, pkg, NOW, add).find((d) 
   ok("🔴 the order: progress bar, your car, package, add-ons, day and time, details", order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), order);
   ok("the progress bar names every step", /<li data-s="bkv" class="on now">Your car<\/li><li data-s="bkp">Package<\/li><li data-s="bka">Add-ons<\/li><li data-s="bkd">Time<\/li><li data-s="bkf">Details<\/li>/.test(h));
   ok("every size shows its examples, with the Not sure line under them", SIZES.every(([, n, ex]) => h.includes(`<b>${n.replace("/", "/")}</b><em>${ex}</em>`)) && /Not sure\? Pick the closest one/.test(h));
-  ok("year, make, model and color are there and optional", ["Year", "Make", "Model", "Color"].every((x) => h.includes(`${x} (optional)`)));
+  ok("🔴 year, make, model and color are optional, on the details step, so tapping a size can move straight on", /Your vehicle \(optional\)/.test(h)
+    && ["bkvy", "bkvm", "bkvo", "bkvc"].every((id) => h.indexOf(`id="${id}"`) > h.indexOf('id="bkf"')) && !/id="bkv"[^]*?data-next[^]*?id="bkp"/.test(h.slice(0, h.indexOf('id="bkp"') + 9)));
+  ok("VIP members are told about the add-on discount", /<p class="bk-pn" id="bkpa" data-pct="10" hidden>VIP members get 10% off add-ons\.<\/p>/.test(h));
   ok("each card carries its price for every size", h.includes('data-prices="s1=$230;s2=$255;s3=$280;s4=$305;s5=$315"') && h.includes('data-prices="s1=$150;s2=$150;s3=$175;s4=$150;s5=$150"'));
   ok("🔴 the separate Maintenance Plans cards are gone while How often is on", !/class="bk-p[^"]*" data-id="m\d"|Maintenance Plans|\$130|\$180/.test(h));
   ok("How often: One time and the three VIP choices, each as money off, never a price per visit", /<b>One time<\/b>/.test(h) && /VIP Weekly<\/b><i data-off="\$100">\$100 off every visit/.test(h)
@@ -108,7 +113,7 @@ const slotOf = (cl, pkg, add = "") => B.bookingDays(cl, pkg, NOW, add).find((d) 
 ok("the OS setup: vehicle sizes with the usual car sizes button", /Use the usual car sizes/.test(UI) && /BK_CAR_SIZES = \[\["Coupe \/ Sedan"/.test(UI));
 ok("the OS setup: a price by size on each package", /<div style=\{lbl\}>Price by size<\/div>/.test(UI) && /setPkg\(i,"prices",/.test(UI));
 ok("the OS setup: pick-one add-on groups, How often (VIP), extra questions, deposit share", /Pick-one group \(optional\)/.test(UI) && /How often\? \(VIP\)<\/div>/.test(UI) && /Money off each visit \(VIP\)/.test(UI) && /Your subscription packages are the choices/.test(UI)
-  && /Extra questions on the details step/.test(UI) && /of their total<\/option>/.test(UI));
+  && /Extra questions on the details step/.test(UI) && /of their total<\/option>/.test(UI) && /Members' money off add-ons/.test(UI) && /addonPct:Number\(cfg\.vip\.addonPct\)\|\|0/.test(UI));
 ok("the OS save keeps them all", /onUpdate\(\{\.\.\.client, booking:\{\.\.\.b0, \.\.\.cfg, packages, addons, vehicle, vip, questions, depositPct:/.test(UI) && /oneOf:String\(a\.oneOf\|\|""\)\.trim\(\)/.test(UI));
 
 // ── 4. In a browser: the website Book page and the landing page ─────────────────────────────────────────────
@@ -135,20 +140,22 @@ if (chromium) {
     const wide = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     const at = `${label} @${w}`;
     ok(`only the car step shows at first, under the progress bar (${at})`, await vis("#bkv") && await vis("#bkpr") && !(await vis("#bkp")) && !(await vis("#bkd")));
-    ok(`Continue waits for a size (${at})`, await p.evaluate(() => document.querySelector("#bkv [data-next]").disabled));
+    ok(`no Continue button on the car step (${at})`, !(await p.evaluate(() => !!document.querySelector("#bkv [data-next]"))));
     await p.click('.bk-s[data-name="Van / Minivan"]');
-    await p.fill("#bkvm", "Honda"); await p.fill("#bkvo", "Odyssey");
-    await p.click("#bkv [data-next]");
+    ok(`🔴 tapping a size moves straight to the packages (${at})`, await vis("#bkp") && !(await vis("#bkv")));
     ok(`the package step shows the prices for a van (${at})`, await vis("#bkp") && !(await vis("#bkv")) && /\$315/.test(await p.textContent('.bk-p[data-id="full"] span')) && /\$225/.test(await p.textContent('.bk-p[data-id="int"] span')));
     ok(`the progress bar moved on (${at})`, await p.evaluate(() => document.querySelector('.bk-prog li[data-s="bkp"]').classList.contains("now") && document.querySelector('.bk-prog li[data-s="bkv"]').classList.contains("on") && parseInt(document.getElementById("bkbar").style.width) === 40));
     await p.click('.bk-p[data-id="full"]');
     ok(`Full Detail asks How often, and stays on the step (${at})`, await vis("#bkpl") && await vis("#bkp"));
     ok(`each VIP choice reads as money off every Full Detail (${at})`, /\$100 off every Full Detail/.test(await p.textContent("#bkpl")) && /\$50 off every Full Detail/.test(await p.textContent("#bkpl")));
+    ok(`the add-on discount line waits until a VIP choice is picked (${at})`, !(await vis("#bkpa")));
     await p.check('input[name=bkvip][value="monthly"]');
+    ok(`then says members get 10% off add-ons (${at})`, await vis("#bkpa"));
     ok(`the line under it says the first visit is full and then $50 off (${at})`, (await p.textContent("#bkpn")) === "Your first visit is a full Full Detail. After that, every Full Detail is $50 off, on a set schedule. Cancel anytime." && await vis("#bkpn"));
     ok(`nothing sideways on the package step (${at})`, (await wide()) <= 0, await wide());
     await p.click("#bkp [data-next]");
     ok(`the add-ons step is next (${at})`, await vis("#bka") && !(await vis("#bkp")));
+    ok(`add-ons show the member price for a VIP (heavy stain $60 -> $54) (${at})`, /^\$54 · adds 45 min$/.test(await p.textContent('label.bk-a:has(input[value="st2"]) i')), await p.textContent('label.bk-a:has(input[value="st2"]) i'));
     await p.check('.bk-a input[value="st1"]'); await p.check('.bk-a input[value="st2"]');
     ok(`🔴 picking the heavy stain level unticks the light one (${at})`, !(await p.isChecked('.bk-a input[value="st1"]')) && await p.isChecked('.bk-a input[value="st2"]'));
     await p.click("#bka [data-back]");
@@ -159,6 +166,7 @@ if (chromium) {
     await p.click(".bk-t");
     ok(`a time goes to the details with a summary of it all (${at})`, await vis("#bkf") && /Full Detail \(Van \/ Minivan\), VIP Monthly \+ Stain removal \(heavy\)/.test(await p.textContent("#bksum")));
     ok(`nothing sideways on the details step (${at})`, (await wide()) <= 0, await wide());
+    await p.fill("#bkvm", "Honda"); await p.fill("#bkvo", "Odyssey");
     await p.fill('input[name="ad"]', "1 Main St, Gilbert, AZ"); await p.fill('input[name="nm"]', "Sam Lee"); await p.fill('input[name="ph"]', "6025550100");
     await p.fill('.bk-q[data-q="q1"]', "Gate 1234"); await p.fill('.bk-q[data-q="q3"]', "Yes, both");
     await p.click('#bkform button[type=submit]');

@@ -249,3 +249,14 @@ them as static decoration. They are now real, in the shared widget, for every bu
 **What Bryson still has to do:** fill the Booking card for Covet (tick Vehicle first + Use the usual car sizes, tick Full Detail under How often and fill each
 subscription package's Money off box, Pick-one group "Stain removal" on both stain add-ons, the four questions,
 Deposit = Half), Save; and paste the dashboard steps into his detailing session (KB booking-sync).
+
+**Same evening, two more (Bryson):** (1) "whenever a customer selects a vehicle option instead of having the continue button
+pop up just automatically continue to the next prompt" (he asked the website AI first; it rightly can't). Tapping a size now
+always moves to the packages; the car step has no Continue, and the optional year/make/model/color moved to the details step
+under "Your vehicle (optional)" (same ids bkvy/bkvm/bkvo/bkvc). (2) "for the detailing vip packages vip members get 10% off
+add ons": `booking.vip.addonPct` (OS "Members' money off add-ons", 0/5/10/15/20/25). With a VIP choice picked, priced add-ons
+are charged at the member price FROM THIS FIRST BOOKING (my call, told him; his earlier spec said the first visit is the
+regular package price, which still holds): the add-on record's `price` is the charged price (`listPrice` keeps the full one),
+total and half deposit use it, the lead says "Add-ons at the member price (10% off)", the page re-prices the add-on step and
+shows "VIP members get 10% off add-ons." under the choices. Gotcha: a regex inside the shipped-script template literal needs
+DOUBLE backslashes (`\\$\\s?\\d`), or `\s`/`\d` silently become `s`/`d`.
