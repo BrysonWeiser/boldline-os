@@ -260,3 +260,21 @@ regular package price, which still holds): the add-on record's `price` is the ch
 total and half deposit use it, the lead says "Add-ons at the member price (10% off)", the page re-prices the add-on step and
 shows "VIP members get 10% off add-ons." under the choices. Gotcha: a regex inside the shipped-script template literal needs
 DOUBLE backslashes (`\\$\\s?\\d`), or `\s`/`\d` silently become `s`/`d`.
+
+**2026-12-30, the Covet dashboard's rules (pasted by Bryson from his detailing session; supersedes the add-on discount above):**
+- Tiers are VIP Platinum (every week, $100 off every Full Detail), VIP Gold (every 2 weeks, $80), VIP Silver (every month,
+  $50). A name no longer says how often, so a subscription package has a "How often" choice (`package.every`: weekly /
+  every-2-weeks / monthly); blank = read from its name, then its description (`vipEveryOf`). The choice shows "VIP Platinum"
+  + "Every week · $100 off every Full Detail"; the dashboard is SENT `vip: "weekly" | "every-2-weeks" | "monthly"`.
+- 🔴 **The website NEVER takes the members' add-on discount.** "Do NOT take 10% off on the website too, or VIP members get it
+  twice." Add-ons are charged and sent at the regular price; total and half deposit use the regular prices; the dashboard
+  matches members by phone/email and takes 10% off on the final bill (so a VIP's final bill can be lower than the website
+  total, which is expected). `booking.vip.addonPct` is now wording only: "VIP members: 10% off add-ons is taken off your
+  final bill." shown under the choices once a tier is picked; lead says "Members get 10% off add-ons on the final bill."
+- Car size is required for VIP (it is required whenever the vehicle step is on). booking.cancelled of the first booking ends
+  the plan on their side. 201 reply may carry `"vip": "VIP Gold"`; nothing needed here.
+- 🔴 **Size prices are locked into the boxes on Save.** The new "What's included" text has no prices in it, and the size
+  prices were being read from the old text. On Save, any blank size box is filled from the description as typed, else from
+  the description as it was when the card opened (`bkSizeRead`), so swapping the text can't lose them.
+- Wording rule from the dashboard: "spray sealant", never "ceramic coating", never how long it lasts. Not enforced in code;
+  lives in his package text.

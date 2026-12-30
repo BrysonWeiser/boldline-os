@@ -33,10 +33,10 @@ export function bookingWidgetHTML(cl, { btnClass = "btn", headClass = "bk-h" } =
   // How often (VIP), under the packages it is offered with. The money off only, never a price per visit.
   const plan = P.on ? `<div class="bk-plan" id="bkpl" data-for="${esc(P.packages.join(" "))}" hidden><h3 class="bk-g">${esc(P.title)}</h3><div class="bk-po">
 <label class="bk-o"><input type="radio" name="bkvip" value="" checked><span><b>${esc(P.once)}</b></span></label>${P.options.map((o) =>
-    `<label class="bk-o"><input type="radio" name="bkvip" value="${esc(o.key)}" data-label="${esc(o.label)}" data-off="${esc(o.off)}"><span><b>${esc(o.label)}</b>${o.off ? `<i data-off="${esc(o.off)}">${esc(o.off)} off every visit</i>` : ""}</span></label>`).join("")}</div>
-<p class="bk-pn" id="bkpn" data-note="${esc(P.note)}" hidden></p>${P.addonPct ? `<p class="bk-pn" id="bkpa" data-pct="${P.addonPct}" hidden>VIP members get ${P.addonPct}% off add-ons.</p>` : ""}</div>` : "";
+    `<label class="bk-o"><input type="radio" name="bkvip" value="${esc(o.key)}" data-label="${esc(o.label)}" data-off="${esc(o.off)}"><span><b>${esc(o.label)}</b>${o.off || o.every ? `<i data-off="${esc(o.off)}" data-every="${esc(o.every || "")}">${esc([o.every, o.off ? `${o.off} off every visit` : ""].filter(Boolean).join(" · "))}</i>` : ""}</span></label>`).join("")}</div>
+<p class="bk-pn" id="bkpn" data-note="${esc(P.note)}" hidden></p>${P.addonPct ? `<p class="bk-pn" id="bkpa" hidden>VIP members: ${P.addonPct}% off add-ons is taken off your final bill.</p>` : ""}</div>` : "";
   const ad = (a) => [a.price, a.minutes ? `adds ${durLabel(a.minutes)}` : ""].filter(Boolean).join(" · ");
-  const addon = (a) => `<label class="bk-a" data-for="${esc(a.only.join(" "))}"><input type="checkbox" value="${esc(a.id)}" data-name="${esc(a.name)}" data-min="${a.minutes}"${a.oneOf ? ` data-one="${esc(a.oneOf.toLowerCase())}"` : ""}><span><b>${esc(a.name)}</b>${ad(a) ? `<i data-p="${esc(a.price)}" data-d="${esc(a.minutes ? `adds ${durLabel(a.minutes)}` : "")}">${esc(ad(a))}</i>` : ""}${a.desc ? `<em>${esc(a.desc)}</em>` : ""}</span></label>`;
+  const addon = (a) => `<label class="bk-a" data-for="${esc(a.only.join(" "))}"><input type="checkbox" value="${esc(a.id)}" data-name="${esc(a.name)}" data-min="${a.minutes}"${a.oneOf ? ` data-one="${esc(a.oneOf.toLowerCase())}"` : ""}><span><b>${esc(a.name)}</b>${ad(a) ? `<i>${esc(ad(a))}</i>` : ""}${a.desc ? `<em>${esc(a.desc)}</em>` : ""}</span></label>`;
   // Levels of one thing (stain removal light, heavy) sit together under their name: pick one.
   const ones = []; cfg.addons.forEach((a) => { if (a.oneOf && !ones.some((o) => o.toLowerCase() === a.oneOf.toLowerCase())) ones.push(a.oneOf); });
   const free = cfg.addons.filter((a) => !a.oneOf);
@@ -160,13 +160,11 @@ bq('.bk-s').forEach(function(z){z.onclick=function(){bq('.bk-s').forEach(functio
 function bplan(){var pl=d.getElementById('bkpl');if(!pl)return false;var f=' '+(pl.getAttribute('data-for')||'')+' ',on=f.indexOf(' '+BS.pkg+' ')>=0;pl.hidden=!on;
 var c=bq('input[name=bkvip]').filter(function(i){return i.checked;})[0];if(!on&&c&&c.value){bq('input[name=bkvip]').forEach(function(i){i.checked=!i.value;});c=null;}
 BS.vip=on&&c?c.value:'';BS.vipLabel=BS.vip?c.getAttribute('data-label'):'';
-bq('.bk-o i[data-off]').forEach(function(i){i.textContent=i.getAttribute('data-off')+' off every '+BS.name;});
+bq('.bk-o i[data-off]').forEach(function(i){var o=i.getAttribute('data-off');i.textContent=[i.getAttribute('data-every'),o?o+' off every '+BS.name:''].filter(function(v){return v;}).join(' \u00b7 ');});
 var pn=d.getElementById('bkpn'),off=BS.vip?c.getAttribute('data-off'):'';if(pn){var t=pn.getAttribute('data-note')||('Your first visit is a full '+BS.name+'. After that, every '+BS.name+' is $X off, on a set schedule. Cancel anytime.');
 pn.textContent=t.split('$X').join(off);pn.hidden=!BS.vip||!off;}
-var pa=d.getElementById('bkpa'),pct=pa&&BS.vip?+pa.getAttribute('data-pct'):0;if(pa)pa.hidden=!pct;
-bq('.bk-a i[data-p]').forEach(function(i){var pr=i.getAttribute('data-p'),m=/^\\$\\s?(\\d{1,3}(?:,\\d{3})*)(\\.\\d{2})?$/.exec(pr);
-if(pct&&m){var c=Math.round(parseFloat(m[1].replace(/,/g,'')+(m[2]||''))*(100-pct));pr='$'+(c%100?(c/100).toFixed(2):String(c/100));}
-i.textContent=[pr,i.getAttribute('data-d')].filter(function(v){return v;}).join(' \u00b7 ');});return on;}
+var pa=d.getElementById('bkpa');if(pa)pa.hidden=!BS.vip;
+return on;}
 bq('input[name=bkvip]').forEach(function(i){i.onchange=function(){bplan();};});
 function badds(){var on=bq('.bk-a input').filter(function(i){return i.checked&&!i.parentNode.hidden;});BS.add=on.map(function(i){return i.value;});return on.reduce(function(n,i){return n+(+i.getAttribute('data-min')||0);},0);}
 bq('.bk-a input').forEach(function(i){i.onchange=function(){var one=i.getAttribute('data-one');if(one&&i.checked)bq('.bk-a input').forEach(function(o){if(o!==i&&o.getAttribute('data-one')===one)o.checked=false;});BS.mins=badds();};});
