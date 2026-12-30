@@ -12887,7 +12887,7 @@ function BookingCard({client,onUpdate}){
   const b0 = client.booking || {};
   const tz = b0.tz || "America/Phoenix";
   const [cfg,setCfg] = useState(()=>({ packages:(b0.packages||[]).map(p=>({...p})), addons:(b0.addons||[]).map(a=>({...a,only:[...(a.only||[])]})), hours:(Array.isArray(b0.hours)&&b0.hours.length===7?b0.hours:BK_DEFAULT_HOURS).map(h=>h?[...h]:null),
-    buffer:b0.buffer!=null?b0.buffer:30, leadHours:b0.leadHours!=null?b0.leadHours:12, daysAhead:b0.daysAhead||21, note:b0.note||"", cta:b0.cta||"",
+    buffer:b0.buffer!=null?b0.buffer:30, leadHours:b0.leadHours!=null?b0.leadHours:12, finishBy:b0.finishBy===true, daysAhead:b0.daysAhead||21, note:b0.note||"", cta:b0.cta||"",
     askAddress:b0.askAddress!==false, addressLabel:b0.addressLabel||"",
     vehicle:{on:false,sizes:[],note:"",details:true,...(b0.vehicle||{}),sizes:((b0.vehicle||{}).sizes||[]).map(z=>({...z}))},
     vip:{packages:[...(((b0.vip||{}).packages)||[])],note:String((b0.vip||{}).note||""),addonPct:Number((b0.vip||{}).addonPct)||0},
@@ -13110,7 +13110,7 @@ function BookingCard({client,onUpdate}){
                 <span style={{fontSize:12,color:C.textMuted}}>to</span>
                 <select value={h[1]} onChange={e=>setHr(i,[h[0],Number(e.target.value)])} style={{...sel,width:"auto"}}>{BK_TIMES.map(t=><option key={t} value={t}>{bkT12(t)}</option>)}</select></>
               :<span style={{fontSize:12,color:C.textMuted}}>Closed</span>}
-            {h&&(()=>{ const no=cfg.packages.filter(p=>p.name&&!p.plan&&(Number(p.minutes)||0)>h[1]-h[0]);
+            {h&&cfg.finishBy&&(()=>{ const no=cfg.packages.filter(p=>p.name&&!p.plan&&(Number(p.minutes)||0)>h[1]-h[0]);
               return no.length?<div style={{flexBasis:"100%",fontSize:10.5,color:C.amber||C.gold,lineHeight:1.5}}>Too short for {no.map(p=>`${p.name} (${bkDur(Number(p.minutes)||0)})`).join(", ")}: a job has to finish by closing, so {no.length>1?"they":"it"} can't be booked {BK_DAYS[i]}s. Make the day longer to offer {no.length>1?"them":"it"}.</div>:null; })()}
           </div>))}
       </div>
@@ -13118,6 +13118,7 @@ function BookingCard({client,onUpdate}){
       <div style={sub}>Rules</div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:8}}>
         <div><div style={lbl}>Travel time between jobs</div><select value={cfg.buffer} onChange={e=>set("buffer",Number(e.target.value))} style={sel}>{[0,15,30,45,60,90].map(m=><option key={m} value={m}>{m?bkDur(m):"None"}</option>)}</select></div>
+        <div><div style={lbl}>Closing time means</div><select value={cfg.finishBy?"finish":"start"} onChange={e=>set("finishBy",e.target.value==="finish")} style={sel}><option value="start">Last start time (jobs can run later)</option><option value="finish">Jobs must be finished by then</option></select></div>
         <div><div style={lbl}>Soonest they can book</div><select value={cfg.leadHours} onChange={e=>set("leadHours",Number(e.target.value))} style={sel}>{[2,4,8,12,24,48].map(h=><option key={h} value={h}>{h} hours ahead</option>)}</select></div>
         <div><div style={lbl}>How far ahead</div><select value={cfg.daysAhead} onChange={e=>set("daysAhead",Number(e.target.value))} style={sel}>{[7,14,21,30,45,60].map(d=><option key={d} value={d}>{d} days</option>)}</select></div>
       </div>

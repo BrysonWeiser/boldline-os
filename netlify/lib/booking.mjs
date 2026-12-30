@@ -125,6 +125,10 @@ export function bookingConfig(cl) {
     tz: str(b.tz, 60) || "America/Phoenix",
     step: num(b.step, 30, 15, 120),            // a start time every N minutes
     leadHours: num(b.leadHours, 12, 0, 168),   // nobody can book sooner than this
+    // Working hours are the times a job may START (Bryson, 2026-12-30: "I can finish later than that but i dont want people
+    // to be able to book past the time i said"), so the last start is the closing time and the job runs on past it.
+    // finishBy: true is the old rule, a job must end by closing, for a business that needs it.
+    finishBy: b.finishBy === true,
     daysAhead: num(b.daysAhead, 21, 1, 60),
     buffer: num(b.buffer, 30, 0, 240),         // travel time kept free around every job
     note: str(b.note, 240),
@@ -232,7 +236,7 @@ export function daySlots(cl, ymd, pkg, now = Date.now()) {
   const busy = busyOf(cl, cfg);
   const earliest = now + cfg.leadHours * 3600e3;
   const out = [];
-  for (let t = hrs[0]; t + pkg.minutes <= hrs[1]; t += cfg.step) {
+  for (let t = hrs[0]; cfg.finishBy ? t + pkg.minutes <= hrs[1] : t <= hrs[1]; t += cfg.step) {
     const s = zonedToUtc(ymd, t, cfg.tz), e = s + pkg.minutes * 60000;
     if (s < earliest) continue;
     if (busy.some(([a, b]) => s < b && e > a)) continue;
