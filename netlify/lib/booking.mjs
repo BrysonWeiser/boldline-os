@@ -22,6 +22,19 @@ export const MAX_ADDONS = 20;
 // picked ... How often? ... VIP weekly: $100 off ... 3. Add ons ... Stain removal is pick one level only ... 5. Details ...
 // Then the deposit: half the total"). Every part is off unless the business sets it, so other businesses are unchanged.
 export const VIP_KEYS = ["weekly", "every-2-weeks", "monthly"];
+// 🔴 THE VIP CHOICES ARE THE SUBSCRIPTION PACKAGES, AND NOTHING ELSE (Bryson, 2026-12-29: "the things marked this is a
+// subscription should automatically be the vip things and nothing else. the vip is just the weekly, bi weekly, and monthly
+// packages"). How often each one is comes from its name; the money off from its own "Money off" box, else "$100 off"
+// written in its price or description.
+export function vipKeyOf(name) {
+  const n = String(name || "").toLowerCase();
+  if (/bi-?\s?week|2\s*weeks|two\s*weeks|every\s*other\s*week|fortnight/.test(n)) return "every-2-weeks";
+  if (/week/.test(n)) return "weekly";
+  if (/month/.test(n)) return "monthly";
+  return "";
+}
+export const vipOffOf = (p) => { const m = [String((p && p.off) || "").trim().replace(/^(\d)/, "$$$1"), p && p.price, p && p.desc].map((x) => String(x || "").match(/(\$\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})?)(?:\s*off\b)?/i)).find((x, i) => x && (i === 0 || /off\b/i.test(x[0])));
+  return m ? m[1].replace(/\s/g, "") : ""; };
 export const MAX_SIZES = 8, MAX_QUESTIONS = 8;
 // "Coupe / Sedan" and "Coupe/Sedan" are the same size.
 const sizeKey = (n) => String(n || "").toLowerCase().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ").trim();
@@ -64,6 +77,8 @@ export function bookingConfig(cl) {
         // The heading it sits under on the booking page, as the price list groups them ("Interior", "Memberships").
         group: str(p.group, 60),
         // A price per vehicle size, keyed by size id (booking.vehicle.sizes).
+        // A subscription's money off each visit, for the How often (VIP) choice it becomes.
+        off: str(p.off, 20),
         prices: Object.fromEntries(Object.entries((p.prices && typeof p.prices === "object") ? p.prices : {}).map(([k, v]) => [str(k, 40), str(v, 30)]).filter(([k, v]) => k && v).slice(0, MAX_SIZES)) };
       // A deposit of part of the total says so on the card (worked out from what they pick).
       const pct = num(b.depositPct, 0, 0, 100);
@@ -86,13 +101,13 @@ export function bookingConfig(cl) {
   const sizes = (Array.isArray(v0.sizes) ? v0.sizes : []).filter((x) => x && x.id && str(x.name, 60)).slice(0, MAX_SIZES)
     .map((x) => ({ id: str(x.id, 40), name: str(x.name, 60), ex: str(x.ex, 140) }));
   const vehicle = v0.on && sizes.length ? { on: true, title: str(v0.title, 40) || "Your car", sizes, note: str(v0.note, 240), details: v0.details !== false } : { on: false, sizes: [] };
-  // VIP: how often, on the packages it is offered with. Shown as the money off only, never a price per visit. Today's
-  // visit is the normal price; the plan is recorded for the business to set up.
+  // VIP: the subscription packages, offered as "How often?" under the packages he ticks. Shown as the money off only,
+  // never a price per visit. Today's visit is the normal price; the plan is recorded for the business to set up.
   const p0 = (b.vip && typeof b.vip === "object") ? b.vip : {};
-  const vipOpts = (Array.isArray(p0.options) ? p0.options : []).filter((o) => o && VIP_KEYS.includes(o.key) && str(o.label, 60)).slice(0, 3)
-    .map((o) => ({ key: o.key, label: str(o.label, 60), off: str(o.off, 20) }));
-  const vipPk = (Array.isArray(p0.packages) ? p0.packages : []).map((x) => str(x, 40)).filter((x) => ids.has(x));
-  const vip = p0.on && vipOpts.length && vipPk.length ? { on: true, title: str(p0.title, 40) || "How often?", once: str(p0.once, 40) || "One time", options: vipOpts, packages: vipPk, note: str(p0.note, 300) } : { on: false, options: [], packages: [] };
+  const vipOpts = packages.filter((p) => p.plan).map((p) => ({ key: vipKeyOf(p.name) || p.id, label: p.name, off: vipOffOf(p), pkg: p.id }))
+    .filter((o, i, a) => a.findIndex((x) => x.key === o.key) === i).slice(0, 6);
+  const vipPk = (Array.isArray(p0.packages) ? p0.packages : []).map((x) => str(x, 40)).filter((x) => ids.has(x) && !packages.find((p) => p.id === x).plan);
+  const vip = vipOpts.length && vipPk.length ? { on: true, title: str(p0.title, 40) || "How often?", once: str(p0.once, 40) || "One time", options: vipOpts, packages: vipPk, note: str(p0.note, 300) } : { on: false, options: [], packages: [] };
   const questions = (Array.isArray(b.questions) ? b.questions : []).filter((q) => q && q.id && str(q.label, 100)).slice(0, MAX_QUESTIONS)
     .map((q) => ({ id: str(q.id, 40), label: str(q.label, 100) }));
   return {
@@ -296,7 +311,7 @@ export function makeBooking(cl, body, now = Date.now(), id = (globalThis.crypto 
   const addons = extras.map((a) => ({ id: a.id, name: a.name, price: a.price, minutes: a.minutes }));
   const addLine = addons.map((a) => a.name + (a.price ? ` (${a.price})` : "")).join(", ");
   const booking = { id, packageId: pkg.id, packageName: pkg.name, price: total, packagePrice: pkg0.price, minutes: pkg.minutes, plan: pkg.plan || !!vipOpt, addons,
-    ...(vehicle ? { vehicle } : {}), ...(vipOpt ? { vip: vipOpt.key, vipLabel: vipOpt.label, vipOff: vipOpt.off } : {}), ...(details.length ? { details } : {}),
+    ...(vehicle ? { vehicle } : {}), ...(vipOpt ? { vip: vipOpt.key, vipLabel: vipOpt.label, vipOff: vipOpt.off, vipPackageId: vipOpt.pkg } : {}), ...(details.length ? { details } : {}),
     start: new Date(start).toISOString(), end: new Date(end).toISOString(), address, name, phone, email, notes, deposit,
     status: "booked", createdAt: new Date(now).toISOString() };
   const carLine = vehicle ? [vehicle.size, [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" "), vehicle.color].filter(Boolean).join(", ") : "";
