@@ -26,6 +26,10 @@ export const VIP_KEYS = ["weekly", "every-2-weeks", "monthly"];
 // subscription should automatically be the vip things and nothing else. the vip is just the weekly, bi weekly, and monthly
 // packages"). How often each one is comes from its name; the money off from its own "Money off" box, else "$100 off"
 // written in its price or description.
+// Covet's tiers are named VIP Platinum / Gold / Silver (its dashboard, 2026-12-30), so a name may say nothing about how
+// often: the package's own "How often" choice wins, then its name, then its description ("a Full Detail every week").
+export const VIP_EVERY = { weekly: "Every week", "every-2-weeks": "Every 2 weeks", monthly: "Every month" };
+export const vipEveryOf = (p) => (p && VIP_KEYS.includes(p.every) ? p.every : vipKeyOf(p && p.name) || vipKeyOf(p && p.desc));
 export function vipKeyOf(name) {
   const n = String(name || "").toLowerCase();
   if (/bi-?\s?week|2\s*weeks|two\s*weeks|every\s*other\s*week|fortnight/.test(n)) return "every-2-weeks";
@@ -78,7 +82,7 @@ export function bookingConfig(cl) {
         group: str(p.group, 60),
         // A price per vehicle size, keyed by size id (booking.vehicle.sizes).
         // A subscription's money off each visit, for the How often (VIP) choice it becomes.
-        off: str(p.off, 20),
+        off: str(p.off, 20), every: VIP_KEYS.includes(p.every) ? p.every : "",
         prices: Object.fromEntries(Object.entries((p.prices && typeof p.prices === "object") ? p.prices : {}).map(([k, v]) => [str(k, 40), str(v, 30)]).filter(([k, v]) => k && v).slice(0, MAX_SIZES)) };
       // A deposit of part of the total says so on the card (worked out from what they pick).
       const pct = num(b.depositPct, 0, 0, 100);
@@ -104,11 +108,13 @@ export function bookingConfig(cl) {
   // VIP: the subscription packages, offered as "How often?" under the packages he ticks. Shown as the money off only,
   // never a price per visit. Today's visit is the normal price; the plan is recorded for the business to set up.
   const p0 = (b.vip && typeof b.vip === "object") ? b.vip : {};
-  const vipOpts = packages.filter((p) => p.plan).map((p) => ({ key: vipKeyOf(p.name) || p.id, label: p.name, off: vipOffOf(p), pkg: p.id }))
+  const vipOpts = packages.filter((p) => p.plan).map((p) => ({ key: vipEveryOf(p) || p.id, label: p.name, off: vipOffOf(p), every: VIP_EVERY[vipEveryOf(p)] || "", pkg: p.id }))
     .filter((o, i, a) => a.findIndex((x) => x.key === o.key) === i).slice(0, 6);
   const vipPk = (Array.isArray(p0.packages) ? p0.packages : []).map((x) => str(x, 40)).filter((x) => ids.has(x) && !packages.find((p) => p.id === x).plan);
   const vip = vipOpts.length && vipPk.length ? { on: true, title: str(p0.title, 40) || "How often?", once: str(p0.once, 40) || "One time", options: vipOpts, packages: vipPk, note: str(p0.note, 300),
-    // Members' money off add-ons (Bryson, 2026-12-29: "vip members get 10% off add ons"), from this first booking on.
+    // Members' money off add-ons (Bryson, 2026-12-29: "vip members get 10% off add ons"). 🔴 SAID, NEVER TAKEN HERE: the
+    // business takes it off the final bill (Covet's dashboard does, 2026-12-30: "Do NOT take 10% off on the website too,
+    // or VIP members get it twice"), so the website charges and sends the regular add-on prices.
     addonPct: num(p0.addonPct, 0, 0, 50) } : { on: false, options: [], packages: [], addonPct: 0 };
   const questions = (Array.isArray(b.questions) ? b.questions : []).filter((q) => q && q.id && str(q.label, 100)).slice(0, MAX_QUESTIONS)
     .map((q) => ({ id: str(q.id, 40), label: str(q.label, 100) }));
@@ -276,9 +282,8 @@ export function makeBooking(cl, body, now = Date.now(), id = (globalThis.crypto 
   const vehicle = size ? { size: size.name, year: str(v.year, 12), make: str(v.make, 40), model: str(v.model, 40), color: str(v.color, 30) } : null;
   // VIP: only on the packages it is offered with; "One time" (or anything else) is no plan.
   const vipOpt = cfg.vip.on && cfg.vip.packages.includes(pkg0.id) ? cfg.vip.options.find((o) => o.key === String((body && body.vip) || "")) : null;
-  // A VIP member's add-ons are charged at the member price; one priced in words is left as it is.
   const aPct = vipOpt ? cfg.vip.addonPct : 0;
-  const extras = pickAddons(cfg, pkg0, body && body.addons).map((a) => aPct && cents(a.price) ? { ...a, listPrice: a.price, price: money(Math.round((cents(a.price) * (100 - aPct)) / 100)) } : a);
+  const extras = pickAddons(cfg, pkg0, body && body.addons);
   const pkg = withAddons(pkg0, extras);
   const start = Date.parse(String((body && body.start) || ""));
   if (!start) return { error: "Please pick a time." };
@@ -321,7 +326,7 @@ export function makeBooking(cl, body, now = Date.now(), id = (globalThis.crypto 
   const carLine = vehicle ? [vehicle.size, [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" "), vehicle.color].filter(Boolean).join(", ") : "";
   const lead = { name, phone, email, source: "booking", page: str(body.page, 500), receivedAt: new Date(now).toISOString(), leadId: id, bookingId: id,
     message: [`Booked: ${pkg.name}${pkg0.price ? ` (${pkg0.price})` : ""} on ${when}.`, carLine ? `Vehicle: ${carLine}.` : "",
-      vipOpt ? `${vipOpt.label}${vipOpt.off ? `, ${vipOpt.off} off every visit after this first one` : ""}.${aPct && addons.length ? ` Add-ons at the member price (${aPct}% off).` : ""} Set up the schedule with them.` : "",
+      vipOpt ? `${vipOpt.label}${vipOpt.off ? `, ${vipOpt.off} off every visit after this first one` : ""}.${aPct ? ` Members get ${aPct}% off add-ons on the final bill.` : ""} Set up the schedule with them.` : "",
       addLine ? `Add-ons: ${addLine}.` : "", total !== pkg0.price ? `Total: ${total}.` : "", ...details.map((x) => `${x.label} ${x.value}`), address ? `Address: ${address}.` : "", deposit ? (deposit.kind === "full" ? `Payment of ${deposit.amount} due online when they booked, not paid yet.` : `Deposit${deposit.amount ? ` of ${deposit.amount}` : ""} not paid yet.`) : "", notes && !details.length ? `Notes: ${notes}` : ""].filter(Boolean).join("\n") };
   return { booking, lead, when };
 }
