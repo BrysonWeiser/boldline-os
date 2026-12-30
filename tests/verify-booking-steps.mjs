@@ -111,7 +111,7 @@ const slotOf = (cl, pkg, add = "") => B.bookingDays(cl, pkg, NOW, add).find((d) 
 ok("the OS setup: vehicle sizes with the usual car sizes button", /Use the usual car sizes/.test(UI) && /BK_CAR_SIZES = \[\["Coupe \/ Sedan"/.test(UI));
 ok("the OS setup: a price by size on each package", /<div style=\{lbl\}>Price by size<\/div>/.test(UI) && /setPkg\(i,"prices",/.test(UI));
 ok("the OS setup: pick-one add-on groups, How often (VIP), extra questions, deposit share", /Pick-one group \(optional\)/.test(UI) && /How often\? \(VIP\)<\/div>/.test(UI) && /Money off each visit \(VIP\)/.test(UI) && /Your subscription packages are the choices/.test(UI)
-  && /Extra questions on the details step/.test(UI) && /of their total<\/option>/.test(UI) && /Members' money off add-ons \(said on the page, taken off their final bill, never on the website\)/.test(UI) && /<div style=\{lbl\}>How often<\/div><select value=\{p\.every\|\|""\}/.test(UI) && /bkSizeRead\(p\.desc,z\)\|\|bkSizeRead\(was,z\)/.test(UI) && /addonPct:Number\(cfg\.vip\.addonPct\)\|\|0/.test(UI));
+  && /Extra questions on the details step/.test(UI) && /of their total<\/option>/.test(UI) && /a job has to finish by closing, so/.test(UI) && /Members' money off add-ons \(said on the page, taken off their final bill, never on the website\)/.test(UI) && /<div style=\{lbl\}>How often<\/div><select value=\{p\.every\|\|""\}/.test(UI) && /bkSizeRead\(p\.desc,z\)\|\|bkSizeRead\(was,z\)/.test(UI) && /addonPct:Number\(cfg\.vip\.addonPct\)\|\|0/.test(UI));
 ok("the OS save keeps them all", /onUpdate\(\{\.\.\.client, booking:\{\.\.\.b0, \.\.\.cfg, packages, addons, vehicle, vip, questions, depositPct:/.test(UI) && /oneOf:String\(a\.oneOf\|\|""\)\.trim\(\)/.test(UI));
 
 // ── 4. In a browser: the website Book page and the landing page ─────────────────────────────────────────────
@@ -161,6 +161,12 @@ if (chromium) {
     await p.click("#bkp [data-next]"); await p.click("#bka [data-next]");
     await p.waitForSelector(".bk-t");
     ok(`the day and time step (${at})`, await vis("#bkd") && !(await vis("#bka")));
+    const cal = await p.evaluate(() => { const kids = [...document.getElementById("bkdays").children], heads = kids.slice(0, 7).map((x) => x.textContent).join();
+      const W = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const wrong = kids.map((x, i) => [x, i]).filter(([x]) => x.classList.contains("bk-d")).filter(([x, i]) => W[(i - 7) % 7] !== (x.getAttribute("aria-label") || "").slice(0, 3)).map(([x]) => x.getAttribute("aria-label"));
+      const cols = getComputedStyle(document.getElementById("bkdays")).gridTemplateColumns.split(" ").length;
+      return { heads, wrong, cols, wide: document.documentElement.scrollWidth - innerWidth }; });
+    ok(`🔴 the days are a calendar: Sunday on the far left, Saturday on the far right, every date under its weekday (${at})`, cal.heads === "Sun,Mon,Tue,Wed,Thu,Fri,Sat" && cal.cols === 7 && cal.wrong.length === 0 && cal.wide <= 0, cal);
     await p.click(".bk-t");
     ok(`a time goes to the details with a summary of it all (${at})`, await vis("#bkf") && /Full Detail \(Van \/ Minivan\), VIP Silver \+ Stain removal \(heavy\)/.test(await p.textContent("#bksum")));
     ok(`nothing sideways on the details step (${at})`, (await wide()) <= 0, await wide());
