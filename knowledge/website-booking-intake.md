@@ -297,3 +297,16 @@ the closing time itself (close 7 PM -> 7:00 PM is offered), and the job runs on 
 its travel time, blocked time or the dashboard's busy times. `booking.finishBy: true` brings back the old "must finish by
 closing" rule, set in the OS by "Closing time means": "Last start time (jobs can run later)" (default) / "Jobs must be
 finished by then". The "Too short for ..." warning shows only with finishBy on. Pinned in verify-booking.
+
+**2026-12-31, VIP money off starts with the FIRST visit (Covet dashboard update pasted by Bryson; supersedes "first visit
+full price"):** a VIP sign-up is charged the member price. `vipPriceOf(pkg, plan, size, off)`: the tier package's own Price
+by size box for that size, else a size price written in its description ("Truck $180"), else the Full Detail size price
+minus the tier's money off, else the full price. makeBooking sets pkg0.price to it, so packagePrice, price (= member price
++ regular add-ons), the half deposit and what the dashboard gets all follow; `fullPrice` is kept on the booking when it
+differs. packageName stays "Full Detail", vip stays weekly / every-2-weeks / monthly. Lead: "VIP Platinum, $100 off every
+Full Detail, starting with this one ($180 instead of $280)". Customers still only see the money off (the Full Detail card
+shows the regular size price; no per-visit VIP price anywhere). Default line under the choices: "$X off every NAME,
+starting with your first. Cancel anytime."; the separate "10% off add-ons ... final bill" line is dropped when his own line
+already mentions add-ons. OS card note + dashboard setup text updated. Covet's numbers (for his VIP cards' boxes):
+Platinum 130/155/180/205/215, Gold 150/175/200/225/235, Silver 180/205/230/255/265 (Sedan, Small SUV, Truck, Large SUV,
+Van). Pinned in verify-booking-steps.

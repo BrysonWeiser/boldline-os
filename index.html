@@ -13106,7 +13106,8 @@ function BookingCard({client,onUpdate}){
           <div><div style={lbl}>Ask "How often?" when they pick</div><div style={{display:"flex",flexWrap:"wrap",gap:"6px 14px"}}>{cfg.packages.filter(p=>p.name&&!p.plan).map(p=>(
             <label key={p.id} style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:C.textDim,cursor:"pointer"}}><input type="checkbox" checked={(cfg.vip.packages||[]).includes(p.id)} onChange={e=>setVip("packages",e.target.checked?[...(cfg.vip.packages||[]),p.id]:(cfg.vip.packages||[]).filter(x=>x!==p.id))}/>{p.name}</label>))}</div></div>
           <div><div style={lbl}>Members' money off add-ons (said on the page, taken off their final bill, never on the website)</div><select value={cfg.vip.addonPct||0} onChange={e=>setVip("addonPct",Number(e.target.value))} style={sel}><option value={0}>None</option>{[5,10,15,20,25].map(n=><option key={n} value={n}>{n}% off add-ons</option>)}</select></div>
-          <div><div style={lbl}>Line under the choices (optional, $X is the money off)</div><input value={cfg.vip.note||""} onChange={e=>setVip("note",e.target.value)} placeholder="Your first visit is a full Full Detail. After that, every Full Detail is $X off, on a set schedule. Cancel anytime." style={inp}/></div>
+          <div><div style={lbl}>Line under the choices (optional, $X is the money off)</div><input value={cfg.vip.note||""} onChange={e=>setVip("note",e.target.value)} placeholder="$X off every Full Detail, starting with your first. Cancel anytime." style={inp}/></div>
+          <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6}}>The money off starts with their first visit. A VIP booking is charged that subscription package's own Price by size (fill those boxes in on each one above); a box left empty charges the package's price for that size minus the money off. Add-ons stay at their regular price.</div>
         </div>
         : <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:6}}>Tick "This is a subscription or membership" on your weekly, every 2 weeks and monthly packages above, and they become the "How often?" choices here.</div>}
       {cfg.packages.length>0&&payOn&&<div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6,marginTop:8}}>Deposits are optional. Right after booking, customers pay the deposit {osPay(client).charge==="full"?"(or the full price) ":""}whichever way they pick from How customers pay below, straight into the business's own account. Card payments mark themselves paid; payment links you mark. Use an exact amount like $50.</div>}
@@ -13222,9 +13223,10 @@ const bsInstructions = (cl) => `Connect this dashboard's bookings to the website
     "vip":"weekly" | "every-2-weeks" | "monthly" (only when they picked a repeat plan; left out for One time),
     "details":[{"label","value"}] (the answers to the booking page's own questions, like gate code or pets; left out when none)}}
    - "price" is the TOTAL: the package's price for their vehicle size plus the add-ons. "packageName" is the package
-     (a VIP booking is still "Full Detail"). Each add-on's "price" is what it was charged. Show the vehicle, the plan and
+     (a VIP booking is still "Full Detail", and its price is already the member price for that size). Each add-on's "price" is what it was charged. Show the vehicle, the plan and
      every detail on the job; "notes" is a plain one-line copy of the details for screens that only show notes.
-   - A VIP booking is the first visit at the full price. Set up the repeat schedule for it ("vip" says how often).
+   - A VIP booking is the first member visit: the money off starts with it, so its price is the member price for that
+     size (plus add-ons). Set up the repeat schedule for it ("vip" says how often).
    - Add-on prices are always the regular prices. A members' discount on add-ons is never taken on the website, so take it
      off the final bill here (match members by phone or email).
    - Save booking.created as a job, keyed by booking.id so a resend never makes a duplicate.

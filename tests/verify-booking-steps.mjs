@@ -50,24 +50,31 @@ const slotOf = (cl, pkg, add = "") => B.bookingDays(cl, pkg, NOW, add).find((d) 
   const body = { packageId: "full", addons: ["st1", "st2", "pet"], start, name: "Sam", phone: "6025550100", address: "1 Main St, Gilbert",
     vehicle: { size: "s3", year: "2021", make: "Ford", model: "F-150", color: "Black" }, vip: "weekly", answers: { q1: "1234", q2: "One dog", q4: "" } };
   const r = B.makeBooking(cl, body, NOW, "b1"), bk = r.booking || {};
-  ok("🔴 the package is priced for the size picked (Truck Full Detail $280)", bk.packagePrice === "$280", r.error || bk);
+  ok("🔴 a VIP sign-up is charged the member price from the first visit: Truck Full Detail $280 minus Platinum's $100 = $180", bk.packagePrice === "$180" && bk.fullPrice === "$280", r.error || bk);
   ok("🔴 stain removal is pick one: only the first level picked is kept", (bk.addons || []).map((a) => a.id).join() === "pet,st1", bk.addons);
   ok("🔴 a VIP sign-up is charged and sent the REGULAR add-on prices (the dashboard takes the 10% off, never twice)", (bk.addons || []).map((a) => a.price).join() === "$40,$30", bk.addons);
-  ok("🔴 the total is the size price plus the add-ons, and it is the booking's price", bk.price === "$350");
-  ok("🔴 the deposit is half the total, stored so the pay page charges it", bk.deposit && bk.deposit.amount === "$175" && bk.deposit.kind === "deposit" && bk.deposit.pay === true, bk.deposit);
+  ok("🔴 the total is the member price plus the add-ons, and it is the booking's price", bk.price === "$250");
+  ok("🔴 the deposit is half the total, stored so the pay page charges it", bk.deposit && bk.deposit.amount === "$125" && bk.deposit.kind === "deposit" && bk.deposit.pay === true, bk.deposit);
   ok("🔴 the VIP choices are exactly the subscription packages (Platinum / Gold / Silver): how often from its choice or description, money off from its box, a bare number or its description; sent as weekly / every-2-weeks / monthly",
     JSON.stringify(B.bookingConfig(cl).vip.options) === JSON.stringify([{ key: "weekly", label: "VIP Platinum", off: "$100", every: "Every week", pkg: "m1" }, { key: "every-2-weeks", label: "VIP Gold", off: "$80", every: "Every 2 weeks", pkg: "m2" }, { key: "monthly", label: "VIP Silver", off: "$50", every: "Every month", pkg: "m3" }]), B.bookingConfig(cl).vip.options);
   ok("how often is read from a package's name", B.vipKeyOf("Weekly Maintenance") === "weekly" && B.vipKeyOf("Every 2 Weeks") === "every-2-weeks" && B.vipKeyOf("Biweekly") === "every-2-weeks" && B.vipKeyOf("Monthly Plan") === "monthly");
   ok("with no package ticked for How often, nothing is offered", !B.bookingConfig(covet({ vip: {} })).vip.on);
-  ok("the first VIP visit is the normal price (the plan is recorded, nothing taken off today)", bk.vip === "weekly" && bk.vipOff === "$100" && bk.packagePrice === "$280");
+  ok("the plan is recorded with its money off", bk.vip === "weekly" && bk.vipOff === "$100" && bk.vipLabel === "VIP Platinum");
+  {
+    const priced = covet(); priced.booking.packages = priced.booking.packages.map((x) => x.id === "m2" ? { ...x, prices: { s3: "$200" } } : x.id === "m3" ? { ...x, desc: "A Full Detail every month, $50 off every Full Detail. Sedan $180, Small SUV $205, Truck $230" } : x);
+    const g = B.makeBooking(priced, { ...body, vip: "every-2-weeks", addons: [] }, NOW, "bg").booking, sv = B.makeBooking(priced, { ...body, vip: "monthly", addons: [] }, NOW, "bs").booking;
+    ok("🔴 a tier's own Price by size box wins (Gold, Truck: $200), and the half deposit follows it", g && g.packagePrice === "$200" && g.price === "$200" && g.deposit.amount === "$100" && g.packageName === "Full Detail", g);
+    ok("a size price written in the tier's description works too (Silver, Truck: $230)", sv && sv.packagePrice === "$230", sv);
+    ok("🔴 One time still pays the regular Full Detail price for the size", B.makeBooking(priced, { ...body, vip: "", addons: [] }, NOW, "bo").booking.packagePrice === "$280");
+  }
   ok("the vehicle is recorded with the size's name", JSON.stringify(bk.vehicle) === JSON.stringify({ size: "Truck", year: "2021", make: "Ford", model: "F-150", color: "Black" }));
   ok("every answered question is recorded with its label, blank ones left out", JSON.stringify(bk.details) === JSON.stringify([{ label: "Gate code or parking notes", value: "1234" }, { label: "Any pets?", value: "One dog" }]));
-  ok("the lead says the car, the plan, the total and the answers", /Vehicle: Truck, 2021 Ford F-150, Black\./.test(r.lead.message) && /VIP Platinum, \$100 off every visit after this first one/.test(r.lead.message)
-    && /Total: \$350\./.test(r.lead.message) && /Members get 10% off add-ons on the final bill/.test(r.lead.message) && /Gate code or parking notes 1234/.test(r.lead.message));
+  ok("the lead says the car, the plan, the total and the answers", /Vehicle: Truck, 2021 Ford F-150, Black\./.test(r.lead.message) && /VIP Platinum, \$100 off every Full Detail, starting with this one \(\$180 instead of \$280\)/.test(r.lead.message)
+    && /Total: \$250\./.test(r.lead.message) && /Members get 10% off add-ons on the final bill/.test(r.lead.message) && /Gate code or parking notes 1234/.test(r.lead.message));
   const P = S.syncPayload(cl, bk, "booking.created", NOW).booking;
   ok("🔴 the dashboard gets vehicle {size, year, make, model, color}", JSON.stringify(P.vehicle) === JSON.stringify(bk.vehicle));
   ok("🔴 the dashboard gets addons [{name, price}] with the price charged", P.addons.map((a) => `${a.name}=${a.price}`).join() === "Pet hair removal=$40,Stain removal (light)=$30");
-  ok("🔴 the dashboard gets vip, details, packageName Full Detail and price = the total", P.vip === "weekly" && P.details.length === 2 && P.packageName === "Full Detail" && P.price === "$350");
+  ok("🔴 the dashboard gets vip, details, packageName Full Detail and price = the total", P.vip === "weekly" && P.details.length === 2 && P.packageName === "Full Detail" && P.price === "$250");
   const once = B.makeBooking(cl, { ...body, vip: "" }, NOW, "b2").booking;
   ok("🔴 One time: no vip field at all, in the booking or what the dashboard gets", !("vip" in once) && !("vip" in S.syncPayload(cl, once, "booking.created", NOW).booking));
   const intr = B.makeBooking(cl, { ...body, packageId: "int", start: slotOf(cl, "int"), vip: "weekly", addons: [] }, NOW, "b3").booking;
@@ -79,7 +86,7 @@ const slotOf = (cl, pkg, add = "") => B.bookingDays(cl, pkg, NOW, add).find((d) 
   ok("a business without any of it books exactly as before (package price, no vehicle, vip or details)", pb.price === "$230" && !pb.vehicle && !pb.vip && !pb.details);
   ok("the public booking info carries the steps, never a deposit link", JSON.stringify(B.publicBooking(cl).vehicle.sizes.map((x) => x.name)) === JSON.stringify(SIZES.map((x) => x[1])) && !/depositLink/.test(JSON.stringify(B.publicBooking(cl))));
   const em = B.bookingConfirmEmail(cl, bk);
-  ok("the confirmation email lists the vehicle, the plan and the total", /Truck, 2021 Ford F-150, Black/.test(JSON.stringify(em)) && /VIP Platinum/.test(JSON.stringify(em)) && /\$350/.test(JSON.stringify(em)));
+  ok("the confirmation email lists the vehicle, the plan and the total", /Truck, 2021 Ford F-150, Black/.test(JSON.stringify(em)) && /VIP Platinum/.test(JSON.stringify(em)) && /\$250/.test(JSON.stringify(em)));
 }
 
 // ── 2. The steps on the page ───────────────────────────────────────────────────────────────────────────────
@@ -92,6 +99,12 @@ const slotOf = (cl, pkg, add = "") => B.bookingDays(cl, pkg, NOW, add).find((d) 
   ok("🔴 year, make, model and color are optional, on the details step, so tapping a size can move straight on", /Your vehicle \(optional\)/.test(h)
     && ["bkvy", "bkvm", "bkvo", "bkvc"].every((id) => h.indexOf(`id="${id}"`) > h.indexOf('id="bkf"')) && !/id="bkv"[^]*?data-next[^]*?id="bkp"/.test(h.slice(0, h.indexOf('id="bkp"') + 9)));
   ok("VIP members are told the add-on discount comes off their final bill", /<p class="bk-pn" id="bkpa" hidden>VIP members: 10% off add-ons is taken off your final bill\.<\/p>/.test(h));
+  {
+    const W2 = await import("../netlify/lib/booking-widget.mjs");
+    const c2 = covet({ vip: { packages: ["full"], addonPct: 10, note: "$X off every Full Detail, starting with your first. 10% off add-ons and priority scheduling. Cancel anytime." } });
+    const h2 = W2.bookingWidgetHTML(c2);
+    ok("his own line already says 10% off add-ons, so the extra add-ons line isn't shown twice", h2 ? !/id="bkpa"/.test(h2) && /10% off add-ons and priority scheduling/.test(h2) : /!\/add\.\?ons\?\/i\.test\(P\.note/.test(readFileSync(new URL("../netlify/lib/booking-widget.mjs", import.meta.url), "utf8")));
+  }
   ok("each card carries its price for every size", h.includes('data-prices="s1=$230;s2=$255;s3=$280;s4=$305;s5=$315"') && h.includes('data-prices="s1=$150;s2=$150;s3=$175;s4=$150;s5=$150"'));
   ok("🔴 the separate Maintenance Plans cards are gone while How often is on", !/class="bk-p[^"]*" data-id="m\d"|Maintenance Plans|\$130|\$180/.test(h));
   ok("How often: One time and the three VIP choices, each as money off, never a price per visit", /<b>One time<\/b>/.test(h) && /VIP Platinum<\/b><i data-off="\$100" data-every="Every week">Every week · \$100 off every visit/.test(h)
@@ -111,7 +124,7 @@ const slotOf = (cl, pkg, add = "") => B.bookingDays(cl, pkg, NOW, add).find((d) 
 ok("the OS setup: vehicle sizes with the usual car sizes button", /Use the usual car sizes/.test(UI) && /BK_CAR_SIZES = \[\["Coupe \/ Sedan"/.test(UI));
 ok("the OS setup: a price by size on each package", /<div style=\{lbl\}>Price by size<\/div>/.test(UI) && /setPkg\(i,"prices",/.test(UI));
 ok("the OS setup: pick-one add-on groups, How often (VIP), extra questions, deposit share", /Pick-one group \(optional\)/.test(UI) && /How often\? \(VIP\)<\/div>/.test(UI) && /Money off each visit \(VIP\)/.test(UI) && /Your subscription packages are the choices/.test(UI)
-  && /Extra questions on the details step/.test(UI) && /of their total<\/option>/.test(UI) && /a job has to finish by closing, so/.test(UI) && /h&&cfg\.finishBy&&/.test(UI) && /Last start time \(jobs can run later\)/.test(UI) && /Members' money off add-ons \(said on the page, taken off their final bill, never on the website\)/.test(UI) && /<div style=\{lbl\}>How often<\/div><select value=\{p\.every\|\|""\}/.test(UI) && /bkSizeRead\(p\.desc,z\)\|\|bkSizeRead\(was,z\)/.test(UI) && /addonPct:Number\(cfg\.vip\.addonPct\)\|\|0/.test(UI));
+  && /Extra questions on the details step/.test(UI) && /of their total<\/option>/.test(UI) && /a job has to finish by closing, so/.test(UI) && /The money off starts with their first visit\. A VIP booking is charged that subscription package's own Price by size/.test(UI) && /A VIP booking is the first member visit: the money off starts with it/.test(UI) && /h&&cfg\.finishBy&&/.test(UI) && /Last start time \(jobs can run later\)/.test(UI) && /Members' money off add-ons \(said on the page, taken off their final bill, never on the website\)/.test(UI) && /<div style=\{lbl\}>How often<\/div><select value=\{p\.every\|\|""\}/.test(UI) && /bkSizeRead\(p\.desc,z\)\|\|bkSizeRead\(was,z\)/.test(UI) && /addonPct:Number\(cfg\.vip\.addonPct\)\|\|0/.test(UI));
 ok("the OS save keeps them all", /onUpdate\(\{\.\.\.client, booking:\{\.\.\.b0, \.\.\.cfg, packages, addons, vehicle, vip, questions, depositPct:/.test(UI) && /oneOf:String\(a\.oneOf\|\|""\)\.trim\(\)/.test(UI));
 
 // ── 4. In a browser: the website Book page and the landing page ─────────────────────────────────────────────
@@ -149,7 +162,7 @@ if (chromium) {
     ok(`the add-on discount line waits until a VIP choice is picked (${at})`, !(await vis("#bkpa")));
     await p.check('input[name=bkvip][value="monthly"]');
     ok(`then says the 10% off add-ons comes off the final bill (${at})`, await vis("#bkpa"));
-    ok(`the line under it says the first visit is full and then $50 off (${at})`, (await p.textContent("#bkpn")) === "Your first visit is a full Full Detail. After that, every Full Detail is $50 off, on a set schedule. Cancel anytime." && await vis("#bkpn"));
+    ok(`the line under it says $50 off every Full Detail, starting with the first (${at})`, (await p.textContent("#bkpn")) === "$50 off every Full Detail, starting with your first. Cancel anytime." && await vis("#bkpn"), await p.textContent("#bkpn"));
     ok(`nothing sideways on the package step (${at})`, (await wide()) <= 0, await wide());
     await p.click("#bkp [data-next]");
     ok(`the add-ons step is next (${at})`, await vis("#bka") && !(await vis("#bkp")));
