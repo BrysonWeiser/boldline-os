@@ -12858,6 +12858,28 @@ const bkSizeRead = (desc, z) => {
 const BK_EVERY = [["weekly","Every week"],["every-2-weeks","Every 2 weeks"],["monthly","Every month"]];
 const bkEveryKey = (t) => { const n=String(t||"").toLowerCase(); return /bi-?\s?week|2\s*weeks|two\s*weeks|every\s*other\s*week|fortnight/.test(n)?"every-2-weeks":/week/.test(n)?"weekly":/month/.test(n)?"monthly":""; };
 const bkEvery = (p) => (BK_EVERY.some(x=>x[0]===(p&&p.every)) ? p.every : bkEveryKey(p&&p.name) || bkEveryKey(p&&p.desc));
+// "Fill in the VIP details for me" (Bryson, 2026-12-31: "can you update all of that for me so i dont have to do it manually").
+// From what is already on the card: each subscription package gets the members' wording (how often + its money off, from
+// the first visit) and its Price by size boxes (the main package's size price minus the money off); the line under the
+// choices is set too. Nothing is saved until he presses Save booking setup.
+const BK_EVERY_WORDS = {"weekly":"every week","every-2-weeks":"every 2 weeks","monthly":"every month"};
+const bkCents = (v) => { const m = String(v||"").replace(/,/g,"").match(/\$\s?(\d+(?:\.\d{1,2})?)/); return m ? Math.round(parseFloat(m[1])*100) : 0; };
+const bkMoney = (c) => "$" + (c % 100 ? (c/100).toFixed(2) : String(c/100));
+function bkVipFill(cfg) {
+  const base = cfg.packages.find(p=>!p.plan&&(cfg.vip.packages||[]).includes(p.id)) || cfg.packages.find(p=>!p.plan&&p.name);
+  const name = (base&&base.name) || "visit", pct = Number(cfg.vip.addonPct)||0, sizes = cfg.vehicle.on ? cfg.vehicle.sizes.filter(z=>z.name) : [];
+  const perks = (pct ? `Members also get ${pct}% off add-ons and priority scheduling` : "Members also get priority scheduling") + ": your spot is held on a set schedule, and you get first pick of open times. Cancel anytime.";
+  const packages = cfg.packages.map(p => {
+    if (!p.plan) return p;
+    const ev = bkEvery(p), off = bkVipOff(p);
+    if (!ev || !off) return p;
+    const prices = {...(p.prices||{})};
+    if (base) sizes.forEach(z => { const fc = bkCents(bkSizePrice(base,z)), oc = bkCents(off); if (fc && oc && oc < fc) prices[z.id] = bkMoney(fc-oc); });
+    return {...p, every: ev, off, prices, desc: `A ${name} ${BK_EVERY_WORDS[ev]}, at ${off} off every ${name}, starting with your first visit. ${perks}`};
+  });
+  const note = `$X off every ${name}, starting with your first. ${pct ? `${pct}% off add-ons and priority scheduling` : "Priority scheduling"}. Cancel anytime.`;
+  return {...cfg, packages, vip: {...cfg.vip, note}};
+}
 // Where the website's main buttons go right now. Same outcomes as intakeOf in netlify/lib/booking.mjs.
 // Phone, form or both on the landing page and website (mirror of contactWaysOf in netlify/lib/booking.mjs, KB
 // landing-contact-ways; verify-contact-ways runs both).
@@ -13107,6 +13129,7 @@ function BookingCard({client,onUpdate}){
             <label key={p.id} style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:C.textDim,cursor:"pointer"}}><input type="checkbox" checked={(cfg.vip.packages||[]).includes(p.id)} onChange={e=>setVip("packages",e.target.checked?[...(cfg.vip.packages||[]),p.id]:(cfg.vip.packages||[]).filter(x=>x!==p.id))}/>{p.name}</label>))}</div></div>
           <div><div style={lbl}>Members' money off add-ons (said on the page, taken off their final bill, never on the website)</div><select value={cfg.vip.addonPct||0} onChange={e=>setVip("addonPct",Number(e.target.value))} style={sel}><option value={0}>None</option>{[5,10,15,20,25].map(n=><option key={n} value={n}>{n}% off add-ons</option>)}</select></div>
           <div><div style={lbl}>Line under the choices (optional, $X is the money off)</div><input value={cfg.vip.note||""} onChange={e=>setVip("note",e.target.value)} placeholder="$X off every Full Detail, starting with your first. Cancel anytime." style={inp}/></div>
+          <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><button onClick={()=>setCfg(c=>bkVipFill(c))} style={small(true)}>Fill in the VIP details for me</button><span style={{fontSize:10.5,color:C.textMuted,lineHeight:1.5}}>Writes each subscription's "What's included", its prices by size (the regular price minus its money off) and the line under the choices. Check them, then press Save booking setup.</span></div>
           <div style={{fontSize:10.5,color:C.textMuted,lineHeight:1.6}}>The money off starts with their first visit. A VIP booking is charged that subscription package's own Price by size (fill those boxes in on each one above); a box left empty charges the package's price for that size minus the money off. Add-ons stay at their regular price.</div>
         </div>
         : <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.55,marginBottom:6}}>Tick "This is a subscription or membership" on your weekly, every 2 weeks and monthly packages above, and they become the "How often?" choices here.</div>}
