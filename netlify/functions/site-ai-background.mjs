@@ -32,6 +32,11 @@ const MAX_TURNS = 16, TURN_CHARS = 6000;
 const DEADLINE_MS = 14 * 60 * 1000;
 const MAX_OUT = 32000;
 const MAX_ROUNDS = 8;
+// 🔴 A REFUSED CHANGE IS FIXED, NOT REPORTED AS DONE (Bryson, 2026-12-31: the AI said his Book now buttons were changed while
+// the change had been thrown away). When a round has changes that were not applied, the model gets one more answer
+// (twice at most) with the reasons, to make them another way.
+const MAX_FIXES = 2;
+const FIX_NOTE = "Some of your changes were not applied, and the reasons are above. Make those changes now another way (for a refused stylesheet change, check every brace, or send a smaller edit_css). Do anything else left of his message too, and set more to false once all of it is done. In your reply, say plainly what is now done, and if something still can't be done, say so and why.";
 const CUT_NOTE = "Your last answer hit the size limit before it finished, so none of it was applied. Do the same work in smaller pieces: edit_page and edit_css for changes to part of a page or the stylesheet, at most one whole page per answer, and set more to true to carry on in the next answer.";
 // What the model is told after a round: what landed, what didn't, and the parts it changed as they are now (cleaned),
 // so a later edit_page or edit_css can quote them exactly.
@@ -42,7 +47,7 @@ export function roundReport(before, after, applied) {
   return [applied.done.length ? `Applied: ${applied.done.join("; ")}.` : "Nothing was applied.",
     applied.skipped.length ? `Not applied: ${applied.skipped.join("; ")}.` : "",
     ...pages.map((k) => `The ${k} page as it is now:\n${String(ap[k]).slice(0, 40000)}`),
-    cssChanged ? `The stylesheet as it is now:\n${String(css).slice(0, 40000)}` : ""].filter(Boolean).join("\n\n");
+    cssChanged ? `The stylesheet as it is now:\n${String(css).slice(0, 130000)}` : ""].filter(Boolean).join("\n\n");
 }
 const CACHE = { type: "ephemeral", ttl: "1h" };   // a build takes minutes, so the 5 minute cache would be gone by the next message
 
@@ -158,7 +163,7 @@ export async function askModel(ai, base, pictures, signal) {
 // so far): tested with a stand-in model in verify-site-ai-rounds.
 export async function runRounds({ ask, progress = async () => {}, base, convo, draft, layout, photos = [], videos = [], cl = null, t0 = Date.now(), deadline = DEADLINE_MS, maxRounds = MAX_ROUNDS }) {
   const done = [], skipped = [], replies = [];
-    let cur = draft, curLayout = layout, suggestions = [], changed = false, cuts = 0, stopped = "", msg = null;
+    let cur = draft, curLayout = layout, suggestions = [], changed = false, cuts = 0, stopped = "", msg = null, fixes = 0, fixing = false;
     const tally = { in: 0, cached: 0, written: 0, out: 0 };
     for (let round = 0; round < maxRounds; round++) {
       const left = deadline - (Date.now() - t0);
@@ -178,22 +183,27 @@ export async function runRounds({ ask, progress = async () => {}, base, convo, d
       const said = (msg.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
       if (!uses.length && !said) { if (done.length) break; throw new Error("The AI didn't answer. Try again."); }
       let more = false;
-      const results = [];
+      const results = [], roundDone = [], roundSkip = [];
       for (const use of (uses.length ? uses : [{ input: { reply: said, suggestions: [], changes: [] } }])) {
         const a = cleanAnswer(use.input);
         const before = cur;
         const applied = applySiteOps(cur, a.changes, { layout: curLayout, photos, videos, cl });
         if (a.changes.length) { cur = applied.draft; curLayout = applied.draft.layout.home; changed = true; }
-        done.push(...applied.done); skipped.push(...applied.skipped);
+        done.push(...applied.done); roundDone.push(...applied.done); roundSkip.push(...applied.skipped);
         if (a.reply && a.reply !== "Done.") replies.push(a.reply);
         if (a.suggestions.length) suggestions = a.suggestions;
         more = more || a.more;
         if (use.id) results.push({ type: "tool_result", tool_use_id: use.id, content: roundReport(before, cur, applied) });
       }
+      // A fix round redoes what was refused, so its own result is the truth: what it still couldn't do is reported, once.
+      if (fixing) skipped.length = 0;
+      skipped.push(...roundSkip);
       await progress(done);
-      if (!more || !uses.length || round === maxRounds - 1) { if (more) stopped = "rounds"; break; }
+      const fix = roundSkip.length > 0 && fixes < MAX_FIXES && uses.length > 0 && results.length > 0;
+      if ((!more && !fix) || !uses.length || round === maxRounds - 1) { if (more) stopped = "rounds"; break; }
+      fixing = fix; if (fix) fixes++;
       convo.push({ role: "assistant", content: msg.content });
-      convo.push({ role: "user", content: [...results, { type: "text", text: "Carry on with what's left of his message. Set more to false once all of it is done." }] });
+      convo.push({ role: "user", content: [...results, { type: "text", text: fix ? FIX_NOTE : "Carry on with what's left of his message. Set more to false once all of it is done." }] });
     }
   return { done, skipped, replies, suggestions, changed, cur, stopped, tally, msg };
 }

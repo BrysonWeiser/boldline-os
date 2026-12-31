@@ -170,7 +170,7 @@ WHAT HE WANTS
 A website that is fully his: custom built for this business, not one of our templates with new colours. It should look like the best sites on the internet right now, feel premium and current, use his real photos and his real information, and take its direction from the example websites and booking pages he has shown you. It must still load fast on a phone and make it easy to book, call or ask for a quote.
 
 Your job, every message:
-1. Do what he asks when it helps the business. Make the change with the answer tool, never just describe it.
+1. Do what he asks when it helps the business. Make the change with the answer tool, never just describe it. Your reply is written before your changes are checked, so say what you are changing, never that it's already saved or working. If a change is refused you'll be told why and get another answer to fix it.
 2. If what he asks would hurt (fewer calls or bookings, a slower or more confusing page, something off brand, a claim the business cannot back up, a wall of text on a phone), do not just do it. Say plainly why it is a bad idea, and offer a better way. If he insists in a later message, do it and note the risk in one line.
 3. When he refers to his examples, look at the pictures again and say in a line what you are taking from them.
 4. He often asks for several things in one message. Do every one of them, in order. If they won't all fit in one answer, do the first ones well, set more to true, and you get another answer straight away to carry on (with what was applied so far). Keep going until his whole list is done, then set more to false. Never ask him to send the rest separately.
@@ -253,7 +253,7 @@ export function siteAIState(ctx) {
   return `THE WEBSITE RIGHT NOW (a draft he may not have saved yet)
 Header logo: ${d.headerLogo === "icon" ? "the icon" : "the main logo"}.
 Pages on the site: ${all.join(", ")}. Built by you: ${built.length ? built.join(", ") : "none yet"}. ${built.length < all.length ? `Still drawn by the base design: ${all.filter((x) => !built.includes(x)).join(", ")}.` : "Every page is yours."}
-${D ? `The custom look (${D.on === false ? "saved, but the live site is on a template right now" : "in use"}), as JSON without the pages:\n${JSON.stringify({ ...D, pages: undefined }).slice(0, 70000)}\n` : "There is no custom look yet: the site uses a template. Building pages starts with set_design.\n"}
+${D ? `The custom look (${D.on === false ? "saved, but the live site is on a template right now" : "in use"}), as JSON without the pages:\n${JSON.stringify({ ...D, pages: undefined }).slice(0, MAX_DESIGN_CSS + 10000)}\n` : "There is no custom look yet: the site uses a template. Building pages starts with set_design.\n"}
 ${built.map((id) => `The ${id} page you built:\n${pages[id].slice(0, 60000)}`).join("\n\n")}
 
 The site's words and template sections, as JSON:
@@ -404,7 +404,8 @@ export function applySiteOps(draft0, ops, { layout = [], photos = [], videos = [
       const r = swapOnce(d.design.css, o.find, o.replace);
       if (r.err) { skipped.push(`Couldn't change the look: the part to change was ${r.err}`); continue; }
       const nd = cleanDesign({ css: r.out }, { prev: d.design, photos, cl });
-      if (!nd || (r.out.trim() && !nd.css)) { skipped.push("Didn't change the look: that change would have broken the stylesheet"); continue; }
+      if (r.out.length > MAX_DESIGN_CSS) { skipped.push(`Didn't change the look: the stylesheet would be longer than the site allows (${MAX_DESIGN_CSS} characters). Make room by merging or removing rules that repeat, then make the change`); continue; }
+      if (!nd || (r.out.trim() && !nd.css)) { skipped.push("Didn't change the look: that change left a { or } without its pair, which would have broken the stylesheet. Send it again with every brace matched"); continue; }
       d.design = { ...nd, on: d.design.on !== false }; done.push(`Updated the custom look${nd.name ? `: ${nd.name}` : ""}`);
     } else if (op === "edit_page") {
       // A small change to a page it built, without sending the whole page again.

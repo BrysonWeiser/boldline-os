@@ -20,7 +20,10 @@ export const DESIGN_FONTS = ["Inter", "Manrope", "DM Sans", "Outfit", "Sora", "S
   "Bricolage Grotesque", "Plus Jakarta Sans", "Instrument Sans", "Instrument Serif", "Playfair Display", "Cormorant Garamond",
   "DM Serif Display", "Bodoni Moda", "Libre Caslon Text", "Lora", "Oswald", "Bebas Neue", "Anton", "Barlow", "Barlow Condensed",
   "Montserrat", "Poppins", "Work Sans", "IBM Plex Sans", "Archivo Black", "Big Shoulders Display", "Figtree", "Onest"];
-export const MAX_DESIGN_CSS = 60000;
+// 🔴 2026-12-31: Covet's stylesheet (a whole custom site plus the booking steps) outgrew 60,000 characters, so every small
+// change after that was cut off mid rule, its braces no longer matched, and the change was thrown away while the AI's reply
+// said it was done. Room raised; an edit past it is now refused with the real reason (site-ai.mjs edit_css).
+export const MAX_DESIGN_CSS = 120000;
 
 const hex = (v) => { const t = String(v || "").trim(); const m = t.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i); if (!m) return "";
   const h = m[1].length === 3 ? m[1].split("").map((c) => c + c).join("") : m[1]; return "#" + h.toUpperCase(); };
