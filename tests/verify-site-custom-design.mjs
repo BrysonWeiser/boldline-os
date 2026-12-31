@@ -74,7 +74,7 @@ const good = { name: "Midnight Garage", base: "editorial", colors: { bg: "#0e2a2
   const st = D.designStructure(R.renderSite(cl, "home", { base: "https://covet.example" }));
   ok("the structure it sees is tags and classes, without styles, scripts or addresses", st.length > 500 && st.length <= 18000 && /class="hd"/.test(st) && !/<style|<script|href=/.test(st));
   ok("🔴 the background job hands it the structures and the draft's design, and applies the changes with the client", /const home = renderSite\(dcl, "home", view\)/.test(BG) && /designStructure\(mainOf\(renderSite\(dcl, "book", view\)\)/.test(BG)
-    && /design: d0\.design \|\| cl\.website\.design/.test(BG) && /applySiteOps\(draft, a\.changes, \{ layout, photos, videos, cl \}\)/.test(BG));
+    && /design: d0\.design \|\| cl\.website\.design/.test(BG) && /applySiteOps\(cur, a\.changes, \{ layout: curLayout, photos, videos, cl \}\)/.test(BG) && /let cur = draft, curLayout = layout/.test(BG));
 }
 
 // ── The OS ───────────────────────────────────────────────────────────────────

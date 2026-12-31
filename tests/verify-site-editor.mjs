@@ -129,7 +129,7 @@ ok("an added section with no place goes just before the closing call to action",
   ok("it answers with the change menu", /tools: \[SITE_AI_TOOL\]/.test(F));
   // 🔴 The model refuses a forced tool with an error, so a forced tool made every message fail (2026-12-29).
   ok("🔴 the tool is never forced (the model refuses that), and a plain text answer is still shown", /tool_choice: \{ type: "auto" \}/.test(F) && !/tool_choice: \{ type: "tool"/.test(F)
-    && /cleanAnswer\(use \? use\.input : \{ reply: said, suggestions: \[\], changes: \[\] \}\)/.test(F));
+    && /uses\.length \? uses : \[\{ input: \{ reply: said, suggestions: \[\], changes: \[\] \} \}\]/.test(F) && /const a = cleanAnswer\(use\.input\)/.test(F));
   ok("a safety decline is retried on another model, and a refused request steps down (plain, the Opus before, no pictures)", /fallbacks: "default"/.test(F) && /if \(!\(e && \[400, 404, 413\]\.includes\(e\.status\)\)\) throw e;/.test(F)
     && /model: SITE_AI_FALLBACK_MODEL/.test(F) && /noPics\(/.test(F));
   ok("the words it writes follow the house rules, links are left alone", /humanizeDeep\(applied\.draft\.content\)/.test(F) && /NO_DASH_RULE/.test(F));
