@@ -422,9 +422,6 @@ ${theme === "aurora" ? ".eyebrow{border:1px solid var(--line);border-radius:999p
 .eyebrow i{width:6px;height:6px;border-radius:50%;background:var(--ac3)}
 .btn{position:relative;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;min-height:52px;padding:0 28px;border-radius:999px;background:var(--ac);color:var(--on);font-weight:600;font-size:15px;border:0;cursor:pointer;transition:transform .5s var(--ease),box-shadow .5s var(--ease),background .3s,filter .5s var(--ease);will-change:transform;isolation:isolate;overflow:hidden}
 .btn:hover{box-shadow:0 14px 40px -14px var(--ac)}
-/* 🔴 A HIGH END BUTTON (Bryson, 2026-12-31: "when i hover over a book now button i dont want the words to flip up i want the
-   button to have a more highend feel"). The words never move. On hover the button rises a touch, its glow deepens and
-   softens, and one slow band of light passes across it behind the words. A tap presses it in. */
 .btn:not(.ghost)::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.28) 50%,transparent 70%);transform:translateX(-120%);transition:transform 0s}
 @media (hover:hover){.btn:hover{transform:translateY(-2px);box-shadow:0 18px 44px -16px var(--ac),0 2px 10px -4px rgba(0,0,0,.25);filter:saturate(1.08)}
   .btn:not(.ghost):hover::before{transform:translateX(120%);transition:transform 1.1s cubic-bezier(.22,.61,.36,1)}
@@ -434,7 +431,6 @@ ${theme === "aurora" ? ".eyebrow{border:1px solid var(--line);border-radius:999p
 .btn.ghost:hover{border-color:var(--ink);box-shadow:none}
 .bt{position:relative;display:inline-block;overflow:hidden;line-height:1.3;vertical-align:middle}
 .bt>span{position:relative;display:inline-block;transition:transform .55s var(--ease)}
-/* The words stay still on hover (no rolling copy). */
 ${theme === "editorial" ? ".btn{border-radius:2px;letter-spacing:.02em}" : ""}
 /* header */
 .hd{position:fixed;inset:0 0 auto;z-index:50;transition:transform .5s var(--ease),background .4s,backdrop-filter .4s}
@@ -1124,7 +1120,9 @@ const ctaBtn = (C, base, cls = "btn") => {
   if (I.how === "book") return linkTo(base, "book", bt(I.label), cls);
   return linkTo(base, "contact", bt(C.cta.button), cls);
 };
-// Button text in its own span (the words stay still on hover since 2026-12-31; see the high end button rule).
+// Button text in its own span. 🔴 A HIGH END BUTTON (Bryson, 2026-12-31: "when i hover over a book now button i dont want
+// the words to flip up i want the button to have a more highend feel"): the words never move. On hover the button rises a
+// touch, its glow deepens, and one slow band of light (.btn::before) passes across it behind the words; a tap presses it in.
 const bt = (t) => `<span class="bt"><span data-t="${esc(t)}">${esc(t)}</span></span>`;
 const pathOf = (id) => { const p = pageById(id); if (p) return p.path; if (id === "blog") return "blog"; if (id === "book") return "book"; if (/^x-[a-z0-9-]+$/.test(String(id))) return String(id).slice(2); return ""; };
 const href = (base, id) => { const path = pathOf(id); return `${base}/${path ? path + "/" : ""}`; };
