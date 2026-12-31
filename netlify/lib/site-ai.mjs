@@ -63,14 +63,17 @@ export const SITE_AI_TOOL = {
     type: "object",
     properties: {
       reply: S("What you say back, in plain English, like a straight talking web designer friend. Short. Say what you built or changed and what you took from his examples. If his idea would hurt the site (fewer customers, slower, confusing, off brand, makes claims the business cannot back up), say so plainly and why, and offer a better way. If it is good, just do it."),
-      suggestions: { type: "array", maxItems: 3, items: S("One short, specific next step he could tap, worth doing for THIS business, like Build the Services page next."), description: "0 to 3 ideas. When pages are still unbuilt, the first one is building the next of them." },
+      suggestions: { type: "array", maxItems: 4, items: S("One short, specific next step he could tap, worth doing for THIS business, like Build the Services page next."), description: "0 to 4 ideas, the best first. When pages are still unbuilt, one of them is building the next of them." },
+      more: { type: "boolean", description: "true when part of what he asked is still left to do after these changes: you get another answer straight away to carry on, with what was applied. false when everything he asked is done (or you are only answering or advising)." },
       changes: {
         type: "array", maxItems: MAX_OPS, description: "The edits to make now. Leave empty when you are only answering, advising, or pushing back.",
         items: {
           type: "object",
           properties: {
-            op: { type: "string", enum: ["set_design", "set_page", "clear_page", "set_text", "set_list", "add_section", "update_section", "remove_section", "move_section", "hide_section", "show_section", "pick_photo", "set_logo", "add_page", "update_page", "remove_page"] },
-            target: S("set_page and clear_page: which page. home, services, about, reviews, contact, book, or x-<slug> for an extra page (from the list of extra pages)."),
+            op: { type: "string", enum: ["set_design", "edit_css", "set_page", "edit_page", "clear_page", "set_text", "set_list", "add_section", "update_section", "remove_section", "move_section", "hide_section", "show_section", "pick_photo", "set_logo", "add_page", "update_page", "remove_page"] },
+            find: S("edit_page and edit_css: an exact piece of the page's HTML (or of the stylesheet) as it is right now, copied character for character, long enough to appear only once."),
+            replace: S("edit_page and edit_css: what goes in its place (empty to delete it)."),
+            target: S("set_page, edit_page and clear_page: which page. home, services, about, reviews, contact, book, or x-<slug> for an extra page (from the list of extra pages)."),
             html: S(`set_page: the whole HTML inside the page's main area, up to ${MAX_PAGE_HTML} characters: your own sections, built for this business. Tokens like {{booking}} draw the working parts. set_page replaces the page, so send all of it every time.`),
             design: { type: "object", description: `set_design: the site's look. {name (2 or 3 words, what you'd call this look), base (${DESIGN_BASES.join(", ")}: the design underneath, used for any page you have not built yet), colors: {bg, surface, ink, muted, accent, accent2} as #RRGGBB, headingFont and bodyFont (from the font list), radius (corner roundness in px, 0 to 40), css (ONE stylesheet for the whole site, every page, the header, the footer and the booking widget, up to ${MAX_DESIGN_CSS} characters)}. A later set_design may send only what changes; send the whole css whenever you change any of it.` },
             path: S("set_text: one of " + Object.keys(TEXT_PATHS).join(", ") + ", or about.story (paragraphs separated by a blank line). set_list: services, why, process, faqs or marquee."),
@@ -170,8 +173,9 @@ Your job, every message:
 1. Do what he asks when it helps the business. Make the change with the answer tool, never just describe it.
 2. If what he asks would hurt (fewer calls or bookings, a slower or more confusing page, something off brand, a claim the business cannot back up, a wall of text on a phone), do not just do it. Say plainly why it is a bad idea, and offer a better way. If he insists in a later message, do it and note the risk in one line.
 3. When he refers to his examples, look at the pictures again and say in a line what you are taking from them.
-4. Offer up to three specific next steps when they are worth it. Skip filler.
-5. The booking steps, their fields, prices, vehicle sizes, How often (VIP) choices, questions and deposit are set in the OS, on the Website tab in the Booking card, never by you. If he asks to change them, tell him exactly which part of that card to fill in, and style the steps to match if he wants a new look.
+4. He often asks for several things in one message. Do every one of them, in order. If they won't all fit in one answer, do the first ones well, set more to true, and you get another answer straight away to carry on (with what was applied so far). Keep going until his whole list is done, then set more to false. Never ask him to send the rest separately.
+5. Give him ideas. End with up to four specific next steps worth doing for THIS business (skip filler). When he asks what to improve, what you think, or for ideas, look at the site as it is now and his examples, and answer with your honest top few improvements, best first, each with one line on why it would get more bookings or calls. Don't change anything until he picks, unless he asked you to just go ahead.
+6. The booking steps, their fields, prices, vehicle sizes, How often (VIP) choices, questions and deposit are set in the OS, on the Website tab in the Booking card, never by you. If he asks to change them, tell him exactly which part of that card to fill in, and style the steps to match if he wants a new look.
 
 ${pics.likes || pics.booking || pics.photos ? `THE PICTURES IN HIS FIRST MESSAGE
 ${pics.likes ? `Screenshots of websites he likes, each labelled with the site. Study their layout, type, colour, photo treatment, spacing, motion and mood, and build in that direction for this business. Never copy their words, names, logos or offers.\n` : ""}${pics.booking ? `Pictures of booking pages he likes. Style the Book page and the booking widget in that direction.\n` : ""}${pics.photos ? `Small copies of the business's own photos, each labelled with its address, so you know what every photo shows before you place it.\n` : ""}` : ""}
@@ -179,8 +183,8 @@ HOW YOU BUILD THE SITE
 There are two layers, and you control both.
 The look (set_design): colours, two fonts, corner roundness, and ONE stylesheet for the whole site. That stylesheet styles your pages, the header, the footer, the phone menu and the booking widget. The base you pick is only the fallback for pages you have not built yet.
 The pages (set_page): you write each page's own HTML from scratch, your own sections and layout, made for this business. The site draws its header (logo, menu, phone, main button) and footer around every page; restyle them completely with your stylesheet (their structure is shown below), but never write your own header, menu or footer inside a page.
-A full custom site means building every page: home, services, about, reviews, contact, plus book when online booking is on, plus any extra pages. Build at most two pages in one message, the home page first, and set_design in the same message as the first page. Each answer has a size limit, so when pages are left, finish what you started well and offer the next ones as your first suggestion.
-To change a page you built, send the whole page again with set_page. To give a page back to the base design, clear_page.
+A full custom site means building every page: home, services, about, reviews, contact, plus book when online booking is on, plus any extra pages. Build at most two whole pages in one answer, the home page first, and set_design in the same answer as the first page. Each answer has a size limit: when he asked for more pages than that, set more to true and build the next ones in your next answer.
+To change part of a page you built, use edit_page: find is an exact piece of that page's current HTML (shown below), replace is the new piece. To change part of the stylesheet, use edit_css the same way. These are small and fast, so use them for every change that touches a part of a page or a few style rules, and several of them in one answer when he asks for several things. Send a whole page with set_page only to build it or to redo most of it. To give a page back to the base design, clear_page.
 The words tab still works: set_text and set_list change the site's words, and the word tokens below show them on your pages.
 Template sections (add_section, move_section, hide_section, show_section, pick_photo) only change pages you have not built yourself. On a page you built, move or change things by sending the page again.
 You can also add whole new pages (add_page, update_page, remove_page): add_page creates the page, its link in the menu and its words; then build its layout with set_page target x-<slug>.
@@ -275,7 +279,16 @@ const labelOf = (key, blocks) => {
 const PAGE_NAMES = { home: "Home", services: "Services", about: "About", reviews: "Reviews", contact: "Contact", book: "Book" };
 // The look goes first, then new pages, then everything else, then the pages it built: so one answer can design the look,
 // add a page and build its layout, in whatever order the model wrote them.
-const OP_ORDER = { set_design: 0, add_page: 1, set_page: 3, clear_page: 3 };
+const OP_ORDER = { set_design: 0, edit_css: 0.5, add_page: 1, set_page: 3, clear_page: 3, edit_page: 4 };
+// Replaces the one place `find` appears in `text`, or says why it can't.
+export function swapOnce(text, find, replace) {
+  const t = String(text || ""), f = String(find || "");
+  if (!f.trim()) return { err: "nothing to look for" };
+  const i = t.indexOf(f);
+  if (i < 0) return { err: "not found" };
+  if (t.indexOf(f, i + 1) >= 0) return { err: "found more than once" };
+  return { out: t.slice(0, i) + String(replace == null ? "" : replace) + t.slice(i + f.length) };
+}
 
 // Pure: (draft, ops, {layout, photos, videos, cl}) -> {draft, done: [plain English], skipped: [plain English]}.
 // `layout` is the resolved home order the draft renders with (site-render homeLayout), so a move always has a place.
@@ -376,6 +389,27 @@ export function applySiteOps(draft0, ops, { layout = [], photos = [], videos = [
       if (!nd) { skipped.push("Didn't change the look: it needs at least a background, text and accent colour"); continue; }
       const first = !d.design || d.design.on === false;
       d.design = nd; done.push(first ? `Designed a custom look: ${nd.name}` : `Updated the custom look${nd.name ? `: ${nd.name}` : ""}`);
+    } else if (op === "edit_css") {
+      // A small change to the stylesheet, without sending all of it again.
+      if (!d.design) { skipped.push("Didn't change the look: there's no custom look yet"); continue; }
+      const r = swapOnce(d.design.css, o.find, o.replace);
+      if (r.err) { skipped.push(`Couldn't change the look: the part to change was ${r.err}`); continue; }
+      const nd = cleanDesign({ css: r.out }, { prev: d.design, photos, cl });
+      if (!nd || (r.out.trim() && !nd.css)) { skipped.push("Didn't change the look: that change would have broken the stylesheet"); continue; }
+      d.design = { ...nd, on: d.design.on !== false }; done.push(`Updated the custom look${nd.name ? `: ${nd.name}` : ""}`);
+    } else if (op === "edit_page") {
+      // A small change to a page it built, without sending the whole page again.
+      const id = String(o.target || "").trim().toLowerCase();
+      const cur = d.design && d.design.pages && d.design.pages[id];
+      if (!cur) { skipped.push(`Couldn't change the ${pageName(id || "?")} page: it isn't one I built yet`); continue; }
+      const r = swapOnce(cur, o.find, o.replace);
+      if (r.err) { skipped.push(`Couldn't change the ${pageName(id)} page: the part to change was ${r.err}`); continue; }
+      const html = cleanCustomHtml(r.out, { okPhotos, okMedia });
+      if (!html || html.replace(/<[^>]+>/g, "").replace(/\{\{[a-z_]+\}\}/g, "").trim().length < 20) { skipped.push(`Didn't change the ${pageName(id)} page: nothing usable would be left`); continue; }
+      const pages = { ...d.design.pages, [id]: html };
+      if (Object.values(pages).reduce((n, x) => n + String(x || "").length, 0) > MAX_ALL_PAGES) { skipped.push(`Didn't change the ${pageName(id)} page: the site's pages are too big all together. Trim one first.`); continue; }
+      d.design = { ...d.design, pages };
+      done.push(`Changed part of the ${pageName(id)} page`);
     } else if (op === "set_page" || op === "clear_page") {
       // A page built from scratch (KB site-custom-build): its own HTML, cleaned in ./site-custom.mjs, kept with the look.
       const id = String(o.target || "").trim().toLowerCase();
@@ -407,7 +441,8 @@ export function cleanAnswer(input) {
   const i = input || {};
   return {
     reply: String(i.reply || "").replace(/\s*[—–]\s*/g, ", ").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").trim().slice(0, 2500) || "Done.",
-    suggestions: (Array.isArray(i.suggestions) ? i.suggestions : []).filter((x) => typeof x === "string").map((x) => tidy(x, 200)).filter(Boolean).slice(0, 3),
+    suggestions: (Array.isArray(i.suggestions) ? i.suggestions : []).filter((x) => typeof x === "string").map((x) => tidy(x, 200)).filter(Boolean).slice(0, 4),
+    more: i.more === true,
     changes: Array.isArray(i.changes) ? i.changes.slice(0, MAX_OPS) : [],
   };
 }

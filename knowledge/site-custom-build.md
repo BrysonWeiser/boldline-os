@@ -96,3 +96,29 @@ verified: 2026-12-29
 - The AI's own CSS is not driven through verify-landing-fades / verify-any-count; the prompt states those rules and the
   guard catches side scroll and boxed logos. Look at a new build on a phone before publishing.
 - Videos of booking examples are not sent (only their pictures); liked-site videos go as frames.
+
+**2026-12-31, MULTIPLE TASKS + IDEAS (Bryson, with a screenshot: one small ask, "one before/after at a time with a picker
+so the full image shows", came back "That was too much to build in one answer"; "the website ai needs to be able to handle
+multiple tasks and giving suggestions for the website").** Cause: every change meant re-sending a whole page and/or the
+whole stylesheet, plus high-effort thinking, all inside one 32000-token answer, and an answer that hit the limit threw
+everything away. Fixed:
+- **Small edits:** `edit_page` {target, find, replace} and `edit_css` {find, replace}. `find` must appear exactly once
+  (`swapOnce`); the result is cleaned exactly like set_page / set_design (`cleanCustomHtml`, `cleanDesign`), a broken
+  stylesheet is refused. OP_ORDER runs edit_css after set_design and edit_page after set_page, so one answer can build a
+  page and then tweak it.
+- **Rounds (`runRounds` in site-ai-background, exported so it is tested with a stand-in model):** the answer tool has
+  `more`; while more is true (up to 8 rounds, stopping with 2.5 min to spare before the 14 min deadline) each answer's
+  changes are applied, the model gets a tool_result saying what landed and showing each changed page / the stylesheet AS
+  CLEANED (so its next find quotes it exactly), and it carries on. Append-only: assistant content (thinking included) goes
+  back unchanged; the only edit is a note added to the LAST user message after a cut off answer.
+- **Cut off by the size limit:** that answer is dropped whole, the model is asked to redo it in smaller pieces; two cuts in
+  a row stop. Anything earlier rounds did is KEPT, and the reply ends "I got through part of what you asked and kept all of
+  it. Tap Carry on and I'll do the rest." with a Carry on button. Same for running out of time or an error mid-list.
+- **Progress:** each round writes `siteAiJob.progress` (done list); the OS chat shows the ticks plus "Working through the
+  rest..." while it runs.
+- **Ideas:** prompt rules 4 and 5: do every ask in his message in order, never ask him to send the rest separately; up to 4
+  next-step suggestions; when he asks what to improve, answer with an honest top few, best first, each with why, and change
+  nothing until he picks.
+- verify-site-ai-rounds (32 checks).
+- Also seen in that screenshot: "The AI account is out of credits" is the Anthropic API billing balance running out (the
+  OS's AI features all stop until credits are added in the Anthropic console, Billing). Not a code problem.

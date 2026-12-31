@@ -31,6 +31,19 @@ const MAX_TURNS = 16, TURN_CHARS = 6000;
 // Netlify stops a background function at 15 minutes; the answer (or the error) must be written before that.
 const DEADLINE_MS = 14 * 60 * 1000;
 const MAX_OUT = 32000;
+const MAX_ROUNDS = 8;
+const CUT_NOTE = "Your last answer hit the size limit before it finished, so none of it was applied. Do the same work in smaller pieces: edit_page and edit_css for changes to part of a page or the stylesheet, at most one whole page per answer, and set more to true to carry on in the next answer.";
+// What the model is told after a round: what landed, what didn't, and the parts it changed as they are now (cleaned),
+// so a later edit_page or edit_css can quote them exactly.
+export function roundReport(before, after, applied) {
+  const bp = ((before && before.design) || {}).pages || {}, ap = ((after && after.design) || {}).pages || {};
+  const pages = Object.keys(ap).filter((k) => ap[k] !== bp[k]);
+  const css = ((after && after.design) || {}).css, cssChanged = css != null && css !== (((before && before.design) || {}).css);
+  return [applied.done.length ? `Applied: ${applied.done.join("; ")}.` : "Nothing was applied.",
+    applied.skipped.length ? `Not applied: ${applied.skipped.join("; ")}.` : "",
+    ...pages.map((k) => `The ${k} page as it is now:\n${String(ap[k]).slice(0, 40000)}`),
+    cssChanged ? `The stylesheet as it is now:\n${String(css).slice(0, 40000)}` : ""].filter(Boolean).join("\n\n");
+}
 const CACHE = { type: "ephemeral", ttl: "1h" };   // a build takes minutes, so the 5 minute cache would be gone by the next message
 
 const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
@@ -141,6 +154,50 @@ export async function askModel(ai, base, pictures, signal) {
   throw last;
 }
 
+// The rounds (see the note in the handler). Pure apart from `ask` (one model answer) and `progress` (stores what is done
+// so far): tested with a stand-in model in verify-site-ai-rounds.
+export async function runRounds({ ask, progress = async () => {}, base, convo, draft, layout, photos = [], videos = [], cl = null, t0 = Date.now(), deadline = DEADLINE_MS, maxRounds = MAX_ROUNDS }) {
+  const done = [], skipped = [], replies = [];
+    let cur = draft, curLayout = layout, suggestions = [], changed = false, cuts = 0, stopped = "", msg = null;
+    const tally = { in: 0, cached: 0, written: 0, out: 0 };
+    for (let round = 0; round < maxRounds; round++) {
+      const left = deadline - (Date.now() - t0);
+      if (round > 0 && left < 150000) { stopped = "time"; break; }
+      try { msg = await ask({ ...base, messages: convo }, Math.max(60000, left)); }
+      catch (e) { if (round > 0 && done.length) { stopped = /abort|timed? ?out/i.test(String((e && e.message) || e)) ? "time" : "error"; break; } throw e; }
+      const u = msg.usage || {}; tally.in += u.input_tokens || 0; tally.cached += u.cache_read_input_tokens || 0; tally.written += u.cache_creation_input_tokens || 0; tally.out += u.output_tokens || 0;
+      if (msg.stop_reason === "refusal") { if (done.length) { stopped = "refusal"; break; } throw new Error("refusal"); }
+      if (msg.stop_reason === "max_tokens") {
+        if (++cuts >= 2) { stopped = "size"; break; }
+        const lastMsg = convo[convo.length - 1];
+        lastMsg.content = [...lastMsg.content, { type: "text", text: CUT_NOTE }];
+        continue;
+      }
+      cuts = 0;
+      const uses = (msg.content || []).filter((c) => c.type === "tool_use" && c.name === "answer");
+      const said = (msg.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
+      if (!uses.length && !said) { if (done.length) break; throw new Error("The AI didn't answer. Try again."); }
+      let more = false;
+      const results = [];
+      for (const use of (uses.length ? uses : [{ input: { reply: said, suggestions: [], changes: [] } }])) {
+        const a = cleanAnswer(use.input);
+        const before = cur;
+        const applied = applySiteOps(cur, a.changes, { layout: curLayout, photos, videos, cl });
+        if (a.changes.length) { cur = applied.draft; curLayout = applied.draft.layout.home; changed = true; }
+        done.push(...applied.done); skipped.push(...applied.skipped);
+        if (a.reply && a.reply !== "Done.") replies.push(a.reply);
+        if (a.suggestions.length) suggestions = a.suggestions;
+        more = more || a.more;
+        if (use.id) results.push({ type: "tool_result", tool_use_id: use.id, content: roundReport(before, cur, applied) });
+      }
+      await progress(done);
+      if (!more || !uses.length || round === maxRounds - 1) { if (more) stopped = "rounds"; break; }
+      convo.push({ role: "assistant", content: msg.content });
+      convo.push({ role: "user", content: [...results, { type: "text", text: "Carry on with what's left of his message. Set more to false once all of it is done." }] });
+    }
+  return { done, skipped, replies, suggestions, changed, cur, stopped, tally, msg };
+}
+
 export default async (req) => {
   const t0 = Date.now();
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
@@ -219,20 +276,26 @@ export default async (req) => {
       system: [{ type: "text", text: `${siteAISystem(cl, { photos, pageRule, pictures: pics })}\n\n${NO_DASH_RULE}`, cache_control: CACHE }],
       tools: [SITE_AI_TOOL], tool_choice: { type: "auto" }, messages };
     const ai = new Anthropic({ maxRetries: 1, timeout: DEADLINE_MS });
-    const msg = await askModel(ai, base, pics.blocks.length > 0, AbortSignal.timeout(Math.max(60000, DEADLINE_MS - (Date.now() - t0))));
-    if (msg.stop_reason === "refusal") throw new Error("refusal");
-    // 🔴 Cut off before it finished: a half-written page is worse than none, so nothing is changed.
-    if (msg.stop_reason === "max_tokens") {
+    // 🔴 ROUNDS (Bryson, 2026-12-31: "the website ai needs to be able to handle multiple tasks"). One answer has a size
+    // limit, so a message with several asks is worked through in rounds: each answer's changes are applied at once, it is
+    // told what landed (and the pages as they now are), and it carries on while it says there is more. An answer cut off
+    // by the size limit is thrown away whole (a half written page is worse than none) and it is asked to do the same in
+    // smaller pieces, KEEPING everything earlier rounds did. The round loop is append-only (thinking blocks are passed
+    // back unchanged), and the one message ever edited is the last one of his, after the last answer.
+    const R = await runRounds({ base, convo: messages, draft, layout, photos, videos, cl, t0,
+      ask: (req, ms) => askModel(ai, req, pics.blocks.length > 0, AbortSignal.timeout(ms)),
+      progress: (done) => writeJob(db, clientId, { id: jobId, status: "running", startedAt: new Date(t0).toISOString(), progress: done.slice(-12) }) });
+    const { done, skipped, replies, suggestions, changed, cur, stopped, tally, msg } = R;
+    if (!done.length && !replies.length) {
       await writeJob(db, clientId, { id: jobId, status: "done", finishedAt: new Date().toISOString(),
-        reply: "That was too much to build in one answer, so I didn't change anything. Ask me for one page at a time, starting with the home page.",
+        reply: stopped === "time" ? "That took too long, so I didn't change anything. Try asking for a smaller piece first." : "That was too big to build in one go, so I didn't change anything. Ask for one page at a time, or one change at a time.",
         suggestions: ["Design the look and build just the home page"], done: [], skipped: [], draft: null });
       return json({ ok: true }, 202);
     }
-    const use = (msg.content || []).find((c) => c.type === "tool_use" && c.name === "answer");
-    const said = (msg.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
-    if (!use && !said) throw new Error("The AI didn't answer. Try again.");
-    const a = cleanAnswer(use ? use.input : { reply: said, suggestions: [], changes: [] });
-    const applied = applySiteOps(draft, a.changes, { layout, photos, videos, cl });
+    const tail = stopped && stopped !== "refusal" ? " I got through part of what you asked and kept all of it. Tap Carry on and I'll do the rest." : stopped === "refusal" ? " I stopped before one of the changes. Try putting that part another way." : "";
+    const a = { reply: `${replies.join("\n\n").slice(0, 4000) || (changed ? "Done." : "")}${tail}`.trim(),
+      suggestions: stopped && stopped !== "refusal" ? ["Carry on", ...suggestions].slice(0, 4) : suggestions };
+    const applied = { draft: cur };
     // The house writing rules on the words only, never on a link or photo address. (The pages it built were cleaned
     // word by word when they were applied.)
     applied.draft.content = humanizeDeep(applied.draft.content);
@@ -242,12 +305,11 @@ export default async (req) => {
       ...(b.people ? { people: b.people.map((x) => ({ ...x, name: humanize(x.name), role: humanize(x.role) })) } : {}) }));
     applied.draft.extraPages = applied.draft.extraPages.map((p) => ({ ...p, title: humanize(p.title), content: humanizeDeep(p.content) }));
     const over = !owned && applied.draft.extraPages.length > allow && applied.draft.extraPages.length > draft.extraPages.length;
-    if (over) applied.skipped.push(`Heads up: that's ${applied.draft.extraPages.length} extra pages and their agreement includes ${allow}. The extra one is a paid page${price ? ` (${"$" + price} each)` : ""}, so add it to their agreement before you save.`);
-    const u0 = msg.usage || {};
-    console.log("site-ai-background:", msg.model, "in", u0.input_tokens, "cached", u0.cache_read_input_tokens, "written", u0.cache_creation_input_tokens, "out", u0.output_tokens, "pictures", pics.blocks.filter((x) => x.type === "image").length, "secs", Math.round((Date.now() - t0) / 1000));
+    if (over) skipped.push(`Heads up: that's ${applied.draft.extraPages.length} extra pages and their agreement includes ${allow}. The extra one is a paid page${price ? ` (${"$" + price} each)` : ""}, so add it to their agreement before you save.`);
+    console.log("site-ai-background:", msg && msg.model, "in", tally.in, "cached", tally.cached, "written", tally.written, "out", tally.out, "done", done.length, "stopped", stopped || "-", "pictures", pics.blocks.filter((x) => x.type === "image").length, "secs", Math.round((Date.now() - t0) / 1000));
     await writeJob(db, clientId, { id: jobId, status: "done", finishedAt: new Date().toISOString(),
-      reply: humanize(a.reply), suggestions: a.suggestions.map((x) => humanize(x)), done: applied.done, skipped: applied.skipped,
-      draft: a.changes.length ? applied.draft : null });
+      reply: humanize(a.reply), suggestions: a.suggestions.map((x) => humanize(x)), done, skipped,
+      draft: changed ? applied.draft : null });
   } catch (e) {
     const m = String((e && e.message) || e);
     console.error("site-ai-background failed:", m);
