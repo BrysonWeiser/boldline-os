@@ -63,10 +63,15 @@ export function beforeAfterPairs(cl) {
     .slice(0, 6);
 }
 
+// A screen-sized copy from storage's resizer (the stored file is never changed, KB os-photo-weight). The slider used to
+// load the full camera file: a 12 to 48 megapixel photo redrawn on every drag is slow on a phone, and on one big file
+// Chrome left ghost lines behind the divider (Bryson, 2026-12-31: "its after i use the slider on that one image").
+const baCopy = (u) => { const s = String(u || ""), mark = "/storage/v1/object/public/", i = s.indexOf(mark);
+  return i < 0 || /\.(svg|gif)(\?|$)/i.test(s) ? s : s.slice(0, i) + "/storage/v1/render/image/public/" + s.slice(i + mark.length) + "?width=1600&height=1600&resize=contain&quality=80"; };
 export function beforeAfterHTML(pairs, { headClass = "", head = "Before and after", sub = "Drag the line to see the difference.", wrap = "wrap" } = {}) {
   if (!pairs.length) return "";
   return `<section class="sec ba-sec" id="before-after"><div class="${wrap}"><div class="ba-top"><h2 class="${headClass}">${esc(head)}</h2><p>${esc(sub)}</p></div>
-<div class="ba-grid${pairs.length === 1 ? " one" : ""}">${pairs.map((p, i) => `<figure class="ba-item"><div class="ba" style="--p:50%"><img src="${esc(p.after)}" alt="After${p.caption ? `: ${esc(p.caption)}` : ""}" loading="lazy" decoding="async"><div class="ba-b"><img src="${esc(p.before)}" alt="Before${p.caption ? `: ${esc(p.caption)}` : ""}" loading="lazy" decoding="async"></div><span class="ba-tag ba-l">Before</span><span class="ba-tag ba-r">After</span><i class="ba-h" aria-hidden="true"></i><input type="range" min="0" max="100" value="50" aria-label="Compare before and after${pairs.length > 1 ? `, photo ${i + 1}` : ""}"></div>${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ""}</figure>`).join("")}</div></div></section>`;
+<div class="ba-grid${pairs.length === 1 ? " one" : ""}">${pairs.map((p, i) => `<figure class="ba-item"><div class="ba" style="--p:50%"><img src="${esc(baCopy(p.after))}" alt="After${p.caption ? `: ${esc(p.caption)}` : ""}" loading="lazy" decoding="async"><div class="ba-b"><img src="${esc(baCopy(p.before))}" alt="Before${p.caption ? `: ${esc(p.caption)}` : ""}" loading="lazy" decoding="async"></div><span class="ba-tag ba-l">Before</span><span class="ba-tag ba-r">After</span><i class="ba-h" aria-hidden="true"></i><input type="range" min="0" max="100" value="50" aria-label="Compare before and after${pairs.length > 1 ? `, photo ${i + 1}` : ""}"></div>${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ""}</figure>`).join("")}</div></div></section>`;
 }
 
 // Colours come in through --ba-r (corners) and --ba-mute (caption); everything else is white on the photo.
@@ -74,10 +79,11 @@ export const BEFORE_AFTER_CSS = `.ba-top{display:flex;flex-wrap:wrap;align-items
 .ba-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
 @media (min-width:760px){.ba-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ba-grid.one{grid-template-columns:minmax(0,1fr);max-width:900px}}
 .ba-item{margin:0;min-width:0}.ba-item figcaption{margin-top:10px;font-size:15px;color:var(--ba-mute,#6B7280)}
-.ba{position:relative;aspect-ratio:4/3;overflow:hidden;border-radius:var(--ba-r,16px);background:#111;user-select:none;-webkit-user-select:none}
+.ba{position:relative;aspect-ratio:4/3;overflow:hidden;border-radius:var(--ba-r,16px);background:#111;user-select:none;-webkit-user-select:none;container-type:inline-size;isolation:isolate}
 .ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;max-width:none}
 .ba-b{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--p)) 0 0)}
 .ba-h{position:absolute;top:0;bottom:0;left:var(--p);width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 12px rgba(0,0,0,.35);pointer-events:none}
+@supports (width:1cqw){.ba .ba-h{left:0!important;transform:translate3d(calc(var(--n,50) * 1cqw),0,0);will-change:transform}}
 .ba-h::after{content:"";position:absolute;top:50%;left:50%;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.3);
 background-image:linear-gradient(90deg,transparent 13px,#111 13px,#111 15px,transparent 15px,transparent 27px,#111 27px,#111 29px,transparent 29px)}
 .ba-tag{position:absolute;top:12px;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;pointer-events:none}
@@ -85,4 +91,4 @@ background-image:linear-gradient(90deg,transparent 13px,#111 13px,#111 15px,tran
 .ba input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;-webkit-appearance:none;appearance:none;touch-action:pan-y}
 .ba:focus-within .ba-h{box-shadow:0 0 0 2px rgba(255,255,255,.6),0 0 12px rgba(0,0,0,.35)}`;
 
-export const BEFORE_AFTER_JS = `(function(){[].forEach.call(document.querySelectorAll('.ba input'),function(r){var f=function(){r.parentNode.style.setProperty('--p',r.value+'%');};r.addEventListener('input',f);f();});})();`;
+export const BEFORE_AFTER_JS = `(function(){[].forEach.call(document.querySelectorAll('.ba input'),function(r){var f=function(){r.parentNode.style.setProperty('--p',r.value+'%');r.parentNode.style.setProperty('--n',r.value);};r.addEventListener('input',f);f();});})();`;
