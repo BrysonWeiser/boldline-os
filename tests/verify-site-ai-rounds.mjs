@@ -103,6 +103,14 @@ console.log("\n3. What it is told, and what he sees");
   ok("🔴 it does every ask in a message, and carries on instead of asking him to send the rest", /Do every one of them, in order/.test(sys) && /set more to true, and you get another answer straight away/.test(sys) && /Never ask him to send the rest separately/.test(sys));
   ok("🔴 when he asks for ideas it gives its honest top few, best first, each with why, and waits for him to pick", /answer with your honest top few improvements, best first/.test(sys) && /Don't change anything until he picks/.test(sys));
   ok("it is told to use the small edits for small changes", /use edit_page: find is an exact piece/.test(sys) && /use edit_css the same way/.test(sys));
+  {
+    const SYS = A.siteAISystem({ name: "Covet Detailing", niche: "auto detailing" }, { photos: [] });
+    ok("🔴 it thinks for itself: a vague message is a brief, it says how it read it, builds its best version instead of asking, has opinions and pitches bold ideas",
+      /THINKING FOR YOURSELF/.test(SYS) && /A short or vague message is a brief, not a gap to ask about/.test(SYS) && /Open your reply with one line saying how you read it/.test(SYS)
+      && /Don't answer a vague message with questions/.test(SYS) && /Have opinions\./.test(SYS) && /Bring ideas he wouldn't think of/.test(SYS) && /at least one bigger, bolder move/.test(SYS));
+    ok("its new instructions carry no long dashes (a model mirrors the style it is given)", !/[\u2013\u2014]/.test(SYS.slice(SYS.indexOf("THINKING FOR YOURSELF"), SYS.indexOf("HOW YOU BUILD THE SITE"))));
+    ok("its ideas always include one fresh idea of its own", /at least one fresh idea of your own/.test(JSON.stringify(A.SITE_AI_TOOL)));
+  }
   ok("the answer tool has more, edit_page, edit_css, find and replace, and up to four ideas", /"more":\{"type":"boolean"/.test(T) && /"edit_page"/.test(T) && /"edit_css"/.test(T) && /"find":/.test(T) && /"replace":/.test(T) && A.SITE_AI_TOOL.input_schema.properties.suggestions.maxItems === 4);
   ok("no dashes in what it is told", !/[—–]/.test(sys + T));
   ok("cleanAnswer keeps four ideas and the carry on flag", A.cleanAnswer({ reply: "x", suggestions: ["a", "b", "c", "d", "e"], more: true }).suggestions.length === 4 && A.cleanAnswer({ more: true }).more === true && A.cleanAnswer({}).more === false);

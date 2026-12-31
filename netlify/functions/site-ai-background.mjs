@@ -272,7 +272,7 @@ export default async (req) => {
     messages[0].content = [...pics.blocks, ...messages[0].content];
     // 🔴 NO FORCED TOOL. These models refuse a forced tool_choice with an error (KB website-builder), which once made every
     // message here fail. It is asked to answer with the tool (auto); a plain text answer is still shown, with no changes.
-    const base = { model: SITE_AI_MODEL, max_tokens: MAX_OUT, thinking: { type: "adaptive" }, output_config: { effort: "high" },
+    const base = { model: SITE_AI_MODEL, max_tokens: MAX_OUT, thinking: { type: "adaptive" }, output_config: { effort: "xhigh" },
       system: [{ type: "text", text: `${siteAISystem(cl, { photos, pageRule, pictures: pics })}\n\n${NO_DASH_RULE}`, cache_control: CACHE }],
       tools: [SITE_AI_TOOL], tool_choice: { type: "auto" }, messages };
     const ai = new Anthropic({ maxRetries: 1, timeout: DEADLINE_MS });

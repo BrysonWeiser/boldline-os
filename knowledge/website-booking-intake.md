@@ -310,3 +310,10 @@ starting with your first. Cancel anytime."; the separate "10% off add-ons ... fi
 already mentions add-ons. OS card note + dashboard setup text updated. Covet's numbers (for his VIP cards' boxes):
 Platinum 130/155/180/205/215, Gold 150/175/200/225/235, Silver 180/205/230/255/265 (Sedan, Small SUV, Truck, Large SUV,
 Van). Pinned in verify-booking-steps.
+
+**2026-12-31, "Fill in the VIP details for me" button** (Bryson: "can you update all of that for me so i dont have to do it
+manually"; this session can't write his saved data, so it's a button): in the How often? (VIP) part of the booking card.
+`bkVipFill(cfg)` in index.html: for each subscription package with a frequency and money off, writes "What's included"
+("A NAME every week, at $100 off every NAME, starting with your first visit. Members also get N% off add-ons and priority
+scheduling: ... Cancel anytime."), fills Price by size = main package's size price minus the money off, sets `every`/`off`,
+and sets the line under the choices. Only changes the draft; he presses Save booking setup. Pinned in verify-booking-steps.

@@ -100,6 +100,28 @@ const slotOf = (cl, pkg, add = "") => B.bookingDays(cl, pkg, NOW, add).find((d) 
     && ["bkvy", "bkvm", "bkvo", "bkvc"].every((id) => h.indexOf(`id="${id}"`) > h.indexOf('id="bkf"')) && !/id="bkv"[^]*?data-next[^]*?id="bkp"/.test(h.slice(0, h.indexOf('id="bkp"') + 9)));
   ok("VIP members are told the add-on discount comes off their final bill", /<p class="bk-pn" id="bkpa" hidden>VIP members: 10% off add-ons is taken off your final bill\.<\/p>/.test(h));
   {
+    // "Fill in the VIP details for me": the helpers are lifted out of the OS page and run on Covet's own card.
+    const H = src("../index.html"), a = H.indexOf("const bkVipOff ="), b = H.indexOf("\n}", H.indexOf("function bkVipFill(")) + 2;
+    const fill = new Function(H.slice(a, b) + "\nreturn bkVipFill;")();
+    const sz = [["s1","Sedan","$230"],["s2","Small SUV","$255"],["s3","Truck","$280"],["s4","Large SUV","$305"],["s5","Van","$315"]];
+    const cfg0 = { vehicle: { on: true, sizes: sz.map(([id, name]) => ({ id, name })) }, vip: { packages: ["full"], addonPct: 10, note: "old" },
+      packages: [{ id: "full", name: "Full Detail", price: "$230", prices: Object.fromEntries(sz.map(([id, , pr]) => [id, pr])), desc: "Inside and out" },
+        { id: "m1", name: "VIP Platinum", plan: true, every: "weekly", off: "$100", desc: "First visit full price" },
+        { id: "m2", name: "VIP Gold", plan: true, desc: "Every 2 weeks, $80 off" },
+        { id: "m3", name: "VIP Silver", plan: true, every: "monthly", off: "50", prices: { s1: "$999" } }] };
+    const f = fill(cfg0), pk = (id) => f.packages.find((x) => x.id === id), row = (id) => sz.map(([z]) => pk(id).prices[z]).join(",");
+    ok("🔴 Fill in the VIP details: each tier's prices by size are the Full Detail price minus its money off (his exact numbers)",
+      row("m1") === "$130,$155,$180,$205,$215" && row("m2") === "$150,$175,$200,$225,$235" && row("m3") === "$180,$205,$230,$255,$265", [row("m1"), row("m2"), row("m3")]);
+    ok("🔴 Fill in the VIP details: his What's included wording, per tier",
+      pk("m1").desc === "A Full Detail every week, at $100 off every Full Detail, starting with your first visit. Members also get 10% off add-ons and priority scheduling: your spot is held on a set schedule, and you get first pick of open times. Cancel anytime."
+      && /^A Full Detail every 2 weeks, at \$80 off every Full Detail, starting with your first visit\./.test(pk("m2").desc) && /^A Full Detail every month, at \$50 off every Full Detail/.test(pk("m3").desc), f.packages.map((x) => x.desc));
+    ok("Fill in the VIP details: the line under the choices, and nothing else touched",
+      f.vip.note === "$X off every Full Detail, starting with your first. 10% off add-ons and priority scheduling. Cancel anytime." && pk("full").desc === "Inside and out" && JSON.stringify(pk("full").prices) === JSON.stringify(cfg0.packages[0].prices), f.vip.note);
+    const fc = B.bookingConfig({ name: "Covet", intake: { how: "book" }, booking: { ...f, on: true, hours: cfg0.hours } }).vip;
+    ok("after filling, the tiers still read as weekly / every 2 weeks / monthly with $100 / $80 / $50 off", fc.options.map((o) => o.key + o.off).join() === "weekly$100,every-2-weeks$80,monthly$50", fc.options);
+    ok("no long dashes in what it writes", !/[\u2013\u2014]/.test(JSON.stringify(f)));
+  }
+  {
     const W2 = await import("../netlify/lib/booking-widget.mjs");
     const c2 = covet({ vip: { packages: ["full"], addonPct: 10, note: "$X off every Full Detail, starting with your first. 10% off add-ons and priority scheduling. Cancel anytime." } });
     const h2 = W2.bookingWidgetHTML(c2);
