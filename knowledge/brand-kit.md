@@ -198,3 +198,13 @@ divider with `left`, so each drag repainted a huge photo and Chrome left stale s
 `transform: translate3d(calc(var(--n) * 1cqw),0,0)` on its own layer (`.ba` is an inline-size container; JS sets --n
 next to --p; `left:var(--p)` stays as the fallback where container units don't exist). Applies to the website AND the
 landing page. verify-before-after-slider drives it at 390/768/1280/1600: divider on the clip edge at 0/23/50/77/100.
+
+**2026-12-31 (later still), the photos VANISHED after that fix (Bryson: "the images arent even showing up now").** Cause:
+storage refused the resized copies of his before/after photos (why is not visible from here; other site photos resize
+fine), and his AI page sizes each frame by its photo (img position relative, height auto), so with no photo every frame
+shrank to ~18px. Reproduced in verify-before-after-slider (render URLs answered 400 + that CSS -> frames 18px tall). Fixed:
+each slider img carries `data-raw` (the stored file) and BEFORE_AFTER_JS swaps to it on `error` (or if already broken), so
+a refused copy costs nothing. Also: the container-type / cqw divider was taken out (measured: it changed no layout, but it
+is not needed); the divider keeps its own layer with `transform:translateZ(0)` and still moves by `left`. 🔴 Lesson: any
+photo shown through storage's resizer on a page needs a fallback to the stored file, because a page whose layout is sized
+by the photo collapses when the copy fails.
