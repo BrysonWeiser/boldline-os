@@ -189,3 +189,12 @@ got that way is not visible from here: no storage access). Brand kit pairs now h
 (uploads through `osKeepPhoto` + `bkUpload(..., "before-after")`, swaps that one URL in place so the order and any AI-built
 picker that follows the order stay right; the old photo stays in the library) and each thumbnail opens the stored file full
 size in a new tab so a bad copy can be spotted. Pinned in verify-before-after-upload.
+
+**2026-12-31 (later), the real cause: the SLIDER, not the photo (Bryson: "the photo is fine its after i use the slider on
+that one image").** Dragging left ghost lines (old positions of the white divider) on the engine bay photo only. The slider
+loaded the FULL camera file for both halves (beforeAfterHTML used raw URLs, unlike every other site photo) and moved the
+divider with `left`, so each drag repainted a huge photo and Chrome left stale slivers behind. Fixed in brand-style.mjs:
+`baCopy` serves both halves through storage's resizer at 1600px (stored files untouched), and the divider moves by
+`transform: translate3d(calc(var(--n) * 1cqw),0,0)` on its own layer (`.ba` is an inline-size container; JS sets --n
+next to --p; `left:var(--p)` stays as the fallback where container units don't exist). Applies to the website AND the
+landing page. verify-before-after-slider drives it at 390/768/1280/1600: divider on the clip edge at 0/23/50/77/100.
