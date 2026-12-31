@@ -34,7 +34,7 @@ export function bookingWidgetHTML(cl, { btnClass = "btn", headClass = "bk-h" } =
   const plan = P.on ? `<div class="bk-plan" id="bkpl" data-for="${esc(P.packages.join(" "))}" hidden><h3 class="bk-g">${esc(P.title)}</h3><div class="bk-po">
 <label class="bk-o"><input type="radio" name="bkvip" value="" checked><span><b>${esc(P.once)}</b></span></label>${P.options.map((o) =>
     `<label class="bk-o"><input type="radio" name="bkvip" value="${esc(o.key)}" data-label="${esc(o.label)}" data-off="${esc(o.off)}"><span><b>${esc(o.label)}</b>${o.off || o.every ? `<i data-off="${esc(o.off)}" data-every="${esc(o.every || "")}">${esc([o.every, o.off ? `${o.off} off every visit` : ""].filter(Boolean).join(" · "))}</i>` : ""}</span></label>`).join("")}</div>
-<p class="bk-pn" id="bkpn" data-note="${esc(P.note)}" hidden></p>${P.addonPct ? `<p class="bk-pn" id="bkpa" hidden>VIP members: ${P.addonPct}% off add-ons is taken off your final bill.</p>` : ""}</div>` : "";
+<p class="bk-pn" id="bkpn" data-note="${esc(P.note)}" hidden></p>${P.addonPct && !/add.?ons?/i.test(P.note || "") ? `<p class="bk-pn" id="bkpa" hidden>VIP members: ${P.addonPct}% off add-ons is taken off your final bill.</p>` : ""}</div>` : "";
   const ad = (a) => [a.price, a.minutes ? `adds ${durLabel(a.minutes)}` : ""].filter(Boolean).join(" · ");
   const addon = (a) => `<label class="bk-a" data-for="${esc(a.only.join(" "))}"><input type="checkbox" value="${esc(a.id)}" data-name="${esc(a.name)}" data-min="${a.minutes}"${a.oneOf ? ` data-one="${esc(a.oneOf.toLowerCase())}"` : ""}><span><b>${esc(a.name)}</b>${ad(a) ? `<i>${esc(ad(a))}</i>` : ""}${a.desc ? `<em>${esc(a.desc)}</em>` : ""}</span></label>`;
   // Levels of one thing (stain removal light, heavy) sit together under their name: pick one.
@@ -170,7 +170,7 @@ function bplan(){var pl=d.getElementById('bkpl');if(!pl)return false;var f=' '+(
 var c=bq('input[name=bkvip]').filter(function(i){return i.checked;})[0];if(!on&&c&&c.value){bq('input[name=bkvip]').forEach(function(i){i.checked=!i.value;});c=null;}
 BS.vip=on&&c?c.value:'';BS.vipLabel=BS.vip?c.getAttribute('data-label'):'';
 bq('.bk-o i[data-off]').forEach(function(i){var o=i.getAttribute('data-off');i.textContent=[i.getAttribute('data-every'),o?o+' off every '+BS.name:''].filter(function(v){return v;}).join(' \u00b7 ');});
-var pn=d.getElementById('bkpn'),off=BS.vip?c.getAttribute('data-off'):'';if(pn){var t=pn.getAttribute('data-note')||('Your first visit is a full '+BS.name+'. After that, every '+BS.name+' is $X off, on a set schedule. Cancel anytime.');
+var pn=d.getElementById('bkpn'),off=BS.vip?c.getAttribute('data-off'):'';if(pn){var t=pn.getAttribute('data-note')||('$X off every '+BS.name+', starting with your first. Cancel anytime.');
 pn.textContent=t.split('$X').join(off);pn.hidden=!BS.vip||!off;}
 var pa=d.getElementById('bkpa');if(pa)pa.hidden=!BS.vip;
 return on;}

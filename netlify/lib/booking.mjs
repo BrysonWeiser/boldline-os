@@ -44,6 +44,22 @@ export const MAX_SIZES = 8, MAX_QUESTIONS = 8;
 const sizeKey = (n) => String(n || "").toLowerCase().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ").trim();
 // A package's price for one size: the price set for that size, else one written in its description ("Truck $280"),
 // else the package's own price.
+// 🔴 THE VIP PRICE (Covet, 2026-12-31: "the money off now starts with the FIRST visit. There is no full-price Full Detail
+// to sign up anymore"). A VIP sign-up is charged the tier's own price for that size (its Price by size box, or the size
+// written in its description), else the package's size price minus the tier's money off. Customers are only ever shown
+// the money off; this is what the booking charges and sends.
+export function vipPriceOf(pkg, plan, size, off) {
+  const full = sizePriceOf(pkg, size);
+  if (plan && size) {
+    const set = str(((plan.prices || {})[size.id]), 30);
+    if (set) return set;
+    const k = sizeKey(size.name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\//g, "\\s*\\/\\s*");
+    const m = k && String(plan.desc || "").match(new RegExp(`(?:^|[^a-z])${k}\\s*:?\\s*(\\$\\s?\\d{1,3}(?:,\\d{3})*(?:\\.\\d{2})?)`, "i"));
+    if (m) return m[1].replace(/\s/g, "");
+  }
+  const fc = cents(full), oc = cents(off);
+  return fc && oc && oc < fc ? money(fc - oc) : full;
+}
 export function sizePriceOf(pkg, size) {
   if (!pkg || !size) return pkg ? pkg.price : "";
   const set = str(((pkg.prices || {})[size.id]), 30);
@@ -282,10 +298,13 @@ export function makeBooking(cl, body, now = Date.now(), id = (globalThis.crypto 
   const v = (body && body.vehicle) || {};
   const size = cfg.vehicle.on ? cfg.vehicle.sizes.find((x) => x.id === String(v.size || "")) : null;
   if (cfg.vehicle.on && !size) return { error: "Please pick your vehicle size." };
-  const pkg0 = size ? { ...pkgBase, price: sizePriceOf(pkgBase, size) } : pkgBase;
   const vehicle = size ? { size: size.name, year: str(v.year, 12), make: str(v.make, 40), model: str(v.model, 40), color: str(v.color, 30) } : null;
-  // VIP: only on the packages it is offered with; "One time" (or anything else) is no plan.
-  const vipOpt = cfg.vip.on && cfg.vip.packages.includes(pkg0.id) ? cfg.vip.options.find((o) => o.key === String((body && body.vip) || "")) : null;
+  // VIP: only on the packages it is offered with; "One time" (or anything else) is no plan. A VIP sign-up is charged
+  // the member price from its very first visit (vipPriceOf).
+  const vipOpt = cfg.vip.on && cfg.vip.packages.includes(pkgBase.id) ? cfg.vip.options.find((o) => o.key === String((body && body.vip) || "")) : null;
+  const fullPrice = size ? sizePriceOf(pkgBase, size) : pkgBase.price;
+  const vipPrice = vipOpt ? vipPriceOf(pkgBase, cfg.packages.find((p) => p.id === vipOpt.pkg), size, vipOpt.off) : "";
+  const pkg0 = { ...pkgBase, price: vipOpt ? vipPrice : fullPrice };
   const aPct = vipOpt ? cfg.vip.addonPct : 0;
   const extras = pickAddons(cfg, pkg0, body && body.addons);
   const pkg = withAddons(pkg0, extras);
@@ -326,11 +345,11 @@ export function makeBooking(cl, body, now = Date.now(), id = (globalThis.crypto 
   const booking = { id, packageId: pkg.id, packageName: pkg.name, price: total, packagePrice: pkg0.price, minutes: pkg.minutes, plan: pkg.plan || !!vipOpt, addons,
     ...(vehicle ? { vehicle } : {}), ...(vipOpt ? { vip: vipOpt.key, vipLabel: vipOpt.label, vipOff: vipOpt.off, vipPackageId: vipOpt.pkg } : {}), ...(details.length ? { details } : {}),
     start: new Date(start).toISOString(), end: new Date(end).toISOString(), address, name, phone, email, notes, deposit,
-    status: "booked", createdAt: new Date(now).toISOString() };
+    status: "booked", createdAt: new Date(now).toISOString(), ...(vipOpt && vipPrice !== fullPrice ? { fullPrice } : {}) };
   const carLine = vehicle ? [vehicle.size, [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" "), vehicle.color].filter(Boolean).join(", ") : "";
   const lead = { name, phone, email, source: "booking", page: str(body.page, 500), receivedAt: new Date(now).toISOString(), leadId: id, bookingId: id,
     message: [`Booked: ${pkg.name}${pkg0.price ? ` (${pkg0.price})` : ""} on ${when}.`, carLine ? `Vehicle: ${carLine}.` : "",
-      vipOpt ? `${vipOpt.label}${vipOpt.off ? `, ${vipOpt.off} off every visit after this first one` : ""}.${aPct ? ` Members get ${aPct}% off add-ons on the final bill.` : ""} Set up the schedule with them.` : "",
+      vipOpt ? `${vipOpt.label}${vipOpt.off ? `, ${vipOpt.off} off every ${pkg.name}, starting with this one` : ""}${vipPrice !== fullPrice && fullPrice ? ` (${vipPrice} instead of ${fullPrice})` : ""}.${aPct ? ` Members get ${aPct}% off add-ons on the final bill.` : ""} Set up the schedule with them.` : "",
       addLine ? `Add-ons: ${addLine}.` : "", total !== pkg0.price ? `Total: ${total}.` : "", ...details.map((x) => `${x.label} ${x.value}`), address ? `Address: ${address}.` : "", deposit ? (deposit.kind === "full" ? `Payment of ${deposit.amount} due online when they booked, not paid yet.` : `Deposit${deposit.amount ? ` of ${deposit.amount}` : ""} not paid yet.`) : "", notes && !details.length ? `Notes: ${notes}` : ""].filter(Boolean).join("\n") };
   return { booking, lead, when };
 }
