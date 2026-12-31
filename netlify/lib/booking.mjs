@@ -122,7 +122,7 @@ export function bookingConfig(cl) {
     .map((x) => ({ id: str(x.id, 40), name: str(x.name, 60), ex: str(x.ex, 140) }));
   const vehicle = v0.on && sizes.length ? { on: true, title: str(v0.title, 40) || "Your car", sizes, note: str(v0.note, 240), details: v0.details !== false } : { on: false, sizes: [] };
   // VIP: the subscription packages, offered as "How often?" under the packages he ticks. Shown as the money off only,
-  // never a price per visit. Today's visit is the normal price; the plan is recorded for the business to set up.
+  // never a price per visit. The money off starts today (vipPriceOf); the plan is recorded for the business to set up.
   const p0 = (b.vip && typeof b.vip === "object") ? b.vip : {};
   const vipOpts = packages.filter((p) => p.plan).map((p) => ({ key: vipEveryOf(p) || p.id, label: p.name, off: vipOffOf(p), every: VIP_EVERY[vipEveryOf(p)] || "", pkg: p.id }))
     .filter((o, i, a) => a.findIndex((x) => x.key === o.key) === i).slice(0, 6);
