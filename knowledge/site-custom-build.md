@@ -131,7 +131,7 @@ points either way, and still builds the likelier one). Fills gaps from trade, se
 examples and the chat; thinks as the phone customer's first five seconds; says unprompted when something is weak; pitches
 agency-level ideas (offer/angle from packages or reviews, worries section, seasonal/local angle, better before/after,
 service or town pages), true and specific; idea requests get quick wins plus one bolder move. Suggestions: the next step plus
-at least one fresh idea, phrased as the request he'd send. Effort raised high -> xhigh. New starter chip "Surprise me with
+at least one fresh idea, phrased as the request he'd send. Effort raised high -> xhigh (set back to high the same day, "Cut the AI costs": xhigh cost about 2.5x for a point or two more; KB `ai-credits-billing`). New starter chip "Surprise me with
 some big ideas". Pinned in verify-site-ai-rounds + verify-site-custom-pages.
 
 **2026-12-31, Book now buttons + refused changes** (Bryson's screenshot: the AI said the buttons were changed, the orange line

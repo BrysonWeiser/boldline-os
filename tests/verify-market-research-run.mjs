@@ -213,9 +213,12 @@ const go = async (over, reqArgs) => {
   const call = S.calls[0];
   ok("it was given the reporting tool", (call.tools || []).some((t) => t.name === MR_TOOL.name));
   ok("and real web search", (call.tools || []).some((t) => /web_search/.test(t.type || "")));
+  // The instructions go as a block carrying a cache point now (lib/ai-cache.mjs), so read the words out of it.
+  const sys = typeof call.system === "string" ? call.system : (call.system || []).map((b) => b.text || "").join("\n");
   ok("told the business has no clients yet, so nothing can be invented",
-    /NO CLIENTS YET/.test(call.system));
-  ok("and never to call his customers local businesses", /local businesses/i.test(call.system));
+    /NO CLIENTS YET/.test(sys));
+  ok("and never to call his customers local businesses", /local businesses/i.test(sys));
+  ok("🔴 the request turns caching on, so each search step rereads the results so far", call.cache_control && call.cache_control.type === "ephemeral" && Array.isArray(call.system) && call.system[0].cache_control);
   const prompt = call.messages[0].content;
   ok("the verified competitors were handed over as facts", /VERIFIED COMPETITORS/.test(prompt));
   ok("with a note that this business has no local market", /DOES NOT HAVE A LOCAL MARKET/.test(prompt));

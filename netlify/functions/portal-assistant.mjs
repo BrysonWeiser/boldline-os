@@ -21,7 +21,14 @@ import { humanize } from "../lib/humanize.mjs";
 import { createClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL = "https://ahcrpxuwdyrxlethpdns.supabase.co";
-const MODEL = process.env.PORTAL_ASSISTANT_MODEL || "claude-haiku-4-5-20251001";
+// 🔴 2026-12-31 ("Cut the AI costs"): Claude Haiku 5.5 in place of Haiku 4.5, a tenth of the price per word and newer.
+// Thinking stays off, so it answers the way it did and as quickly (this model would think by default). It counts the
+// same words as about a third more tokens, so the room for an answer grows to match. If the account is ever turned down
+// for it, the reply comes from the model that ran here before. PORTAL_ASSISTANT_MODEL (a Netlify setting) still wins.
+const MODEL = process.env.PORTAL_ASSISTANT_MODEL || "claude-haiku-5-5";
+export const FALLBACK_MODEL = "claude-haiku-4-5-20251001";
+export const askFor = (model) => ({ model, max_tokens: /^claude-haiku-4/.test(model) ? 700 : 900,
+  ...(/^claude-haiku-5/.test(model) ? { thinking: { type: "disabled" } } : {}) });
 const anthropic = new Anthropic();
 
 // Keep payloads sane: cap history, message length, and image size.
@@ -122,25 +129,29 @@ export default async (req) => {
     const mediaType = mediaTypeFromDataURL(image);
     const b64 = image.includes(",") ? image.slice(image.indexOf(",") + 1) : "";
     const approxBytes = Math.floor((b64.length * 3) / 4);
-    if (!mediaType || !b64) return json({ ok: false, error: "That image format isn't supported — try a PNG or JPG, or just describe what you see." }, 400);
-    if (approxBytes > MAX_IMAGE_BYTES) return json({ ok: false, error: "That screenshot is a bit large — please crop it or send a smaller one." }, 400);
+    if (!mediaType || !b64) return json({ ok: false, error: "That image format isn't supported. Try a PNG or JPG, or just describe what you see." }, 400);
+    if (approxBytes > MAX_IMAGE_BYTES) return json({ ok: false, error: "That screenshot is a bit large. Please crop it or send a smaller one." }, 400);
     userContent.push({ type: "image", source: { type: "base64", media_type: mediaType, data: b64 } });
   }
-  userContent.push({ type: "text", text: message || "Here's a screenshot of where I'm stuck — what do I do next?" });
+  userContent.push({ type: "text", text: message || "Here's a screenshot of where I'm stuck. What do I do next?" });
   messages.push({ role: "user", content: userContent });
 
   try {
-    const resp = await anthropic.messages.create({
-      model: MODEL,
-      max_tokens: 700,
-      system: systemPrompt(cl),
-      messages,
-    });
+    const ask = (model) => anthropic.messages.create({ ...askFor(model), system: systemPrompt(cl), messages });
+    let resp;
+    try { resp = await ask(MODEL); }
+    catch (e) {
+      if (!(e && [400, 404].includes(e.status)) || MODEL === FALLBACK_MODEL) throw e;
+      console.error("portal-assistant: answering with", FALLBACK_MODEL, "instead:", String((e && e.message) || "").slice(0, 200));
+      resp = await ask(FALLBACK_MODEL);
+    }
+    // This model can decline a question outright; whatever it wrote before stopping is never shown.
+    if (resp.stop_reason === "refusal") return json({ ok: true, reply: "That one is best answered by your BoldLine contact. Send them a message and they'll help you directly." });
     const reply = humanize((resp.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n").trim(), { join: ", " })
-      || "Sorry, I didn't catch that — could you rephrase, or send a screenshot of what you're seeing?";
+      || "Sorry, I didn't catch that. Could you rephrase, or send a screenshot of what you're seeing?";
     return json({ ok: true, reply });
   } catch (err) {
     console.error("portal-assistant AI error:", err && err.message);
-    return json({ ok: false, error: "I'm having trouble right now — please try again in a moment, or message your BoldLine contact." }, 502);
+    return json({ ok: false, error: "I'm having trouble right now. Please try again in a moment, or message your BoldLine contact." }, 502);
   }
 };

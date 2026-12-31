@@ -32,6 +32,7 @@ import { EMAIL_SANS } from "../lib/email-brand.mjs";
 import { emailButton } from "../lib/email-button.mjs";
 import { keyOk, UUID_RE } from "../lib/lead-arrival.mjs";
 import { lookAtSite, metricLines } from "../lib/site-vision.mjs";
+import { sendCached } from "../lib/ai-cache.mjs";
 
 const BOOK_URL = "https://calendly.com/theboldlinemedia/30min";
 const SANS = EMAIL_SANS;
@@ -216,9 +217,10 @@ const generateReport = async (site, vision) => {
       system: buildSystem(),
       messages: msgs,
     };
-    // A safety decline on one model is retried on another inside the same call.
-    return anthropic.beta.messages.create({ ...req, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" })
-      .catch((e) => { if (e && e.status === 400) return anthropic.messages.create(req); throw e; });
+    // A safety decline on one model is retried on another inside the same call. Each search step rereads the results so
+    // far from the cache (lib/ai-cache.mjs, "Cut the AI costs").
+    return sendCached((r) => anthropic.beta.messages.create({ ...r, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" })
+      .catch((e) => { if (e && e.status === 400) return anthropic.messages.create(r); throw e; }), req, "lead-leak-audit");
   };
   // web_search runs a server-side loop; a pause_turn means "re-send to resume."
   for (let i = 0; i < 4; i++) {
