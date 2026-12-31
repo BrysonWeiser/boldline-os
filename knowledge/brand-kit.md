@@ -208,3 +208,5 @@ a refused copy costs nothing. Also: the container-type / cqw divider was taken o
 is not needed); the divider keeps its own layer with `transform:translateZ(0)` and still moves by `left`. 🔴 Lesson: any
 photo shown through storage's resizer on a page needs a fallback to the stored file, because a page whose layout is sized
 by the photo collapses when the copy fails.
+
+**Confirmed by Bryson 2026-12-31 ("Photos back no lines"):** the fallback + own-layer divider fixed both the vanished photos and the ghost lines on the engine bay slider. Closed.
