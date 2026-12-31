@@ -11744,6 +11744,14 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
     rows.forEach(r=>{ try{ URL.revokeObjectURL(r.bUrl); URL.revokeObjectURL(r.aUrl); }catch(e){} });
     setBaFound(null); setBusy("");
     say("bafile", added.length ? `Added ${added.length} pair${added.length===1?"":"s"}. They're on the website and landing page now.${failed?` ${failed} didn't upload; try those again.`:""}` : "None of them uploaded. Try again.", !!added.length); };
+  // Swap one photo of a pair IN PLACE, so its spot in the order (and any picker the AI built that follows the order)
+  // stays put (Bryson, 2026-12-31: the engine bay after photo showed lines his original doesn't have). The old photo
+  // stays in the library.
+  const replacePhoto = async (id, side, file) => { if (!file) return; setBusy(`ba-${id}-${side}`);
+    try { const r = await bkUpload(client, await osKeepPhoto(file), "before-after");
+      onUpdate({...client, mediaLibrary: r.mediaLibrary || lib, beforeAfter: pairs.map(p=>p.id===id?{...p,[side]:r.url}:p)});
+      say("ba", `Replaced the ${side} photo. The website and landing page show the new one now.`, true);
+    } catch(e){ say("ba", e.message, false); } setBusy(""); };
   const delPair = (id) => { if(!window.confirm("Take this before and after off the website? The photos stay in the library.")) return; onUpdate({...client, beforeAfter: pairs.filter(p=>p.id!==id)}); };
   const [upSubject,setUpSubject] = useState("results");
   const uploadMedia = async (files) => { const list = [...(files||[])]; if(!list.length) return; let latest = null, n = 0;
@@ -11940,10 +11948,14 @@ function BrandKitCard({client,onUpdate,onOpenAssets}){
       <div style={sub}>Before and after</div>
       <div style={{fontSize:11.5,color:C.textDim,lineHeight:1.6,marginBottom:8}}>A photo from before the job and one from after, taken from the same angle. Each pair becomes a slider on the website and landing page that visitors drag to compare. {pairs.length?`${pairs.length} showing now (up to 6).`:"None yet, so that section is hidden until you add the first pair."}</div>
       {pairs.map(p=>(
-        <div key={p.id} style={{display:"flex",alignItems:"center",gap:8,padding:8,borderRadius:10,border:`1px solid ${C.border}`,marginBottom:7}}>
-          <img src={p.before} alt="Before" style={{width:58,height:44,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:6}}/><img src={p.after} alt="After" style={{width:58,height:44,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:6}}/>
-          <div style={{flex:1,minWidth:0,fontSize:11.5,color:C.textDim,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.caption||"No caption"}</div>
-          <button onClick={()=>delPair(p.id)} style={small(false)}>Remove</button>
+        <div key={p.id} style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:8,padding:8,borderRadius:10,border:`1px solid ${C.border}`,marginBottom:7}}>
+          <a href={p.before} target="_blank" rel="noopener noreferrer" title="Open the before photo full size"><img src={p.before} alt="Before" style={{width:58,height:44,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:6,display:"block"}}/></a><a href={p.after} target="_blank" rel="noopener noreferrer" title="Open the after photo full size"><img src={p.after} alt="After" style={{width:58,height:44,objectFit:"contain",backgroundColor:"rgba(0,0,0,.28)",borderRadius:6,display:"block"}}/></a>
+          <div style={{flex:"1 1 90px",minWidth:0,fontSize:11.5,color:C.textDim,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.caption||"No caption"}</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+            {fileBtn("Replace before","image/*,.heic,.heif",(f)=>replacePhoto(p.id,"before",f),`ba-${p.id}-before`)}
+            {fileBtn("Replace after","image/*,.heic,.heif",(f)=>replacePhoto(p.id,"after",f),`ba-${p.id}-after`)}
+            <button onClick={()=>delPair(p.id)} style={small(false)}>Remove</button>
+          </div>
         </div>))}
       {pairs.length<6&&!baFound&&<div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:8}}>
         {fileBtn("Upload a file of before and afters","image/*,.zip,application/zip",readBaFile,"bafile",true)}

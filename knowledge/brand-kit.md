@@ -180,3 +180,12 @@ every client's Assets tab), at the top under "Everything at once".
   scroll, kit + library + font files saved.
 - Font licences: a paid font (Gotham etc.) may need a web licence to be put on a website. Not enforced; worth a word
   to the client if a pack has paid fonts.
+
+**2026-12-31, Replace one photo of a before/after pair in place (Bryson: "for the before and after of the engine bay the
+after image still has the lines on it", then "the original photo does not have those white lines").** The website draws
+all six pairs with the same slider (`beforeAfterHTML`, raw stored URLs, no resizer), and his earlier screenshot showed the
+lines on that one photo in the old three-up layout too, so the stored COPY differs from the original on his phone (how it
+got that way is not visible from here: no storage access). Brand kit pairs now have **Replace before / Replace after**
+(uploads through `osKeepPhoto` + `bkUpload(..., "before-after")`, swaps that one URL in place so the order and any AI-built
+picker that follows the order stay right; the old photo stays in the library) and each thumbnail opens the stored file full
+size in a new tab so a bad copy can be spotted. Pinned in verify-before-after-upload.

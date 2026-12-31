@@ -60,6 +60,9 @@ ok("a top-and-bottom picture: top is before, bottom is after", out.tb && out.tb[
 ok("🔴 each half keeps the full resolution of the file (2400 x 900 gives two 1200 x 900 halves)", out.lr && out.lr[0].w === 1200 && out.lr[0].h === 900 && out.tb && out.tb[0].w === 800 && out.tb[0].h === 900, out.lr);
 ok("a PNG stays a lossless PNG when it is split", /png \? "image\/png" : "image\/jpeg", 0\.95/.test(UI));
 ok("a square photo isn't cut", out.sq === null);
+ok("🔴 one photo of a pair can be replaced IN PLACE (same spot in the order, so an AI picker that follows the order stays right)", /beforeAfter: pairs\.map\(p=>p\.id===id\?\{\.\.\.p,\[side\]:r\.url\}:p\)/.test(UI)
+  && /fileBtn\("Replace before"/.test(UI) && /fileBtn\("Replace after"/.test(UI) && /bkUpload\(client, await osKeepPhoto\(file\), "before-after"\)/.test(UI));
+ok("each pair's photos open full size with a tap, so a bad copy can be spotted", /<a href=\{p\.after\} target="_blank" rel="noopener noreferrer"/.test(UI) && /<a href=\{p\.before\} target="_blank" rel="noopener noreferrer"/.test(UI));
 
 console.log(`${fail ? "✕" : "✓"} verify-before-after-upload: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
