@@ -145,3 +145,5 @@ now sees up to that much (state + round report); refusals give the real reason (
 runRounds: a round with refused changes gets another answer with FIX_NOTE (MAX_FIXES 2) to make them another way; a fix
 round's result replaces the earlier refusals; the prompt says the reply is written before changes are checked, so never
 say "saved". Pinned in verify-site-builder + verify-site-ai-rounds.
+
+**Confirmed by Bryson 2026-12-31 ("Looks good"):** the new Book now hover (no word flip; rise, glow, light band) is approved. Keep it as the standard button hover on every site.
