@@ -15111,7 +15111,7 @@ function SiteAIChat({client,draft,setDraft,start,onStarted}){
     else{ try{ localStorage.removeItem(jobKey); }catch(e){} } },[client.id]); // eslint-disable-line
   useEffect(()=>{ if(start&&!busy){ send(start); onStarted&&onStarted(); } },[start]); // eslint-disable-line
   const built=Object.keys((draft&&draft.design&&draft.design.pages)||{}).filter(k=>draft.design.pages[k]).length;
-  const starters=[built?"Build the next page":"Build my website from scratch",...((client.bookingLikes||[]).length&&bookingOnOS(client)?["Make the Book page like my booking examples"]:[]),"What would you change to get more bookings?","Is anything on the site hurting us?"];
+  const starters=[built?"Build the next page":"Build my website from scratch",...((client.bookingLikes||[]).length&&bookingOnOS(client)?["Make the Book page like my booking examples"]:[]),"What would you change to get more bookings?","Is anything on the site hurting us?","Surprise me with some big ideas"];
   const secs=busy&&since?Math.max(0,Math.round((Date.now()-since)/1000)):0, clock=`${Math.floor(secs/60)}:${String(secs%60).padStart(2,"0")}`;
   return (
     <div>

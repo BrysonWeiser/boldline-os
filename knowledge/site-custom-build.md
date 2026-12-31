@@ -122,3 +122,14 @@ everything away. Fixed:
 - verify-site-ai-rounds (32 checks).
 - Also seen in that screenshot: "The AI account is out of credits" is the Anthropic API billing balance running out (the
   OS's AI features all stop until credits are added in the Anthropic console, Billing). Not a code problem.
+
+**2026-12-31, thinks for itself** (Bryson: "upgrade the website ai's ability to think on its own, give suggestions, and to
+come up with idea off of vague information i give it"): new THINKING FOR YOURSELF section in siteAISystem (rule 6 points
+to it). A vague message is a brief: it decides what he most likely means for this business, builds its best version, and
+opens with one line on how it read it (asks one question only when two readings build very different things and nothing
+points either way, and still builds the likelier one). Fills gaps from trade, services, prices, areas, reviews, photos,
+examples and the chat; thinks as the phone customer's first five seconds; says unprompted when something is weak; pitches
+agency-level ideas (offer/angle from packages or reviews, worries section, seasonal/local angle, better before/after,
+service or town pages), true and specific; idea requests get quick wins plus one bolder move. Suggestions: the next step plus
+at least one fresh idea, phrased as the request he'd send. Effort raised high -> xhigh. New starter chip "Surprise me with
+some big ideas". Pinned in verify-site-ai-rounds + verify-site-custom-pages.

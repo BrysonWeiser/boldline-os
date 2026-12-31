@@ -209,7 +209,7 @@ const HTML = Object.fromEntries(["home", "services", "about", "reviews", "contac
 // ── 5. The background job ─────────────────────────────────────────────────────────────────────────────────────
 {
   ok("🔴 the newest Opus, the one before it if that is turned down", A.SITE_AI_MODEL === "claude-opus-5-6" && A.SITE_AI_FALLBACK_MODEL === "claude-opus-5-5");
-  ok("🔴 it thinks harder and has room for whole pages, streamed (a big answer takes minutes)", /effort: "high"/.test(BGS) && /thinking: \{ type: "adaptive" \}/.test(BGS) && /const MAX_OUT = 32000/.test(BGS) && /\.finalMessage\(\)/.test(BGS) && /messages\.stream\(/.test(BGS));
+  ok("🔴 it thinks harder and has room for whole pages, streamed (a big answer takes minutes)", /effort: "xhigh"/.test(BGS) && /thinking: \{ type: "adaptive" \}/.test(BGS) && /const MAX_OUT = 32000/.test(BGS) && /\.finalMessage\(\)/.test(BGS) && /messages\.stream\(/.test(BGS));
   ok("🔴 the parts that never change between messages are cached for an hour (rules, facts, pictures)", /const CACHE = \{ type: "ephemeral", ttl: "1h" \}/.test(BGS) && /cache_control: CACHE \}\]/.test(BGS) && /blocks\[blocks\.length - 1\] = \{ \.\.\.blocks\[blocks\.length - 1\], cache_control: CACHE \}/.test(BGS));
   ok("🔴 the draft as it is right now goes with his latest message, after everything cached", /last\.content = \[\{ type: "text", text: siteAIState\(/.test(BGS) && /messages\[0\]\.content = \[\.\.\.pics\.blocks, \.\.\.messages\[0\]\.content\]/.test(BGS));
   ok("🔴 cut off before it finished: nothing is changed, and he's told to ask for less", /stop_reason === "max_tokens"/.test(BGS) && /draft: null \}\);\s*return json/.test(BGS));
