@@ -4,11 +4,11 @@
 > Edit the task-keyed entries in `knowledge/` and re-run `node knowledge/build-index.cjs`.
 >
 > This is the slim, human-browsable index of BoldLine's memory. The full detail lives in
-> 307 task-keyed entries under `knowledge/`. They surface automatically via the
+> 308 task-keyed entries under `knowledge/`. They surface automatically via the
 > recall hook when a prompt matches, so Claude no longer bulk-reads this whole file every session.
 > To read the detail on any topic, open just its entry (linked below).
 
-**307 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
+**308 entries.** Legend: &#9989; verified &middot; &#9888; stale-able (may have drifted, re-check) &middot; &#9940; dead-end (tried and failed - do not retry).
 
 ## Ads
 
@@ -924,6 +924,12 @@
 - **[pre-client-readiness](../knowledge/pre-client-readiness.md)** &mdash; &#9989; verified &middot; 2026-07-19  
   As of 2026-07-19 almost nothing blocks SELLING/onboarding a Google-ads client — Stripe live, Google Ads live + approve→execute built, Search Console done. Remaining are timed-to-the-deal (DocuSign production cutover — parked by choice, same-day flip), a should-do (AZ attorney review of the contract draft), and in-flight (Meta verification submitted 2026-07-19 ~2-day review, then App Review weeks — only gates Meta-ads clients). Optional credibility: custom-domain email, Twilio paid upgrade.  
   <sub>*task:* know what remains before BoldLine can sign and onboard its first real client &nbsp;|&nbsp; *keywords:* first-client, readiness, launch-checklist, stripe-not-started, docusign-go-live, basic-access-resubmit, business-verification, approve-execute</sub>
+
+## Platform & Billing
+
+- **[ai-credits-billing](../knowledge/ai-credits-billing.md)** &mdash; &#9989; verified &middot; 2026-12-31  
+  2026-12-31 - Bryson asked if the website AI and the other OS bots could use "your credits/usage" (his Claude plan) instead of paid Anthropic credits. No - the plan covers him using Claude (claude.ai, this Claude Code chat); the OS's bots run unattended on Netlify's servers through the Claude API, billed separately from the Anthropic console. No setting points them at the plan, and wiring a plan login into a server breaks Anthropic's terms and risks the account. Ways to keep it down - a monthly spend limit, cheaper models for simple bots, lower effort for everyday edits.  
+  <sub>*task:* answer "can the OS's AI bots run on my Claude subscription instead of paid Anthropic credits", explain the "AI account is out of credits" message, and keep AI spend down &nbsp;|&nbsp; *keywords:* anthropic credits, out of credits, credit balance is too low, claude subscription, claude plan, claude max, claude pro, your usage, api credits, console.anthropic.com, billing, auto-reload, spend limit, ai cost, model cost, cheaper model, effort, xhigh</sub>
 
 ## Pricing
 
