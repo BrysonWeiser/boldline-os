@@ -115,6 +115,20 @@ console.log("\n3. What it is told, and what he sees");
   ok("no dashes in what it is told", !/[—–]/.test(sys + T));
   ok("cleanAnswer keeps four ideas and the carry on flag", A.cleanAnswer({ reply: "x", suggestions: ["a", "b", "c", "d", "e"], more: true }).suggestions.length === 4 && A.cleanAnswer({ more: true }).more === true && A.cleanAnswer({}).more === false);
   ok("🔴 a stopped list ends with a Carry on button and says everything done was kept", /\["Carry on", \.\.\.suggestions\]/.test(BGS) && /I got through part of what you asked and kept all of it/.test(BGS));
+  {
+    // 🔴 A refused change gets fixed in another answer instead of being reported as done.
+    const bad = { op: "edit_css", find: ".ba img{width:100%}", replace: ".ba img{width:100%;box-shadow:0 0 0 #fff" };
+    const good = { op: "edit_css", find: ".ba img{width:100%}", replace: ".ba img{width:100%;box-shadow:0 0 0 #fff}" };
+    const f1 = await run([said({ reply: "Changing the buttons.", suggestions: [], changes: [bad] }), said({ reply: "Fixed: every brace matched now.", suggestions: [], changes: [good] })]);
+    const note = JSON.stringify(f1.asked[1] || "");
+    ok("🔴 a refused stylesheet change gets another answer with the reason, and the fix lands", f1.asked.length === 2 && /were not applied, and the reasons are above/.test(note) && /without its pair/.test(note)
+      && /box-shadow:0 0 0 #fff\}/.test(f1.R.cur.design.css), { asked: f1.asked.length, css: f1.R.cur.design && f1.R.cur.design.css });
+    ok("🔴 once fixed, nothing is reported as not done, and both replies are kept", f1.R.skipped.length === 0 && f1.R.replies.join(" ").includes("Fixed"), f1.R.skipped);
+    const f2 = await run([said({ reply: "a", suggestions: [], changes: [bad] }), said({ reply: "b", suggestions: [], changes: [bad] }), said({ reply: "c", suggestions: [], changes: [bad] }), said({ reply: "d", suggestions: [], changes: [bad] })]);
+    ok("it tries to fix at most twice, then says honestly what still isn't done", f2.asked.length === 3 && f2.R.skipped.length === 1 && /without its pair/.test(f2.R.skipped[0]), { asked: f2.asked.length, skipped: f2.R.skipped });
+    const big = A.applySiteOps(draft(), [{ op: "edit_css", find: ".ba img{width:100%}", replace: ".ba img{width:100%}" + ".x{color:red}".repeat(Math.ceil((await import("../netlify/lib/site-design.mjs")).MAX_DESIGN_CSS / 13) + 10) }], { layout, photos: [], videos: [], cl });
+    ok("a stylesheet that would be too long is refused with that reason (not a vague 'would break')", /longer than the site allows/.test(big.skipped.join()), big.skipped);
+  }
   ok("the handler runs the rounds and stores progress while it works", /await runRounds\(\{/.test(BGS) && /status: "running", startedAt: new Date\(t0\)\.toISOString\(\), progress: done\.slice\(-12\)/.test(BGS));
   ok("🔴 the OS shows each finished change while the rest is worked through", /job\.status==="running"&&Array\.isArray\(job\.progress\)\) setProgress\(job\.progress\)/.test(UI) && /Working through the rest…/.test(UI) && /setBusy\(false\); setProgress\(\[\]\);/.test(UI));
 }

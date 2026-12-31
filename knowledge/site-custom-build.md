@@ -133,3 +133,15 @@ agency-level ideas (offer/angle from packages or reviews, worries section, seaso
 service or town pages), true and specific; idea requests get quick wins plus one bolder move. Suggestions: the next step plus
 at least one fresh idea, phrased as the request he'd send. Effort raised high -> xhigh. New starter chip "Surprise me with
 some big ideas". Pinned in verify-site-ai-rounds + verify-site-custom-pages.
+
+**2026-12-31, Book now buttons + refused changes** (Bryson's screenshot: the AI said the buttons were changed, the orange line
+said "Didn't change the look: that change would have broken the stylesheet"; "when i hover over a book now button i dont
+want the words to flip up i want the button to have a more highend feel"). (1) The word roll was the BASE button rule in
+site-render (`.btn:hover .bt>span{translateY(-100%)}` + a data-t copy): removed for every site; now the words never move, the
+button rises 2px, its glow deepens, one slow band of light (`.btn:not(.ghost)::before`) crosses it behind the words, a tap
+presses it in; reduce-motion drops it. Driven in a browser on all four designs. (2) Likely cause of the refusal: his
+stylesheet passed MAX_DESIGN_CSS (60,000), so every edit_css was cut mid rule and its braces failed. Raised to 120,000; the AI
+now sees up to that much (state + round report); refusals give the real reason (too long / brace without its pair). (3)
+runRounds: a round with refused changes gets another answer with FIX_NOTE (MAX_FIXES 2) to make them another way; a fix
+round's result replaces the earlier refusals; the prompt says the reply is written before changes are checked, so never
+say "saved". Pinned in verify-site-builder + verify-site-ai-rounds.

@@ -420,14 +420,21 @@ a{color:inherit;text-decoration:none}
 .eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:14px;font-weight:500;color:var(--mute)}
 ${theme === "aurora" ? ".eyebrow{border:1px solid var(--line);border-radius:999px;padding:7px 14px 7px 12px;color:var(--ink);background:rgba(255,255,255,.03)}" : ""}
 .eyebrow i{width:6px;height:6px;border-radius:50%;background:var(--ac3)}
-.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;min-height:52px;padding:0 28px;border-radius:999px;background:var(--ac);color:var(--on);font-weight:600;font-size:15px;border:0;cursor:pointer;transition:transform .35s var(--ease),box-shadow .35s var(--ease),background .3s;will-change:transform}
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;min-height:52px;padding:0 28px;border-radius:999px;background:var(--ac);color:var(--on);font-weight:600;font-size:15px;border:0;cursor:pointer;transition:transform .5s var(--ease),box-shadow .5s var(--ease),background .3s,filter .5s var(--ease);will-change:transform;isolation:isolate;overflow:hidden}
 .btn:hover{box-shadow:0 14px 40px -14px var(--ac)}
+/* 🔴 A HIGH END BUTTON (Bryson, 2026-12-31: "when i hover over a book now button i dont want the words to flip up i want the
+   button to have a more highend feel"). The words never move. On hover the button rises a touch, its glow deepens and
+   softens, and one slow band of light passes across it behind the words. A tap presses it in. */
+.btn:not(.ghost)::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.28) 50%,transparent 70%);transform:translateX(-120%);transition:transform 0s}
+@media (hover:hover){.btn:hover{transform:translateY(-2px);box-shadow:0 18px 44px -16px var(--ac),0 2px 10px -4px rgba(0,0,0,.25);filter:saturate(1.08)}
+  .btn:not(.ghost):hover::before{transform:translateX(120%);transition:transform 1.1s cubic-bezier(.22,.61,.36,1)}
+  .btn.ghost:hover{transform:translateY(-2px)}}
+.btn:active{transform:translateY(0) scale(.98);transition-duration:.12s}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn.ghost:hover{border-color:var(--ink);box-shadow:none}
 .bt{position:relative;display:inline-block;overflow:hidden;line-height:1.3;vertical-align:middle}
 .bt>span{position:relative;display:inline-block;transition:transform .55s var(--ease)}
-.bt>span::after{content:attr(data-t);content:attr(data-t) / "";position:absolute;left:0;top:100%;white-space:nowrap}
-@media (hover:hover){.btn:hover .bt>span{transform:translateY(-100%)}}
+/* The words stay still on hover (no rolling copy). */
 ${theme === "editorial" ? ".btn{border-radius:2px;letter-spacing:.02em}" : ""}
 /* header */
 .hd{position:fixed;inset:0 0 auto;z-index:50;transition:transform .5s var(--ease),background .4s,backdrop-filter .4s}
@@ -705,7 +712,7 @@ html.mo .steps::before{content:"";position:absolute;left:0;top:0;bottom:0;width:
 html.mo .steps .step{padding-left:28px}
 html.mo [data-tilt]{transition:transform .8s var(--ease)}
 @media (prefers-reduced-motion:reduce){
-  .marq .tr{animation:none}html.js .fill .w{opacity:1}html{scroll-behavior:auto}.bt>span{transition:none}
+  .marq .tr{animation:none}html.js .fill .w{opacity:1}html{scroll-behavior:auto}.bt>span{transition:none}.btn,.btn::before{transition:none!important}.btn:hover{transform:none}.btn:not(.ghost)::before{display:none}
 }
 `;
 }
@@ -1117,8 +1124,7 @@ const ctaBtn = (C, base, cls = "btn") => {
   if (I.how === "book") return linkTo(base, "book", bt(I.label), cls);
   return linkTo(base, "contact", bt(C.cta.button), cls);
 };
-// Button text that rolls up to a copy of itself on hover. The copy is CSS-only and silent to
-// screen readers.
+// Button text in its own span (the words stay still on hover since 2026-12-31; see the high end button rule).
 const bt = (t) => `<span class="bt"><span data-t="${esc(t)}">${esc(t)}</span></span>`;
 const pathOf = (id) => { const p = pageById(id); if (p) return p.path; if (id === "blog") return "blog"; if (id === "book") return "book"; if (/^x-[a-z0-9-]+$/.test(String(id))) return String(id).slice(2); return ""; };
 const href = (base, id) => { const path = pathOf(id); return `${base}/${path ? path + "/" : ""}`; };
