@@ -129,6 +129,36 @@ console.log("\n3. What it is told, and what he sees");
     const big = A.applySiteOps(draft(), [{ op: "edit_css", find: ".ba img{width:100%}", replace: ".ba img{width:100%}" + ".x{color:red}".repeat(Math.ceil((await import("../netlify/lib/site-design.mjs")).MAX_DESIGN_CSS / 13) + 10) }], { layout, photos: [], videos: [], cl });
     ok("a stylesheet that would be too long is refused with that reason (not a vague 'would break')", /longer than the site allows/.test(big.skipped.join()), big.skipped);
   }
+  {
+    // 🔴 What it already read is reread from the cache (2026-12-31, "Cut the AI costs").
+    const pic = (n) => [{ type: "text", text: `picture ${n}` }, { type: "image", source: { type: "base64", media_type: "image/png", data: "x" } }];
+    const picsBlocks = [...pic(1), ...pic(2)]; picsBlocks[picsBlocks.length - 1] = { ...picsBlocks[picsBlocks.length - 1], cache_control: { type: "ephemeral", ttl: "1h" } };
+    // Built the way the handler builds it: the newest message gets the state and his words, then the pictures go first.
+    const mk = (n, steady = true) => { const m = []; for (let k = 0; k < n; k++) m.push({ role: k % 2 ? "assistant" : "user", content: [{ type: "text", text: `turn ${k}` }] });
+      m[m.length - 1].content = [{ type: "text", text: "STATE" }, { type: "text", text: "HIS MESSAGE" }]; m[0].content = [...picsBlocks, ...m[0].content]; return BG.markHistory(m, steady); };
+    const marks = (m) => m.flatMap((x) => x.content).filter((c) => c.cache_control);
+    const m1 = mk(1), m3 = mk(3), m7 = mk(7);
+    ok("🔴 the conversation so far gets a 1 hour read point on the turn before his new message", m3[1].content[0].cache_control && m3[1].content[0].cache_control.ttl === "1h" && m7[5].content[0].cache_control && !m7[3].content[0].cache_control);
+    ok("the first message of a conversation has nothing to mark beyond the pictures", marks(m1).length === 1);
+    ok("🔴 never more than four read points (instructions + pictures + history + the moving one at the end)", [m1, m3, m7].every((m) => 1 + marks(m).length + 1 <= 4));
+    ok("🔴 nothing marked on the very last block (the moving 5 minute point lands there; a 1 hour mark there would be refused)", [m1, m3, m7].every((m) => { const l = m[m.length - 1].content; return !l[l.length - 1].cache_control; }));
+    ok("🔴 the state of the site and his message stay after the history point (they change every message)", !m7[6].content.some((c) => c.cache_control));
+    ok("🔴 a long chat (the oldest turn drops off every message) gets no history mark: it would be written and never read", marks(mk(7, false)).length === 1);
+    ok("the handler only marks the history while the whole chat will still fit next time", /markHistory\(messages, sent\.length \+ 2 <= MAX_TURNS\)/.test(BGS) && /for \(const m of sent\.slice\(-MAX_TURNS\)\)/.test(BGS));
+    // The safety net: a request turned down over the cache is sent again without the moving point, never failed.
+    const tried = [];
+    const fake = (tag) => ({ stream: (r) => ({ finalMessage: async () => { tried.push([tag, !!r.cache_control, r.model]);
+      if (r.cache_control) { const e = new Error("cache_control: top-level automatic caching is not supported here"); e.status = 400; throw e; } return { stop_reason: "end_turn", content: [] }; } }) });
+    const got = await BG.askModel({ beta: { messages: fake("beta") }, messages: fake("plain") }, { model: "claude-opus-5-6", cache_control: { type: "ephemeral" }, messages: [] }, false);
+    ok("🔴 a request turned down over the cache is sent again without the moving read point, on the same model, and answers", got && got.stop_reason === "end_turn" && tried.length === 2 && tried[0][1] && !tried[1][1] && tried[1][0] === "beta" && tried[1][2] === "claude-opus-5-6", tried);
+    const other = []; const bad = { stream: (r) => ({ finalMessage: async () => { other.push(!!r.cache_control); const e = new Error("max_tokens too large"); e.status = 400; throw e; } }) };
+    let threw = false; try { await BG.askModel({ beta: { messages: bad }, messages: bad }, { model: "m", cache_control: { type: "ephemeral" }, messages: [] }, false); } catch (e) { threw = true; }
+    ok("any other refusal still steps down as before (the cache point is kept)", threw && other.length === 3 && other.every(Boolean), other);
+    ok("the request asks for the moving read point at the top level, the instructions and pictures keep theirs, and every 1 hour point comes before it",
+      /cache_control: \{ type: "ephemeral" \},/.test(BGS) && /system: \[\{ type: "text", text: `\$\{siteAISystem[\s\S]{0,120}cache_control: CACHE \}\]/.test(BGS) && /blocks\[blocks\.length - 1\] = \{ \.\.\.blocks\[blocks\.length - 1\], cache_control: CACHE \}/.test(BGS) && /const CACHE = \{ type: "ephemeral", ttl: "1h" \}/.test(BGS) && /markHistory\(messages, /.test(BGS));
+    const r2 = await run([said({ reply: "a", suggestions: [], changes: [], more: true }), said({ reply: "b", suggestions: [], changes: [] })]);
+    ok("the rounds add no read points of their own (the moving one follows the newest message)", r2.asked.length === 2 && JSON.stringify(r2.asked[1]).split("cache_control").length - 1 === JSON.stringify(r2.asked[0]).split("cache_control").length - 1);
+  }
   ok("the handler runs the rounds and stores progress while it works", /await runRounds\(\{/.test(BGS) && /status: "running", startedAt: new Date\(t0\)\.toISOString\(\), progress: done\.slice\(-12\)/.test(BGS));
   ok("🔴 the OS shows each finished change while the rest is worked through", /job\.status==="running"&&Array\.isArray\(job\.progress\)\) setProgress\(job\.progress\)/.test(UI) && /Working through the rest…/.test(UI) && /setBusy\(false\); setProgress\(\[\]\);/.test(UI));
 }

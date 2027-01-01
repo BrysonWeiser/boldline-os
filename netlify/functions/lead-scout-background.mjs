@@ -30,9 +30,10 @@ import {
 import { assessAffordability, buildScore } from "../lib/scout-scoring.mjs";
 import { providerStatus, placesSearch, enrichFromProviders, combineAdsState } from "../lib/scout-providers.mjs";
 import { checkWebsite, siteNeed, siteRank } from "../lib/site-check.mjs";
+import { sendCached } from "../lib/ai-cache.mjs";
 
 const anthropic = new Anthropic();
-const MODEL = "claude-opus-5";
+const MODEL = "claude-opus-5-6"; // the first rung of ATTEMPTS below
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
@@ -51,7 +52,12 @@ const MAX_COUNT = 30;
 // outright by an older SDK or an account without access: the model, output_config,
 // and strict tool use. Rather than guess which, each rung drops one more of them and
 // the winning rung is recorded on the run so the cause is visible instead of inferred.
+// 🔴 2026-12-31 ("Cut the AI costs"): the newest Opus goes first. It costs a fifth less per word than claude-opus-5 and
+// rereads cached search results for less than half as much. Effort is set to high on purpose: it would default one level
+// lower. If it is turned down as a request (an account without it, a setting it refuses), the next rung is the model
+// that ran here before, exactly as before.
 const ATTEMPTS = [
+  { model: "claude-opus-5-6", effort: true, strict: true, label: "opus-5-6 + effort + strict" },
   { model: "claude-opus-5", effort: true, strict: true, label: "opus-5 + effort + strict" },
   { model: "claude-opus-5", effort: false, strict: false, label: "opus-5, no effort/strict" },
   { model: "claude-opus-4-8", effort: false, strict: false, label: "opus-4-8 fallback" },
@@ -68,6 +74,7 @@ const runToolCall = async ({ system, userText, tool, maxUses, maxTokens }) => {
       const toolDef = attempt.strict ? tool : (({ strict, ...rest }) => rest)(tool);
       let messages = [{ role: "user", content: userText }];
       let response = null;
+      let misses = 0;
 
       for (let i = 0; i < 6; i++) {
         const req = {
@@ -80,11 +87,18 @@ const runToolCall = async ({ system, userText, tool, maxUses, maxTokens }) => {
         };
         if (attempt.effort) req.output_config = { effort: "high" };
 
-        const stream = anthropic.messages.stream(req);
-        response = await stream.finalMessage();
+        // Each search step rereads the results so far from the cache (lib/ai-cache.mjs, "Cut the AI costs").
+        response = await sendCached((r) => anthropic.messages.stream(r).finalMessage(), req, "lead-scout");
 
         if (response.stop_reason === "pause_turn") {
           messages = [...messages, { role: "assistant", content: response.content }];
+          continue;
+        }
+        // 🔴 The newest models can stop with an answer that does not match the list's shape. That answer is thrown away
+        // whole, never read, and the same request is sent again (twice at most); then the next rung takes over.
+        if (response.stop_reason === "schema_enforcement_failed") {
+          if (++misses > 2) throw new Error("The answer did not match the list's shape, three times.");
+          i--;
           continue;
         }
         break;

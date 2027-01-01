@@ -39,6 +39,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
 import { placesSearch, inspectAdTech } from "../lib/scout-providers.mjs";
 import { isHouse } from "../lib/owned.mjs";
+import { sendCached } from "../lib/ai-cache.mjs";
 import {
   MR_TOOL, mrSystem, mrPrompt, cleanResearch, rankCompetitors, researchArea, researchAreas,
   researchNiche, sellsNationally,
@@ -149,7 +150,8 @@ export default async (req) => {
       isAgency, name: cl.name, niche, area,
       offer: cs.mainOffer, avgTicket: cs.avgTicket, site: cl.website,
     });
-    const res = await anthropic.messages.create({
+    // Each search step rereads the results so far from the cache (lib/ai-cache.mjs, "Cut the AI costs").
+    const res = await sendCached((r) => anthropic.messages.create(r), {
       model: "claude-opus-4-8",
       max_tokens: 8000,
       system,
@@ -158,7 +160,7 @@ export default async (req) => {
         MR_TOOL,
       ],
       messages: [{ role: "user", content: mrPrompt({ competitors, area, areas, niche, placesOff, national }) }],
-    });
+    }, "market-research");
 
     const call = (res.content || []).find((c) => c.type === "tool_use" && c.name === MR_TOOL.name);
     if (!call) {

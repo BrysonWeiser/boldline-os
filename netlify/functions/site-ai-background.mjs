@@ -49,7 +49,17 @@ export function roundReport(before, after, applied) {
     ...pages.map((k) => `The ${k} page as it is now:\n${String(ap[k]).slice(0, 40000)}`),
     cssChanged ? `The stylesheet as it is now:\n${String(css).slice(0, 130000)}` : ""].filter(Boolean).join("\n\n");
 }
-const CACHE = { type: "ephemeral", ttl: "1h" };   // a build takes minutes, so the 5 minute cache would be gone by the next message
+const CACHE = { type: "ephemeral", ttl: "1h" };
+// The read point at the end of the conversation so far: the last block of the turn before his new message (his new
+// message carries the site as it is now, which changes every time). Nothing to mark on the first message. Only marked
+// while the whole conversation will still fit next time ("steady"): once it is longer than MAX_TURNS the oldest turn drops
+// off every message, the conversation starts somewhere new, and a mark would only pay the dearer write and never be read.
+export function markHistory(messages, steady = true) {
+  if (!steady || !Array.isArray(messages) || messages.length < 3) return messages;
+  const h = messages[messages.length - 2], lb = h.content.length - 1;
+  if (lb >= 0) h.content[lb] = { ...h.content[lb], cache_control: CACHE };
+  return messages;
+}   // a build takes minutes, so the 5 minute cache would be gone by the next message
 
 const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
 
@@ -152,9 +162,12 @@ export async function askModel(ai, base, pictures, signal) {
     ...(pictures ? [(r) => ai.messages.stream(noPics({ ...r, model: SITE_AI_FALLBACK_MODEL }), { signal })] : []),
   ];
   let last;
-  for (const step of steps) {
-    try { return await step(base).finalMessage(); }
-    catch (e) { last = e; if (!(e && [400, 404, 413].includes(e.status))) throw e; console.error("site-ai-background: stepping down:", e.status, String(e.message || "").slice(0, 300)); }
+  for (let i = 0; i < steps.length; i++) {
+    try { return await steps[i](base).finalMessage(); }
+    catch (e) { last = e; if (!(e && [400, 404, 413].includes(e.status))) throw e;
+      // 🔴 The cache can never stop him working: a request turned down over the moving read point is sent again without it.
+      if (e.status === 400 && base.cache_control && /cache/i.test(String(e.message || ""))) { const { cache_control, ...rest } = base; base = rest; i--; console.error("site-ai-background: sending again without the moving cache point:", String(e.message || "").slice(0, 300)); continue; }
+      console.error("site-ai-background: stepping down:", e.status, String(e.message || "").slice(0, 300)); }
   }
   throw last;
 }
@@ -265,7 +278,8 @@ export default async (req) => {
 
   // The conversation, his messages and its answers (with what it changed, so it remembers), starting with him.
   const turns = [];
-  for (const m of (Array.isArray(body.messages) ? body.messages : []).slice(-MAX_TURNS)) {
+  const sent = Array.isArray(body.messages) ? body.messages : [];
+  for (const m of sent.slice(-MAX_TURNS)) {
     const role = m && m.role === "assistant" ? "assistant" : "user", text = String((m && m.text) || "").slice(0, TURN_CHARS).trim();
     if (!text) continue;
     if (turns.length && turns[turns.length - 1].role === role) turns[turns.length - 1].text += `\n\n${text}`; else turns.push({ role, text });
@@ -280,9 +294,18 @@ export default async (req) => {
     const last = messages[messages.length - 1];
     last.content = [{ type: "text", text: siteAIState({ draft, layout, bookOn, structure, pageStructure, bookStructure }) }, { type: "text", text: `HIS MESSAGE\n${turns[turns.length - 1].text}` }];
     messages[0].content = [...pics.blocks, ...messages[0].content];
+    // 🔴 WHAT IT HAS ALREADY READ IS REREAD FROM THE CACHE (Bryson, 2026-12-31: "Cut the AI costs"). Four read points, the
+    // most a request may carry: the instructions (system, 1 hour), the pictures (gatherPictures, 1 hour), the end of the
+    // conversation so far (here, 1 hour: he reads the preview between messages), and a moving one at the end of the newest
+    // message (top level, 5 minutes) so each round rereads the round before it. A cache read costs a twentieth of fresh
+    // input on this model. Longer lived entries come first, as the API requires. The site as it is now (the state) and his
+    // new message stay after the history point: they change every message.
+    markHistory(messages, sent.length + 2 <= MAX_TURNS);
     // 🔴 NO FORCED TOOL. These models refuse a forced tool_choice with an error (KB website-builder), which once made every
     // message here fail. It is asked to answer with the tool (auto); a plain text answer is still shown, with no changes.
-    const base = { model: SITE_AI_MODEL, max_tokens: MAX_OUT, thinking: { type: "adaptive" }, output_config: { effort: "xhigh" },
+    // Effort "high": xhigh cost about two and a half times as much for a point or two more (pricing page, 2026-12-31), and
+    // the thinking rules in the prompt carry the "think for itself" upgrade.
+    const base = { model: SITE_AI_MODEL, max_tokens: MAX_OUT, thinking: { type: "adaptive" }, output_config: { effort: "high" }, cache_control: { type: "ephemeral" },
       system: [{ type: "text", text: `${siteAISystem(cl, { photos, pageRule, pictures: pics })}\n\n${NO_DASH_RULE}`, cache_control: CACHE }],
       tools: [SITE_AI_TOOL], tool_choice: { type: "auto" }, messages };
     const ai = new Anthropic({ maxRetries: 1, timeout: DEADLINE_MS });

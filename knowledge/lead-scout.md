@@ -95,7 +95,9 @@ or is this a waste of time".
   the two strict-output tool schemas (`CANDIDATE_TOOL`, `PROSPECT_TOOL`), and the prompt builders.
 - **`netlify/lib/scout-scoring.mjs`** — the money math + `buildScore()` (see "Scoring" below).
 - **`netlify/lib/scout-providers.mjs`** — the optional real-data providers (see "Providers" below).
-- **`netlify/functions/lead-scout-background.mjs`** — the run. Owner-JWT auth. **Model `claude-opus-5`**
+- **`netlify/functions/lead-scout-background.mjs`** — the run. Owner-JWT auth. **Model `claude-opus-5`** (since
+  2026-12-31 the ladder tries `claude-opus-5-6` first and every request has caching on, so each search step rereads the
+  results so far cheaply; KB `ai-credits-billing`)
   + server tool `web_search_20260209`, adaptive thinking, effort high, **streamed** (`.stream()` +
   `finalMessage()`) because output is well past the ~16k non-streaming timeout. Handles `pause_turn`
   by re-sending with the assistant turn appended (up to 6×).
