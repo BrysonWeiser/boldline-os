@@ -46,7 +46,7 @@ high for everyday edits; older Opus uses to Opus 5.6 (cheaper and newer, but 5.6
 tool and temperature, so each bot needs checking); simple jobs (reading a price list, polishing a service line) to Sonnet
 or Haiku 5.5. Measure on the console's Usage page before and after.
 
-## "Cut the AI costs" (Bryson, 2026-12-31, DONE)
+## "Cut the AI costs" (Bryson, 2026-12-31, DONE and LIVE: merge 86acc17, restore point rollback/20270101T015003Z = 706e324)
 
 Prices checked on the live pricing page that day (per million tokens, input / output, cache read): Opus 5.6 and 5.5
 $4 / $20, read $0.20; Opus 5 and 4.8 $5 / $25, read $0.50; Sonnet 5.6 $2 / $10, read $0.10; Sonnet 5 $2 / $10, read
