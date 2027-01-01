@@ -2,7 +2,7 @@
 name: site-custom-build
 topic: Website
 task: build a website fully custom with the AI chat (its own page layouts, not our templates), fix the AI website builder ignoring his example sites, booking examples, add-ons or packages, or debug why an AI-built page looks or behaves wrong
-keywords: [custom build, build from scratch, set_page, clear_page, design.pages, customBody, cleanCustomHtml, site-custom.mjs, CUSTOM_TOKENS, TOKEN_MARKUP, gatherPictures, askModel, siteAIState, data-own, data-custom, siteAiPack, CompressionStream, gzip, background function 256 KB, claude-opus-5-6, effort high, adaptive thinking, finalMessage, Build my website from scratch, booking examples, add-ons, seHistory]
+keywords: [page check, phone check, PAGE CHECK, sitePhoneCheck, sitePhoneMeasure, blurry photo, stretched photo, premium, cheap, green bar, doodles, glassmobiledetailing, custom build, build from scratch, set_page, clear_page, design.pages, customBody, cleanCustomHtml, site-custom.mjs, CUSTOM_TOKENS, TOKEN_MARKUP, gatherPictures, askModel, siteAIState, data-own, data-custom, siteAiPack, CompressionStream, gzip, background function 256 KB, claude-opus-5-6, effort high, adaptive thinking, finalMessage, Build my website from scratch, booking examples, add-ons, seHistory]
 status: verified
 summary: 2026-12-29 - Bryson "the webiste builder ai ... honestly sucks ... not using/seeing the examples of what i want for websites and booking pages plus the info i uploaded such as the add ons" and "its using the templates ... not changing them or making anything custom". Rebuilt it. The AI now WRITES EACH PAGE'S OWN HTML (set_page) on top of its stylesheet (set_design); the working parts (booking widget with every package + add-on, contact form, every review, every town, services, gallery) are TOKENS the site draws itself, and anything a page must show is added if the AI left it out. Its HTML is cleaned on save AND on every render (no scripts/forms/handlers/styles, only https links or tokens, never BoldLine, only their own photos, no emojis/dashes). It SEES his liked-site screenshots + video frames and booking-page pictures (up to 24 + 8, via smaller signed copies) plus 16 own-photo thumbnails, gets every fact (packages, add-ons and which package each goes with, hours, all towns, reviews, checklist answers), runs on claude-opus-5-6 (fallback 5-5) at effort high with adaptive thinking, streamed, 32000 out, prompt + pictures cached 1h, and remembers what it changed. The OS gzips the body (background functions take 256 KB), waits up to 15 min and picks a running build back up after a refresh. verify-site-custom-pages (118 checks, browser at 390/768/1280/1600).
 verified: 2026-12-29
@@ -91,6 +91,32 @@ verified: 2026-12-29
 - Real chat + preview code driven in a browser at 390 and 1400 (scratchpad aichat/run.mjs): gz body, job resume after a
   refresh, draft merged, change list shown, a link in one preview moves only that preview, no page errors.
 - Not run against the real API from this session (no key here). First real build is the live test.
+
+## Page check + premium rules (2027-01-01)
+He asked: "make sure its also making it good for mobile", then "always make sure words and images are always clear and never
+blurred or distorted ... doesnt make things to small or dispraportioned", and get rid of cheap habits (the heavy green header
+bar; "more enhanced" answered with random little drawings; words stacked in a narrow column). Reference he likes:
+glassmobiledetailing.com (premium through restraint, one even width, proof by the button, photo tiles, no drawings).
+- **The OS measures every page after each AI change** (`sitePhoneCheck` in index.html, runs in HIS browser, costs nothing
+  unless something is wrong). Each page of the draft, at 390 / 768 / 1280, in a hidden frame with the editor preview's
+  sandbox (`allow-scripts` only). Finds: sideways scroll or anything off the side, text under 12px on a phone (14px for long
+  paragraphs), squeezed columns, a word too long for the screen, photos taller than a phone screen, taps under 40px,
+  **blurry photos (shown over 1.15x the file's size), stretched photos (object-fit fill with the wrong shape), blur filters
+  on words or photos**, on a computer: long text under 15px, paragraphs over 26px, an h1 over 11% of the width, and
+  (AI-built pages only, never the first section) words beside a photo filling under half its height.
+- Problems go straight back to the AI as a `PAGE CHECK` message, **once**; its fix is checked again and whatever is left is
+  shown to him with an "Ask the AI to fix these" button (no loops, so at most one extra paid answer per change). Notes
+  (`m.note`) never reach the AI. A newer message from him drops an older check's result.
+- Lazy photos are forced to load first (8s cap), animations are frozen, reveal classes shown. A page that can't be measured
+  says nothing rather than guessing.
+- The prompt's DESIGN BAR got "PREMIUM MEANS RESTRAINT, NEVER CHEAP": no solid header slab (see-through over the first
+  section, then a translucent blurred bar), no doodles/clip art/illustrations as filler (fuller = photos, proof, true numbers,
+  specific copy), one content width (~1200), balanced splits, rows 3 to 4 across, 16 to 18px body, object-fit cover + aspect
+  ratio, never a photo wider than its file, no filters. The reference site is described, never copied, no invented numbers.
+- 🔴 Gotcha hit while building: a literal closing script tag inside the OS's own script ends the whole app (blank screen).
+  The string is split. Pinned in the test.
+- Pinned by `tests/verify-site-phone-check.mjs` (195 checks): all 4 built-in designs, every page, 3 widths measure CLEAN
+  (a false alarm is a paid fix round), a well-made AI page is clean, and each problem above is caught in words.
 
 ## Limits / next
 - The AI's own CSS is not driven through verify-landing-fades / verify-any-count; the prompt states those rules and the
