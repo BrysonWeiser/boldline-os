@@ -15052,7 +15052,103 @@ const seHistory=(snap,list)=>{ const out=[snap,...(Array.isArray(list)?list:[])]
   while(out.length>3&&JSON.stringify(out).length>1500000) out.pop(); return out; };
 // What it said plus what it changed, so in the next message it remembers what it already built.
 const siteAiTurn=(m)=>({role:m.role,text:m.role==="assistant"&&m.done&&m.done.length?`${m.text}\n\nChanges I made: ${m.done.join(". ")}.`:m.text});
-function SiteAIChat({client,draft,setDraft,start,onStarted}){
+// 🔴 THE PHONE CHECK (Bryson, 2027-01-01: "while its making a website which is good for pc i want to make sure its also
+// making it good for mobile as well"). The AI is told to design for phones first, but it never SEES a phone. So after every
+// answer that changed something, the OS opens each page of the draft at phone (390) and tablet (768) width in a hidden
+// copy of the same safe preview, measures it, and sends what does not fit straight back to the AI, once. The rules are
+// the ones verify-site-phone-format holds our own designs to, plus squeezed columns (a computer layout left on a phone).
+// Measured inside the page, written without arrows or spreads so it runs as written when injected (toString).
+function sitePhoneMeasure(T){
+  var st=document.createElement("style");
+  st.textContent="*,*::before,*::after{animation:none!important;transition:none!important}.rv,.rv *{opacity:1!important;transform:none!important;filter:none!important}";
+  (document.head||document.documentElement).appendChild(st);
+  function vis(e){ for(var x=e;x&&x!==document.documentElement;x=x.parentElement){ var s=getComputedStyle(x); if(s.display==="none"||s.visibility==="hidden"||+s.opacity<0.05) return false; } return true; }
+  function clipped(e){ for(var x=e.parentElement;x&&x!==document.body;x=x.parentElement){ if(/hidden|clip|auto|scroll/.test(getComputedStyle(x).overflowX)) return true; } return false; }
+  function nm(e){ var c=typeof e.className==="string"?e.className.trim().split(/\s+/)[0]:""; var t=(e.textContent||e.getAttribute("alt")||"").replace(/\s+/g," ").trim().slice(0,40);
+    return e.tagName.toLowerCase()+(c?"."+c:"")+(t?" \""+t+"\"":""); }
+  function blurred(e){ for(var x=e;x&&x!==document.documentElement;x=x.parentElement){ var f=getComputedStyle(x).filter; if(f&&f!=="none"&&/blur\((?!0px)/.test(f)) return true; } return false; }
+  function box(e){ var t=1e9,b=-1e9,n=e.querySelectorAll("*"),j,q; for(j=0;j<n.length;j++){ if(!vis(n[j])) continue; q=n[j].getBoundingClientRect(); if(!q.width||!q.height) continue; if(q.top<t) t=q.top; if(q.bottom>b) b=q.bottom; } return b>t?b-t:0; }
+  function measure(){
+    var W=innerWidth,H=innerHeight,out=[],i,k,e,r,fs,own,len,phone=W<=420,desk=W>=1000;
+    if(document.documentElement.scrollWidth>W+1) out.push("the page scrolls sideways ("+document.documentElement.scrollWidth+"px wide on a "+W+"px screen)");
+    var first=document.querySelector("main section")||document.querySelector("section");
+    var list=document.querySelectorAll("h1,h2,h3,h4,p,a,button,li,blockquote,img,video,table");
+    for(i=0;i<list.length;i++){ e=list[i];
+      if(!vis(e)||e.closest("[aria-hidden=true],.marq,.mq")) continue; r=e.getBoundingClientRect(); if(!r.width||!r.height) continue;
+      if((r.right>W+1||r.left<-1)&&!clipped(e)) out.push(nm(e)+" runs off the side of the screen");
+      own=false; for(k=0;k<e.childNodes.length;k++){ if(e.childNodes[k].nodeType===3&&e.childNodes[k].textContent.trim()){ own=true; break; } }
+      fs=parseFloat(getComputedStyle(e).fontSize); len=(e.textContent||"").trim().length;
+      if(phone&&own&&fs<12) out.push(nm(e)+" is too small to read ("+Math.round(fs)+"px)");
+      else if(phone&&own&&fs<14&&/^(P|LI|BLOCKQUOTE)$/.test(e.tagName)&&len>60) out.push(nm(e)+" is "+Math.round(fs)+"px text, small on a phone (16px reads best)");
+      if(own&&/^(P|LI|BLOCKQUOTE)$/.test(e.tagName)&&len>80&&r.width<(phone?150:120)) out.push(nm(e)+" is squeezed into a column "+Math.round(r.width)+"px wide");
+      if(/^H[1-4]$/.test(e.tagName)&&e.scrollWidth>e.clientWidth+2) out.push(nm(e)+" has a word too long to fit");
+      if(desk&&own&&/^(P|LI|BLOCKQUOTE)$/.test(e.tagName)&&len>60&&fs<15&&!e.closest("footer,.ft")) out.push(nm(e)+" is "+Math.round(fs)+"px text, small to read on a computer (16 to 18px reads best)");
+      if(desk&&own&&e.tagName==="P"&&len>90&&fs>26) out.push(nm(e)+" is a paragraph blown up to "+Math.round(fs)+"px");
+      if(desk&&e.tagName==="H1"&&fs>W*0.11) out.push(nm(e)+" is "+Math.round(fs)+"px, too big for the screen");
+      if((own||e.tagName==="IMG")&&r.width>=40&&blurred(e)) out.push(nm(e)+" is blurred");
+      if(e.tagName==="IMG"&&e.naturalWidth&&e.naturalHeight&&r.width>=120&&r.height>=80){ var of=getComputedStyle(e).objectFit,sx=r.width/e.naturalWidth,sy=r.height/e.naturalHeight,rr=r.width/r.height,nr=e.naturalWidth/e.naturalHeight;
+        if((of==="fill"||!of)&&Math.abs(rr-nr)/nr>0.06) out.push("a photo ("+nm(e)+") is stretched out of shape");
+        if((of==="contain"||of==="scale-down"?Math.min(sx,sy):Math.max(sx,sy))>1.15) out.push("a photo ("+nm(e)+") is shown bigger than the file ("+e.naturalWidth+"px wide shown at "+Math.round(r.width)+"px), so it looks blurry"); }
+      if(W<=800&&(e.tagName==="IMG"||e.tagName==="VIDEO")&&r.height>H*0.85&&!(first&&first.contains(e))&&!e.closest("header,[data-scene]")) out.push("a photo ("+nm(e)+") is taller than the screen ("+Math.round(r.height)+"px of "+H+")");
+    }
+    if(phone){ list=document.querySelectorAll(".btn,a[href^='tel:'],.mcta a");
+      for(i=0;i<list.length;i++){ e=list[i]; if(!vis(e)||e.closest("p,footer,.ft,.mnav,[aria-hidden=true]")) continue; r=e.getBoundingClientRect();
+        if(r.width&&r.height<40) out.push(nm(e)+" is too small to tap ("+Math.round(r.height)+"px tall, 44px is the minimum)"); } }
+    // Only on a page the AI built itself (body[data-own]): the built-in designs' page headers pair a short title with a
+    // big photo on purpose, and the AI can't change their layout anyway. Never inside the first section either.
+    if(W>=700&&document.body&&document.body.hasAttribute("data-own")){ var rows=document.querySelectorAll("main *");
+      for(i=0;i<rows.length;i++){ var c=rows[i],d=getComputedStyle(c).display; if(!/grid|flex/.test(d)||!vis(c)||(first&&first.contains(c))) continue;
+        var kids=[].filter.call(c.children,function(x){ return vis(x); }); if(kids.length<2||kids.length>4) continue; var cw=c.getBoundingClientRect().width;
+        for(k=0;k+1<kids.length;k++){ var A=kids[k].getBoundingClientRect(),B=kids[k+1].getBoundingClientRect(); if(Math.min(A.bottom,B.bottom)-Math.max(A.top,B.top)<Math.min(A.height,B.height)*0.5||A.right>B.left+5||A.width<cw*0.22||B.width<cw*0.22) continue;
+          var pair=[kids[k],kids[k+1]],m=null,t=null; for(var j=0;j<2;j++){ var hasM=pair[j].matches("img,video,picture,figure")||pair[j].querySelector("img,video"); if(hasM&&!m) m=pair[j]; else if(!hasM&&!t) t=pair[j]; }
+          if(!m||!t) continue; var mh=m.getBoundingClientRect().height,th=box(t); if(mh>=380&&th&&th<mh*0.5) out.push("the words beside a photo (\""+(t.textContent||"").replace(/\s+/g," ").trim().slice(0,30)+"\") fill under half its height ("+Math.round(th)+" of "+Math.round(mh)+"px), leaving empty space"); } } }
+    var seen={},uniq=[]; for(i=0;i<out.length;i++){ if(!seen[out[i]]){ seen[out[i]]=1; uniq.push(out[i]); } }
+    return uniq.slice(0,25);
+  }
+  function go(){ var out=null; try{ out=measure(); }catch(x){ out=null; } try{ parent.postMessage({blPhoneCheck:T,problems:out},"*"); }catch(x){} }
+  // Photos further down are lazy and would never load in a frame nobody scrolls: load them all, then measure (8s at most).
+  function pics(){ var l=[].slice.call(document.images),n=l.length,d=0; return new Promise(function(res){ if(!n) return res(); var t=setTimeout(res,8000);
+    function one(){ if(++d>=n){ clearTimeout(t); res(); } }
+    l.forEach(function(im){ try{ im.loading="eager"; }catch(x){} if(im.complete) one(); else { im.addEventListener("load",one); im.addEventListener("error",one); } }); }); }
+  function ready(){ var f=document.fonts&&document.fonts.ready; (f||Promise.resolve()).then(pics,pics).then(function(){ setTimeout(go,400); }); }
+  if(document.readyState==="complete") ready(); else addEventListener("load",ready);
+}
+// The preview page with the measuring script added. Only ever put in the hidden check frame, never on a site.
+const sitePhoneCheckDoc=(html,token)=>{ const tag="<scr"+"ipt>("+sitePhoneMeasure.toString()+")("+JSON.stringify(String(token))+");<"+"/script>";   // split, or it would end the OS's own script here
+  const i=String(html).lastIndexOf("</body>"); return i>=0?html.slice(0,i)+tag+html.slice(i):html+tag; };
+const SITE_CHECK_SIZES=[[390,844,"phone"],[768,1024,"tablet"],[1280,800,"computer"]];
+// One page at one width, in a hidden frame: the same sandbox as the editor's preview (scripts, no same-origin), so its
+// form refuses to send and its links cannot move the OS (verify-preview-safety). null when it could not be measured.
+const sitePhoneFrame=(doc,token,w,h)=>new Promise((res)=>{
+  const f=document.createElement("iframe");
+  f.setAttribute("sandbox","allow-scripts"); f.setAttribute("aria-hidden","true"); f.setAttribute("title","Phone check"); f.tabIndex=-1;
+  f.style.cssText="position:fixed;left:0;top:0;width:"+w+"px;height:"+h+"px;border:0;opacity:0;pointer-events:none;z-index:-1";
+  let over=false; const end=(v)=>{ if(over) return; over=true; window.removeEventListener("message",on); clearTimeout(t); f.remove(); res(v); };
+  const on=(e)=>{ const d=e&&e.data; if(d&&d.blPhoneCheck===token&&e.source===f.contentWindow) end(Array.isArray(d.problems)?d.problems.map(String):null); };
+  window.addEventListener("message",on); const t=setTimeout(()=>end(null),20000);
+  f.srcdoc=doc; document.body.appendChild(f); });
+// Every page of the draft at both widths, four at a time. Returns [{page,label,size,problems}] for the ones with problems,
+// or null when nothing could be measured at all (the check then says nothing rather than guess).
+async function sitePhoneCheck(client,pages,theme){
+  const { data:{ session } }=await supabaseClient.auth.getSession();
+  const auth="Bearer "+((session&&session.access_token)||"");
+  const jobs=[]; for(const [id,label] of pages) for(const [w,h,size] of SITE_CHECK_SIZES) jobs.push({page:id||"home",label,w,h,size});
+  const found=[]; let measured=0;
+  const one=async(j)=>{ try{
+    const r=await fetch("/.netlify/functions/site",{method:"POST",headers:{"Content-Type":"application/json",Authorization:auth},body:JSON.stringify({action:"preview",client,page:j.page,theme})});
+    if(!r.ok) return; const token="pc-"+Math.random().toString(36).slice(2,10);
+    const got=await sitePhoneFrame(sitePhoneCheckDoc(await r.text(),token),token,j.w,j.h);
+    if(got){ measured++; if(got.length) found.push({page:j.page,label:j.label,size:j.size,problems:got}); }
+  }catch(e){} };
+  for(let i=0;i<jobs.length;i+=4) await Promise.all(jobs.slice(i,i+4).map(one));
+  return measured?found:null;
+}
+// What the check found, one line per page and problem (the same problem at both widths is one line).
+const sitePhoneLines=(found)=>{ const by=new Map();
+  for(const f of found||[]) for(const p of f.problems){ const k=f.label+"|"+p; const x=by.get(k)||{label:f.label,p,sizes:[]}; x.sizes.push(f.size); by.set(k,x); }
+  return [...by.values()].slice(0,15).map(x=>`${x.label} page, ${x.sizes.join(" and ")}: ${x.p}`); };
+const sitePhoneAsk=(lines)=>`PAGE CHECK (sent by the OS, not typed by him). I opened every page of the draft on a phone (390 pixels), a tablet (768) and a computer (1280) and measured it. These need fixing:\n${lines.map(l=>"- "+l).join("\n")}\nFix each one. When only the phone or tablet is named, use media queries for those widths and leave the computer layout exactly as it is. Photos: object-fit:cover with an aspect-ratio, never wider than the file, no blur. Change nothing else. Reply in one or two short sentences.`;
+function SiteAIChat({client,draft,setDraft,start,onStarted,phoneTarget}){
   const store="bl-siteai-"+client.id, jobKey="bl-siteai-job-"+client.id;
   const [msgs,setMsgs]=useState(()=>{ try{ return JSON.parse(localStorage.getItem(store)||"[]").slice(-30); }catch(e){ return []; } });
   const [text,setText]=useState("");
@@ -15061,6 +15157,11 @@ function SiteAIChat({client,draft,setDraft,start,onStarted}){
   const [,setTick]=useState(0);
   const alive=useRef(true);
   const [progress,setProgress]=useState([]);   // what a longer list has got done so far, while it works through the rest
+  // The phone check (sitePhoneCheck): asked for after every answer that changed something. autoRef marks a message the
+  // check itself sent, so its own answer is checked and shown but never sent back again (no loop, one extra answer at most).
+  const [pendingCheck,setPendingCheck]=useState(null), [checking,setChecking]=useState(false);
+  const autoRef=useRef(false), busyRef=useRef(false), seqRef=useRef(0), sendRef=useRef(null), targetRef=useRef(phoneTarget);
+  targetRef.current=phoneTarget; busyRef.current=busy;
   useEffect(()=>()=>{ alive.current=false; },[]);
   useEffect(()=>{ if(!busy) return; const t=setInterval(()=>setTick(x=>x+1),5000); return ()=>clearInterval(t); },[busy]);
   const endRef=useRef(null);
@@ -15077,7 +15178,9 @@ function SiteAIChat({client,draft,setDraft,start,onStarted}){
       if(job&&job.status==="done"){
         // Merged, so what the AI does not touch (the photo gallery, the reviews) stays as it was in the draft.
         if(job.draft) setDraft(d=>({...d,...job.draft}));
-        setMsgs(m=>[...m,{role:"assistant",text:job.reply,suggestions:job.suggestions||[],done:job.done||[],skipped:job.skipped||[]}]); return true;
+        setMsgs(m=>[...m,{role:"assistant",text:job.reply,suggestions:job.suggestions||[],done:job.done||[],skipped:job.skipped||[]}]);
+        if(job.draft&&(job.done||[]).length) setPendingCheck({auto:autoRef.current,seq:seqRef.current});
+        return true;
       }
       if(job&&job.status==="error") throw new Error(job.error);
       if(job&&job.status==="running"&&Array.isArray(job.progress)) setProgress(job.progress);
@@ -15089,17 +15192,19 @@ function SiteAIChat({client,draft,setDraft,start,onStarted}){
     try{ left=(await wait(job,started))===false; }catch(e){ if(alive.current) setMsgs(m=>[...m,{role:"assistant",text:e.message||"Something went wrong.",error:true}]); }
     if(left) return;
     try{ localStorage.removeItem(jobKey); }catch(e){} setBusy(false); setProgress([]); };
-  const send=async(t0)=>{
+  const send=async(t0,opts={})=>{
     const t=String(t0||text).trim(); if(!t||busy) return;
-    const next=[...msgs,{role:"user",text:t}]; setMsgs(next); setText(""); setBusy(true);
+    const next=[...msgs,{role:"user",text:t,...(opts.auto?{auto:true}:{}),...(opts.shown?{shown:opts.shown}:{})}]; setMsgs(next); if(!opts.auto) setText(""); setBusy(true);
+    autoRef.current=!!opts.auto; seqRef.current++;
     const started=Date.now(); setSince(started);
     try{
       const jobId=`ai-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
-      const packed=await siteAiPack({draft,messages:next.filter(m=>!m.error).map(siteAiTurn)});
+      // The check's own notes (m.note) are for him; the AI only ever sees the conversation.
+      const packed=await siteAiPack({draft,messages:next.filter(m=>!m.error&&!m.note).map(siteAiTurn)});
       const r=await fetch("/.netlify/functions/site-ai-background",{method:"POST",headers:await headers(),
         body:JSON.stringify(packed.gz?{clientId:client.id,jobId,gz:packed.gz}:{clientId:client.id,jobId,...packed.raw})});
       if(r.status!==202&&!r.ok){ const d=await r.json().catch(()=>({})); throw new Error(d.error||"Couldn't reach the AI."); }
-      try{ localStorage.setItem(jobKey,JSON.stringify({jobId,started})); }catch(e){}
+      try{ localStorage.setItem(jobKey,JSON.stringify({jobId,started,auto:!!opts.auto})); }catch(e){}
       await new Promise(res=>setTimeout(res,4000));
       await finish(jobId,started); return;
     }catch(e){ setMsgs(m=>[...m,{role:"assistant",text:e.message||"Something went wrong.",error:true}]); }
@@ -15107,9 +15212,24 @@ function SiteAIChat({client,draft,setDraft,start,onStarted}){
   };
   // A build that was still running when he refreshed or left: pick its answer up (it waits on the record for an hour).
   useEffect(()=>{ let j=null; try{ j=JSON.parse(localStorage.getItem(jobKey)||"null"); }catch(e){}
-    if(j&&j.jobId&&Date.now()-Number(j.started||0)<60*60*1000){ setBusy(true); setSince(Number(j.started)); finish(j.jobId,Number(j.started)); }
+    if(j&&j.jobId&&Date.now()-Number(j.started||0)<60*60*1000){ autoRef.current=!!j.auto; setBusy(true); setSince(Number(j.started)); finish(j.jobId,Number(j.started)); }
     else{ try{ localStorage.removeItem(jobKey); }catch(e){} } },[client.id]); // eslint-disable-line
   useEffect(()=>{ if(start&&!busy){ send(start); onStarted&&onStarted(); } },[start]); // eslint-disable-line
+  sendRef.current=send;
+  // 🔴 After every change: every page at phone and tablet width. What does not fit goes straight back to the AI once; if
+  // its fix still leaves something, he sees the list and a button to send it again. A new message from him in the
+  // meantime wins (the result is for a draft that is about to change again).
+  useEffect(()=>{ if(!pendingCheck||!targetRef.current) return;
+    const {auto,seq}=pendingCheck; setPendingCheck(null);
+    (async()=>{ setChecking(true); let found=null;
+      try{ const t=targetRef.current(); found=await sitePhoneCheck(t.client,t.pages,t.theme); }catch(e){ found=null; }
+      if(!alive.current) return; setChecking(false);
+      if(found===null||seq!==seqRef.current) return;
+      if(!found.length){ setMsgs(m=>[...m,{role:"assistant",note:true,text:"Page check: every page looks right on a phone, a tablet and a computer."}]); return; }
+      const lines=sitePhoneLines(found), n=lines.length;
+      if(!auto&&!busyRef.current){ sendRef.current(sitePhoneAsk(lines),{auto:true,shown:`Page check: found ${n} thing${n===1?"":"s"} to fix (sizes, photos or layout), so I sent ${n===1?"it":"them"} to the AI.`}); return; }
+      setMsgs(m=>[...m,{role:"assistant",note:true,phone:lines,text:`Page check: ${n} thing${n===1?"":"s"} still need${n===1?"s":""} fixing.`}]);
+    })(); },[pendingCheck]); // eslint-disable-line
   const built=Object.keys((draft&&draft.design&&draft.design.pages)||{}).filter(k=>draft.design.pages[k]).length;
   const starters=[built?"Build the next page":"Build my website from scratch",...((client.bookingLikes||[]).length&&bookingOnOS(client)?["Make the Book page like my booking examples"]:[]),"What would you change to get more bookings?","Is anything on the site hurting us?","Surprise me with some big ideas"];
   const secs=busy&&since?Math.max(0,Math.round((Date.now()-since)/1000)):0, clock=`${Math.floor(secs/60)}:${String(secs%60).padStart(2,"0")}`;
@@ -15119,14 +15239,17 @@ function SiteAIChat({client,draft,setDraft,start,onStarted}){
         {msgs.length===0&&<div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.6}}>Tell it what you want in your own words, like you'd text a designer. It can build every page from scratch in a design of its own, looking at the websites and booking pages you like, your photos, and everything the OS knows about the business. It changes the preview, and Save puts it on the website. It tells you straight if something's a bad idea. A big build takes a few minutes and costs up to about a dollar of AI time; a quick question costs cents.</div>}
         {msgs.map((m,i)=>(
           <div key={i} style={{alignSelf:m.role==="user"?"flex-end":"flex-start",maxWidth:"88%",padding:"9px 12px",borderRadius:12,fontSize:12.5,lineHeight:1.55,whiteSpace:"pre-wrap",
-            backgroundColor:m.role==="user"?C.goldDim:"rgba(255,255,255,.04)",border:`1px solid ${m.role==="user"?C.borderAccent:m.error?C.red+"55":C.border}`,color:m.error?C.red:C.text}}>
-            {m.text}
+            backgroundColor:m.role==="user"?C.goldDim:"rgba(255,255,255,.04)",border:`1px solid ${m.role==="user"?C.borderAccent:m.error?C.red+"55":C.border}`,color:m.error?C.red:m.note?(m.phone?C.amber:C.green):C.text}}>
+            {m.shown||m.text}
+            {m.phone&&m.phone.length>0&&<div style={{marginTop:6,fontSize:11,color:C.textDim}}>{m.phone.map((x,j)=><div key={j}>{x}</div>)}
+              <button onClick={()=>send(sitePhoneAsk(m.phone),{auto:true,shown:"Page check: sent these to the AI to fix again."})} disabled={busy} style={{marginTop:7,padding:"6px 10px",fontSize:11,fontWeight:700,borderRadius:999,border:`1px solid ${C.borderAccent}`,background:"transparent",color:C.gold,cursor:busy?"default":"pointer"}}>Ask the AI to fix these</button></div>}
             {m.done&&m.done.length>0&&<div style={{marginTop:7,fontSize:11.5,color:C.green}}>{m.done.map((x,j)=><div key={j}>✓ {x}</div>)}<div style={{color:C.textMuted,marginTop:3}}>In the preview below. Press Save to put it on the website.</div></div>}
             {m.skipped&&m.skipped.length>0&&<div style={{marginTop:5,fontSize:11,color:C.amber}}>{m.skipped.map((x,j)=><div key={j}>{x}</div>)}</div>}
             {m.suggestions&&m.suggestions.length>0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:8}}>{m.suggestions.map((x,j)=><button key={j} onClick={()=>send(x)} disabled={busy} style={{padding:"6px 10px",fontSize:11,fontWeight:600,borderRadius:16,border:`1px solid ${C.borderAccent}`,backgroundColor:"transparent",color:C.gold,cursor:"pointer",textAlign:"left",fontFamily:"inherit"}}>{x}</button>)}</div>}
           </div>))}
         {busy&&<div role="status" style={{alignSelf:"flex-start",fontSize:11.5,color:C.textMuted,padding:"6px 2px",lineHeight:1.55}}>{secs<45?"Thinking it over…":secs<300?`Building it (${clock}). Whole pages take a few minutes. You can keep working; the answer lands here.`:`Still building (${clock}). A big build can take up to 10 minutes.`}</div>}
         {busy&&progress.length>0&&<div style={{alignSelf:"flex-start",fontSize:11.5,color:C.green,padding:"0 2px 6px",lineHeight:1.6}}>{progress.map((x,k)=><div key={k}>✓ {x}</div>)}<div style={{color:C.textMuted}}>Working through the rest…</div></div>}
+        {checking&&!busy&&<div role="status" style={{alignSelf:"flex-start",fontSize:11.5,color:C.textMuted,padding:"6px 2px"}}>Checking every page on a phone, a tablet and a computer…</div>}
         <div ref={endRef}/>
       </div>
       {msgs.length===0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",margin:"6px 0"}}>{starters.map(x=><button key={x} onClick={()=>send(x==="Build my website from scratch"?SITE_AI_DESIGN_ASK:x)} disabled={busy} style={{padding:"6px 10px",fontSize:11,fontWeight:600,borderRadius:16,border:`1px solid ${C.border}`,backgroundColor:"transparent",color:C.textDim,cursor:"pointer",fontFamily:"inherit"}}>{x}</button>)}</div>}
@@ -15323,10 +15446,12 @@ function SiteEditorCard({client,onUpdate,pitch}){
     preview.website={...preview.website,content:pc.content,stock:pc.stock||[],theme:pc.theme||"showcase",...(pc.mode?{mode:pc.mode}:{}),layout:{},blocks:[],photoPick:draft.photoPick||{}}; }
   const siteTheme=pitch?((pc&&pc.theme)||"showcase"):draft.design&&draft.design.on!==false?"custom":(w.theme||"aurora");
   previewRef.current=preview;
+  const phoneRef=useRef(null);
   // Every page of the site (the Book page while online booking is on), marked with a dot when the AI built it from scratch.
   const pvPages=[["","Home"],...SITE_PAGE_TABS.slice(1),...(bookingOnOS(preview)?[["book","Book"]]:[]),...(draft.extraPages||[]).map(p=>["x-"+p.slug,p.title])];
   const built=siteTheme==="custom"&&draft.design&&draft.design.pages?draft.design.pages:{};
   const pvShown=pvPage&&pvPages.some(p=>p[0]===pvPage)?pvPage:open==="people"?"about":open==="reviews"?"reviews":"home";
+  phoneRef.current={client:preview,pages:pvPages,theme:siteTheme};   // what the AI chat's phone check opens (sitePhoneCheck)
   const allOwn=(client.mediaLibrary||[]).filter(m=>m&&(m.category==="photo"||(m.category==="logo"&&m.both))&&/^https:/.test(m.url||""));
   const chkOf=(u)=>((chk&&chk.photos)||[]).find(p=>String(p.url).split("?")[0]===String(u).split("?")[0]);
   const onSite=allOwn.filter(m=>{ const c=chkOf(m.url); return c&&!c.off&&c.pages.length&&c.loads!==false; }).length;
@@ -15355,7 +15480,7 @@ function SiteEditorCard({client,onUpdate,pitch}){
           :<div style={{marginTop:4,color:C.green}}>✓ Every service, review and story paragraph is on the site.</div>)}
       </div>
 
-      {open==="ai"&&(custom?<SiteAIChat client={client} draft={draft} setDraft={setDraft} start={aiStart} onStarted={()=>setAiStart("")}/>:<SignatureUpsell client={client}/>)}
+      {open==="ai"&&(custom?<SiteAIChat client={client} draft={draft} setDraft={setDraft} start={aiStart} onStarted={()=>setAiStart("")} phoneTarget={()=>phoneRef.current}/>:<SignatureUpsell client={client}/>)}
 
       {open==="videos"&&(()=>{
         const vids=(client.mediaLibrary||[]).filter(m=>m&&m.category==="video"&&/^https:/.test(m.url||""));
