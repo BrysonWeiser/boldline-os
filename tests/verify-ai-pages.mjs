@@ -48,9 +48,9 @@ const page = (h = "Fleet washing done right") => ({ headline: h, intro: "We keep
   ok("it sees the pages the site has", /"slug":"gift-cards"/.test(A.siteAIState({ draft: { content: {}, extraPages: [{ slug: "gift-cards", title: "Gift Cards", content: page() }] }, layout: [] })));
   ok("a client's allowance is in the brief", /agreement includes 3 extra pages/.test(P));
   ok("🔴 the brief itself has no dashes", !/[\u2013\u2014]/.test(P.replace(/"intro":"[^"]*"/g, "")));
-  const bg = readFileSync(new URL("../netlify/functions/site-ai-background.mjs", import.meta.url), "utf8");
+  const bg = readFileSync(new URL("../netlify/functions/site-ai-background.mjs", import.meta.url), "utf8") + readFileSync(new URL("../netlify/lib/site-job.mjs", import.meta.url), "utf8");   // prep shared since 2027-01-02
   ok("🔴 a client past their pages gets a paid-page warning from the AI", /extraPageAllowance\(termsOf\(cl\)\)/.test(bg) && /paid extra page/.test(bg) && /Heads up: that's/.test(bg));
-  ok("the house writing rules run over new pages", /extraPages\.map\(\(p\) => \(\{ \.\.\.p, title: humanize\(p\.title\), content: humanizeDeep\(p\.content\)/.test(bg));
+  ok("the house writing rules run over new pages", /out\.extraPages = out\.extraPages\.map\(\(p\) => \(\{ \.\.\.p, title: humanize\(p\.title\), content: humanizeDeep\(p\.content\)/.test(bg));
 }
 
 // ── The OS editor ──

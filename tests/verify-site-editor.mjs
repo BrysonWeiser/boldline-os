@@ -121,7 +121,7 @@ ok("an added section with no place goes just before the closing call to action",
   // what Bryson asked it for. It designs the look and builds pages of its own now, and is never told otherwise.
   ok("🔴 it knows it designs the look and builds pages of its own, and is never told it can't", /set_design/.test(P) && /you write each page's own HTML from scratch/.test(P) && /whole new pages \(add_page/.test(P)
     && !/cannot change the design style/i.test(P) && !/cannot change the design style/i.test(src("netlify/lib/site-ai.mjs")));
-  const F = src("netlify/functions/site-ai-background.mjs");
+  const F = src("netlify/functions/site-ai-background.mjs") + src("netlify/lib/site-job.mjs");   // prep + job writing shared with site-claude since 2027-01-02
   ok("🔴 the AI never writes the website: its one write is its answer, on its own server-owned key", (F.match(/\.update\(/g) || []).length === 1 && /\.update\(\{ data: \{ \.\.\.row\.data, siteAiJob: job \}/.test(F) && /"siteAiJob"[,\]]/.test(UI));
   ok("🔴 signed in", /db\.auth\.getUser\(jwt\)/.test(F));
   // 🔴 Bryson, 2026-12-29: "i also cant scroll in this preview". A shrunk preview ignored the mouse entirely.
@@ -132,7 +132,7 @@ ok("an added section with no place goes just before the closing call to action",
     && /uses\.length \? uses : \[\{ input: \{ reply: said, suggestions: \[\], changes: \[\] \} \}\]/.test(F) && /const a = cleanAnswer\(use\.input\)/.test(F));
   ok("a safety decline is retried on another model, and a refused request steps down (plain, the Opus before, no pictures)", /fallbacks: "default"/.test(F) && /if \(!\(e && \[400, 404, 413\]\.includes\(e\.status\)\)\) throw e;/.test(F)
     && /model: SITE_AI_FALLBACK_MODEL/.test(F) && /noPics\(/.test(F));
-  ok("the words it writes follow the house rules, links are left alone", /humanizeDeep\(applied\.draft\.content\)/.test(F) && /NO_DASH_RULE/.test(F));
+  ok("the words it writes follow the house rules, links are left alone", /out\.content = humanizeDeep\(out\.content\)/.test(F) && /draft: finishSiteDraft\(cur, job, skipped\)/.test(F) && /NO_DASH_RULE/.test(F));
   const Pl = src("netlify/functions/site-ai-poll.mjs");
   ok("an answer is only handed back for the question that was asked", /job && job\.id === String\(body\.jobId \|\| ""\) \? job : null/.test(Pl));
 }
@@ -143,7 +143,7 @@ ok("an added section with no place goes just before the closing call to action",
   ok("🔴 a button at the top of the Website tab jumps to the editor (he couldn't find it)", /getElementById\("site-editor-card"\)\.scrollIntoView/.test(UI) && /Edit photos, reviews and Meet the \{sePeopleWord\(client\)\}/.test(UI));
   ok("🔴 the AI editor and new sections are his own businesses and Signature clients only, in the OS and on the server",
     /const custom=isOwned\(client\)\|\|wdTerms\(client\)\.tier==="signature";/.test(UI) && /\{open==="ai"&&\(custom\?<SiteAIChat/.test(UI) && /\{custom\?<div style=\{\{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",marginTop:8\}\}>/.test(UI)
-    && /if \(!isOwned\(row\.data\) && termsOf\(row\.data\)\.tier !== "signature"\)/.test(src("netlify/functions/site-ai-background.mjs")));
+    && /export const siteAiAllowed = \(cl\) => isOwned\(cl\) \|\| termsOf\(cl\)\.tier === "signature"/.test(src("netlify/lib/site-job.mjs")) && /if \(!siteAiAllowed\(row\.data\)\)/.test(src("netlify/functions/site-ai-background.mjs")));
   ok("a standard client sees what Signature adds and how to offer it", /The AI editor comes with the Signature website/.test(UI));
   ok("for a client, it says their changes count toward their rounds", /count toward their rounds of changes/.test(UI));
   {

@@ -12,22 +12,13 @@
 // pages he likes, small copies of his own photos), gets every fact the OS holds, builds pages of its own, and runs on the
 // newest Opus thinking harder, streamed, with the parts that never change between messages cached.
 import { gunzipSync } from "node:zlib";
-import { isPhotoImg } from "../lib/media-roles.mjs";
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL } from "../lib/report-shared.mjs";
-import { isOwned } from "../lib/owned.mjs";
-import { termsOf, extraPageAllowance } from "../lib/website-deal.mjs";
-import { homeLayout, renderSite } from "../lib/site-render.mjs";
-import { designStructure } from "../lib/site-design.mjs";
-import { bookingOn } from "../lib/booking.mjs";
-import { siteHost } from "../lib/site-likes.mjs";
-import { humanize, humanizeDeep, NO_DASH_RULE } from "../lib/humanize.mjs";
+import { humanize, NO_DASH_RULE } from "../lib/humanize.mjs";
+import { siteAiAllowed, writeJob, pictureJobs, pool, PICTURE_SECTIONS, prepareSiteJob, finishSiteDraft, MAX_TURNS } from "../lib/site-job.mjs";
 import { SITE_AI_MODEL, SITE_AI_FALLBACK_MODEL, SITE_AI_TOOL, siteAISystem, siteAIState, applySiteOps, cleanAnswer } from "../lib/site-ai.mjs";
 
-const OWNER_FILES = "owner-files";         // the business's private file store (BUCKET in owner-files.mjs)
-const LIKE_PICS = 24, BOOK_PICS = 8, OWN_PICS = 16;
-const MAX_TURNS = 16, TURN_CHARS = 6000;
 // Netlify stops a background function at 15 minutes; the answer (or the error) must be written before that.
 const DEADLINE_MS = 14 * 60 * 1000;
 const MAX_OUT = 32000;
@@ -63,13 +54,6 @@ export function markHistory(messages, steady = true) {
 
 const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
 
-async function writeJob(db, clientId, job) {
-  const { data: row } = await db.from("clients").select("data").eq("id", clientId).maybeSingle();
-  if (!row || !row.data) return;
-  const { error } = await db.from("clients").update({ data: { ...row.data, siteAiJob: job }, updated_at: new Date().toISOString() }).eq("id", clientId);
-  if (error) console.error("site-ai-background: could not store the answer:", error.message);
-}
-
 // ── Pictures ─────────────────────────────────────────────────────────────────────────────────────────────────
 // Downloaded here and sent as data, never as links: one broken link would fail the whole request, and the same bytes
 // each time keep the cache working (a private link changes every time it is made). The type is read from the file
@@ -89,58 +73,17 @@ async function picture(url) {
     return { type: "image", source: { type: "base64", media_type: type, data: b.toString("base64") } };
   } catch (e) { return null; }
 }
-// 🔴 A smaller copy from storage, never the file itself: the stored file keeps its full size (KB os-photo-weight), and a
-// full-page screenshot could be too tall for the AI to take at all.
-const signedSmall = async (db, path, px) => { try {
-  const { data } = await db.storage.from(OWNER_FILES).createSignedUrl(path, 600, { transform: { width: px, height: px, resize: "contain", quality: 75 } });
-  return (data && data.signedUrl) || ""; } catch (e) { return ""; } };
-const publicSmall = (u, px) => { const s = String(u || "").split("?")[0], mark = "/storage/v1/object/public/", i = s.indexOf(mark);
-  return i < 0 || /\.svg$/i.test(s) ? "" : `${s.slice(0, i)}/storage/v1/render/image/public/${s.slice(i + mark.length)}?width=${px}&height=${px}&resize=contain&quality=70`; };
-// A fair share for every group: one each in turn until the cap, so every site he likes is seen.
-const fair = (groups, cap) => { const take = groups.map(() => 0); let left = cap, more = true;
-  while (left > 0 && more) { more = false; groups.forEach((g, i) => { if (left > 0 && take[i] < g.length) { take[i]++; left--; more = true; } }); }
-  return groups.map((g, i) => g.slice(0, take[i])); };
-const pool = async (items, n, fn) => { const out = new Array(items.length); let i = 0;
-  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } }));
-  return out; };
-
 export async function gatherPictures(db, cl, photos) {
-  const id = String(cl.id || "");
-  const img = (p) => typeof p === "string" && p.startsWith(`${id}/`) && !p.includes("..") && /\.(png|jpe?g|webp|gif)$/i.test(p);
-  const clip = (s, n) => String(s || "").replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim().slice(0, n);
-  // The websites he likes: every screenshot, then up to four frames spread through each video.
-  const likes = (Array.isArray(cl.siteLikes) ? cl.siteLikes : []).filter((e) => e && e.use !== false).slice(0, 12);
-  const likeGroups = fair(likes.map((e) => { const fr = (e.frames || []).filter((p) => img(p) && p.startsWith(`${id}/likes/`));
-    const spread = fr.length <= 4 ? fr : [0, 1, 2, 3].map((k) => fr[Math.round((k * (fr.length - 1)) / 3)]);
-    return [...(e.shots || []).filter((p) => img(p) && p.startsWith(`${id}/likes/`)).slice(0, 4), ...spread]; }), LIKE_PICS);
-  const bookLikes = (Array.isArray(cl.bookingLikes) ? cl.bookingLikes : []).filter(Boolean).slice(0, 12);
-  const bookGroups = fair(bookLikes.map((x) => (x.files || []).map((f) => String((f && f.path) || "")).filter((p) => img(p) && p.startsWith(`${id}/booking/`))), BOOK_PICS);
-  const own = photos.filter((p) => p.own).slice(0, OWN_PICS);
-  const jobs = [
-    ...likeGroups.flatMap((g, i) => g.map((path, k) => ({ kind: "like", i, k, n: g.length, path }))),
-    ...bookGroups.flatMap((g, i) => g.map((path, k) => ({ kind: "book", i, k, n: g.length, path }))),
-    ...own.map((p) => ({ kind: "own", p })),
-  ];
-  const got = await pool(jobs, 8, async (j) => picture(j.kind === "own" ? publicSmall(j.p.url, 400) : await signedSmall(db, j.path, 1568)));
+  const { jobs } = await pictureJobs(db, cl, photos);
+  const got = await pool(jobs, 8, async (j) => picture(j.url));
   const blocks = [];
   const head = (text) => blocks.push({ type: "text", text });
   const ok = jobs.map((j, x) => ({ ...j, pic: got[x] })).filter((j) => j.pic);
   const likeOk = ok.filter((j) => j.kind === "like"), bookOk = ok.filter((j) => j.kind === "book"), ownOk = ok.filter((j) => j.kind === "own");
-  if (likeOk.length) {
-    head("PICTURES OF WEBSITES HE LIKES. This is the direction for the look and the layout. Take the feel, never their words, names, logos or offers.");
-    for (const j of likeOk) { const e = likes[j.i];
-      head(`Website he likes, example ${j.i + 1}${siteHost(e.url) ? ` (${siteHost(e.url)})` : ""}, picture ${j.k + 1} of ${j.n}${j.k === 0 && e.note ? `. What he likes about it: ${clip(e.note, 300)}` : ""}`);
-      blocks.push(j.pic); }
-  }
-  if (bookOk.length) {
-    head("PICTURES OF BOOKING PAGES HE LIKES. Style the Book page and the booking steps in this direction.");
-    for (const j of bookOk) { const x = bookLikes[j.i];
-      head(`Booking page he likes, example ${j.i + 1}, picture ${j.k + 1} of ${j.n}${j.k === 0 && x.note ? `. What he wants from it: ${clip(x.note, 300)}` : ""}`);
-      blocks.push(j.pic); }
-  }
-  if (ownOk.length) {
-    head("SMALL COPIES OF THE BUSINESS'S OWN PHOTOS, so you know what each one shows. On a page, use the address written above it.");
-    for (const j of ownOk) { head(`Photo ${j.p.url}${j.p.subject ? ` (${j.p.subject})` : ""}${j.p.label ? ` ${clip(j.p.label, 60)}` : ""}`); blocks.push(j.pic); }
+  for (const [kind, list] of [["like", likeOk], ["book", bookOk], ["own", ownOk]]) {
+    if (!list.length) continue;
+    head(PICTURE_SECTIONS[kind]);
+    for (const j of list) { head(j.label); blocks.push(j.pic); }
   }
   // The breakpoint after the last picture: everything up to here is the same from one message to the next.
   if (blocks.length) blocks[blocks.length - 1] = { ...blocks[blocks.length - 1], cache_control: CACHE };
@@ -239,53 +182,11 @@ export default async (req) => {
     catch (e) { return fail("That message didn't come through. Try sending it again."); }
   }
   // His own businesses, and clients on the Signature website (the premium tier the AI editor is part of).
-  if (!isOwned(row.data) && termsOf(row.data).tier !== "signature") return fail("The AI editor comes with the Signature website.", 403);
+  if (!siteAiAllowed(row.data)) return fail("The AI editor comes with the Signature website.", 403);
   const cl = { ...row.data, id: clientId };
-  const d0 = body.draft || {};
-  const draft = { content: d0.content || (cl.website || {}).content || {}, layout: d0.layout || {}, blocks: Array.isArray(d0.blocks) ? d0.blocks : [], photoPick: d0.photoPick || {},
-    extraPages: Array.isArray(d0.extraPages) ? d0.extraPages : (((cl.website || {}).extraPages) || []),
-    ...((d0.design || (cl.website || {}).design) ? { design: d0.design || cl.website.design } : {}),
-    headerLogo: (d0.headerLogo || (cl.website || {}).headerLogo) === "icon" ? "icon" : "main" };
-  // A client's extra pages are paid for (KB website-builder): past what their agreement includes, a new page is a paid
-  // extra. The AI says so and still builds it in the draft when asked; the OS asks again before it is saved. (The count
-  // of pages the site has now is in the state below, so this line stays the same from one message to the next.)
-  const owned = isOwned(cl), allow = owned ? Infinity : extraPageAllowance(termsOf(cl)), price = termsOf(cl).extraPagePrice;
-  const pageRule = owned ? "" : `This is a client's website. Their agreement includes ${allow} extra page${allow === 1 ? "" : "s"}. If he asks for a page past that, tell him in one line that it's a paid extra page${price ? ` (${"$" + price} each on their agreement)` : ""} and needs adding to what they pay before it goes live, then build it if he still wants it.`;
-  // The photos it may use: their own (minus any he switched off for the website) and the site's background photos.
-  const off = new Set((Array.isArray(d0.photoOff) ? d0.photoOff : ((cl.website || {}).photoOff || [])).map((x) => String(x).split("?")[0]));
-  const photos = [
-    ...((cl.mediaLibrary || []).filter((m) => isPhotoImg(m) && /^https:\/\//.test(m.url || "") && !off.has(String(m.url).split("?")[0]))
-      .map((m) => ({ url: m.url, own: true, subject: String(m.subject || "").slice(0, 30), label: String(m.label || "").slice(0, 60) }))),
-    ...((((cl.website || {}).stock) || []).filter((x) => x && /^https:\/\//.test(x.url || "")).map((x) => ({ url: x.url, own: false, label: String(x.alt || "").slice(0, 60) }))),
-  ];
-  const videos = (cl.mediaLibrary || []).filter((m) => m && m.category === "video" && /^https:\/\//.test(m.url || "")).map((m) => m.url);
-  const layout = homeLayout({ ...cl, website: { ...(cl.website || {}), layout: draft.layout, blocks: draft.blocks } });
-  const bookOn = bookingOn(cl);
-  // What its stylesheet styles: the header, phone menu and footer drawn around every page, a page of the base design
-  // (for pages it has not built yet), and the booking steps. Drawn from the draft without its own pages.
-  let structure = "", pageStructure = "", bookStructure = "";
-  try {
-    const dcl = { ...cl, website: { ...(cl.website || {}), content: draft.content, layout: draft.layout, blocks: draft.blocks, photoPick: draft.photoPick, extraPages: draft.extraPages,
-      ...(draft.design ? { design: { ...draft.design, pages: {} } } : {}) } };
-    const view = { base: "https://preview.invalid", theme: draft.design ? "custom" : undefined, noindex: true };
-    const mainOf = (h) => { const a = h.indexOf("<main"), b = h.indexOf("</main>"); return a >= 0 && b > a ? h.slice(a, b + 7) : ""; };
-    const home = renderSite(dcl, "home", view);
-    const a = home.indexOf("<main"), b = home.indexOf("</main>");
-    structure = designStructure(a >= 0 && b > a ? `${home.slice(0, a)}<main>(the page)</main>${home.slice(b + 7)}` : home, 9000);
-    pageStructure = designStructure(mainOf(home), 9000);
-    if (bookOn) bookStructure = designStructure(mainOf(renderSite(dcl, "book", view)), 7000);
-  } catch (e) { console.error("site-ai-background: structure:", e.message); }
-
-  // The conversation, his messages and its answers (with what it changed, so it remembers), starting with him.
-  const turns = [];
-  const sent = Array.isArray(body.messages) ? body.messages : [];
-  for (const m of sent.slice(-MAX_TURNS)) {
-    const role = m && m.role === "assistant" ? "assistant" : "user", text = String((m && m.text) || "").slice(0, TURN_CHARS).trim();
-    if (!text) continue;
-    if (turns.length && turns[turns.length - 1].role === role) turns[turns.length - 1].text += `\n\n${text}`; else turns.push({ role, text });
-  }
-  while (turns.length && turns[0].role !== "user") turns.shift();
-  if (!turns.length || turns[turns.length - 1].role !== "user") return fail("Say what you'd like changed.");
+  const job = prepareSiteJob(cl, body);
+  if (job.error) return fail(job.error);
+  const { draft, photos, videos, layout, bookOn, structure, pageStructure, bookStructure, turns, sent, pageRule } = job;
 
   await writeJob(db, clientId, { id: jobId, status: "running", startedAt: new Date().toISOString() });
   try {
@@ -328,17 +229,7 @@ export default async (req) => {
     const tail = stopped && stopped !== "refusal" ? " I got through part of what you asked and kept all of it. Tap Carry on and I'll do the rest." : stopped === "refusal" ? " I stopped before one of the changes. Try putting that part another way." : "";
     const a = { reply: `${replies.join("\n\n").slice(0, 4000) || (changed ? "Done." : "")}${tail}`.trim(),
       suggestions: stopped && stopped !== "refusal" ? ["Carry on", ...suggestions].slice(0, 4) : suggestions };
-    const applied = { draft: cur };
-    // The house writing rules on the words only, never on a link or photo address. (The pages it built were cleaned
-    // word by word when they were applied.)
-    applied.draft.content = humanizeDeep(applied.draft.content);
-    applied.draft.blocks = applied.draft.blocks.map((b) => ({ ...b, ...(b.heading != null ? { heading: humanize(b.heading) } : {}), ...(b.body != null ? { body: String(b.body).split(/\n\s*\n/).map((p) => humanize(p)).filter(Boolean).join("\n\n") } : {}),
-      ...(b.text != null ? { text: humanize(b.text) } : {}), ...(b.note != null ? { note: humanize(b.note) } : {}),
-      ...(b.items ? { items: b.items.map((i) => ({ ...i, name: humanize(i.name), text: humanize(i.text) })) } : {}), ...(b.places ? { places: b.places.map((x) => humanize(x)) } : {}),
-      ...(b.people ? { people: b.people.map((x) => ({ ...x, name: humanize(x.name), role: humanize(x.role) })) } : {}) }));
-    applied.draft.extraPages = applied.draft.extraPages.map((p) => ({ ...p, title: humanize(p.title), content: humanizeDeep(p.content) }));
-    const over = !owned && applied.draft.extraPages.length > allow && applied.draft.extraPages.length > draft.extraPages.length;
-    if (over) skipped.push(`Heads up: that's ${applied.draft.extraPages.length} extra pages and their agreement includes ${allow}. The extra one is a paid page${price ? ` (${"$" + price} each)` : ""}, so add it to their agreement before you save.`);
+    const applied = { draft: finishSiteDraft(cur, job, skipped) };
     console.log("site-ai-background:", msg && msg.model, "in", tally.in, "cached", tally.cached, "written", tally.written, "out", tally.out, "done", done.length, "stopped", stopped || "-", "pictures", pics.blocks.filter((x) => x.type === "image").length, "secs", Math.round((Date.now() - t0) / 1000));
     await writeJob(db, clientId, { id: jobId, status: "done", finishedAt: new Date().toISOString(),
       reply: humanize(a.reply), suggestions: a.suggestions.map((x) => humanize(x)), done, skipped,
