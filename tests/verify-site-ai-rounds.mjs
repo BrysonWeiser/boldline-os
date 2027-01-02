@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 const A = await import("../netlify/lib/site-ai.mjs");
 const BG = await import("../netlify/functions/site-ai-background.mjs");
-const BGS = readFileSync(new URL("../netlify/functions/site-ai-background.mjs", import.meta.url), "utf8");
+const BGS = readFileSync(new URL("../netlify/functions/site-ai-background.mjs", import.meta.url), "utf8") + readFileSync(new URL("../netlify/lib/site-job.mjs", import.meta.url), "utf8");
 const UI = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 let pass = 0, fail = 0;
 const ok = (name, cond, info) => { if (cond) { pass++; console.log("  ✓", name); } else { fail++; console.log("  ✗", name, info === undefined ? "" : JSON.stringify(info).slice(0, 400)); } };

@@ -133,10 +133,11 @@ await b.close();
 const chat = UI.slice(UI.indexOf("function SiteAIChat("), UI.indexOf("// What a standard client sees where the AI editor would be"));
 ok("the editor hands the chat its pages, design and draft", /<SiteAIChat [\s\S]{0,240}phoneTarget=\{\(\)=>phoneRef\.current\}/.test(UI) && /phoneRef\.current=\{client:preview,pages:pvPages,theme:siteTheme\}/.test(UI));
 ok("a check is asked for only when the AI changed something", /if\(job\.draft&&\(job\.done\|\|\[\]\)\.length\) setPendingCheck\(\{auto:autoRef\.current,seq:seqRef\.current\}\)/.test(chat));
-ok("🔴 one automatic fix round at most: the fix's own result is shown, never sent again", /if\(!auto&&!busyRef\.current\)\{ sendRef\.current\(sitePhoneAsk\(lines\),\{auto:true/.test(chat));
+// Since 2027-01-02 Claude answers and checks its own pages first (KB site-claude), so the OS never sends a fix on its own.
+ok("🔴 no automatic fix round: what the check finds is shown with a button", !/sendRef\.current\(sitePhoneAsk/.test(chat) && /phone:lines,text:`Page check: \$\{n\} thing/.test(chat));
 ok("a newer message wins over an older check", /if\(found===null\|\|seq!==seqRef\.current\) return;/.test(chat));
 ok("the check's notes never reach the AI", /next\.filter\(m=>!m\.error&&!m\.note\)\.map\(siteAiTurn\)/.test(chat));
-ok("a page he can still fix himself: a button sends what is left", /Ask the AI to fix these/.test(chat) && /send\(sitePhoneAsk\(m\.phone\),\{auto:true/.test(chat));
+ok("a page he can still fix himself: a button sends what is left", /Ask Claude to fix these/.test(chat) && /send\(sitePhoneAsk\(m\.phone\),\{auto:true/.test(chat));
 ok("he sees the short version, the AI gets the full list", /\{m\.shown\|\|m\.text\}/.test(chat));
 ok("a fix still running after a refresh stays marked as the check's own", /auto:!!opts\.auto\}/.test(chat) && /autoRef\.current=!!j\.auto;/.test(chat));
 ok("he sees it checking", /Checking every page on a phone, a tablet and a computer/.test(chat));

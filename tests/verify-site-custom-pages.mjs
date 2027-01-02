@@ -16,7 +16,7 @@ const D = await import("../netlify/lib/site-design.mjs");
 const R = await import("../netlify/lib/site-render.mjs");
 const A = await import("../netlify/lib/site-ai.mjs");
 const BG = await import("../netlify/functions/site-ai-background.mjs");
-const UI = src("../index.html"), BGS = src("../netlify/functions/site-ai-background.mjs");
+const UI = src("../index.html"), BGS = src("../netlify/functions/site-ai-background.mjs") + src("../netlify/lib/site-job.mjs");   // the request prep moved to site-job (2027-01-02), shared with site-claude
 
 // ── A business with everything filled in ─────────────────────────────────────────────────────────────────────
 const U = "https://abc.supabase.co/storage/v1/object/public/client-media/cv/";
@@ -213,9 +213,9 @@ const HTML = Object.fromEntries(["home", "services", "about", "reviews", "contac
   ok("🔴 the parts that never change between messages are cached for an hour (rules, facts, pictures)", /const CACHE = \{ type: "ephemeral", ttl: "1h" \}/.test(BGS) && /cache_control: CACHE \}\]/.test(BGS) && /blocks\[blocks\.length - 1\] = \{ \.\.\.blocks\[blocks\.length - 1\], cache_control: CACHE \}/.test(BGS));
   ok("🔴 the draft as it is right now goes with his latest message, after everything cached", /last\.content = \[\{ type: "text", text: siteAIState\(/.test(BGS) && /messages\[0\]\.content = \[\.\.\.pics\.blocks, \.\.\.messages\[0\]\.content\]/.test(BGS));
   ok("🔴 cut off before it finished: nothing is changed, and he's told to ask for less", /stop_reason === "max_tokens"/.test(BGS) && /draft: null \}\);\s*return json/.test(BGS));
-  ok("🔴 it stops itself before Netlify does, and says so (the OS never sees this function's own reply)", /DEADLINE_MS = 14 \* 60 \* 1000/.test(BGS) && /AbortSignal\.timeout\(/.test(BGS) && /That took too long to build/.test(BGS) && /const fail = async/.test(BGS) && /return fail\("Say what you'd like changed\."\)/.test(BGS));
+  ok("🔴 it stops itself before Netlify does, and says so (the OS never sees this function's own reply)", /DEADLINE_MS = 14 \* 60 \* 1000/.test(BGS) && /AbortSignal\.timeout\(/.test(BGS) && /That took too long to build/.test(BGS) && /const fail = async/.test(BGS) && /return \{ error: "Say what you'd like changed\." \}/.test(BGS) && /if \(job\.error\) return fail\(job\.error\)/.test(BGS));
   ok("🔴 a big site fits: the OS sends it packed, the job unpacks it with a size limit", /gunzipSync\(Buffer\.from\(body\.gz, "base64"\), \{ maxOutputLength: 8e6 \}\)/.test(BGS) && /new CompressionStream\("gzip"\)/.test(UI));
-  ok("it remembers what it changed, and is never sent an error as if it had said it", /Changes I made: \$\{m\.done\.join/.test(UI) && /next\.filter\(m=>!m\.error&&!m\.note\)\.map\(siteAiTurn\)/.test(UI) && /const MAX_TURNS = 16/.test(BGS));
+  ok("it remembers what it changed, and is never sent an error as if it had said it", /Changes I made: \$\{m\.done\.join/.test(UI) && /next\.filter\(m=>!m\.error&&!m\.note\)\.map\(siteAiTurn\)/.test(UI) && /MAX_TURNS = 16/.test(BGS));
   ok("🔴 it never writes the website: its one write is its answer, on its own server-owned key", (BGS.match(/\.update\(/g) || []).length === 1 && /siteAiJob: job/.test(BGS));
 
   // The pictures, with stand-ins for storage and the web.
@@ -281,8 +281,8 @@ const HTML = Object.fromEntries(["home", "services", "about", "reviews", "contac
 // ── 6. The OS ─────────────────────────────────────────────────────────────────────────────────────────────────
 {
   ok("🔴 the first idea is a full custom build, then the next page", /built\?"Build the next page":"Build my website from scratch"/.test(UI) && /fully custom, not one of the templates/.test(UI));
-  ok("🔴 it waits for a big build (up to 15 minutes) and says it is still building", /const SITE_AI_WAIT=15\*60\*1000/.test(UI) && /Still building \(\$\{clock\}\)/.test(UI));
-  ok("🔴 a build still running when he refreshes or leaves is picked back up", /localStorage\.setItem\(jobKey,JSON\.stringify\(\{jobId,started(,auto:!!opts\.auto)?\}\)\)/.test(UI) && /if\(j&&j\.jobId&&Date\.now\(\)-Number\(j\.started\|\|0\)<60\*60\*1000\)/.test(UI) && /if\(left\) return;/.test(UI));
+  ok("🔴 it waits for a big build (and for the hourly check, since Claude answers now) and says it is still building", /const SITE_AI_CLAUDE_WAIT=2\*60\*60\*1000/.test(UI) && /Claude is building it \(\$\{clock\}\)/.test(UI));
+  ok("🔴 a build still running when he refreshes or leaves is picked back up", /localStorage\.setItem\(jobKey,JSON\.stringify\(\{jobId,started(,auto:!!opts\.auto)?\}\)\)/.test(UI) && /if\(j&&j\.jobId&&Date\.now\(\)-Number\(j\.started\|\|0\)<SITE_AI_CLAUDE_WAIT\)/.test(UI) && /if\(left\) return;/.test(UI));
   ok("the editor's preview shows every page, the Book page too, and its own links move it", /const pvPages=\[\["","Home"\],\.\.\.SITE_PAGE_TABS\.slice\(1\),\.\.\.\(bookingOnOS\(preview\)\?\[\["book","Book"\]\]:\[\]\)/.test(UI) && /onPage=\{id=>setPvPage\(id==="home"\?"":id\)\}/.test(UI));
   ok("🔴 a preview's links only move that preview (two on one screen never steer each other)", /e\.source!==frame\.current\.contentWindow/.test(UI) && !/window\.addEventListener\("message",h\); return \(\)=>window\.removeEventListener\("message",h\); \},\[client\]\)/.test(UI));
   ok("he can see which pages the AI built", /A dot means the AI built that page from scratch/.test(UI) && /The AI built your home page from scratch, so these sections don't change it/.test(UI));

@@ -8,7 +8,7 @@ const src = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
 const D = await import("../netlify/lib/site-design.mjs");
 const R = await import("../netlify/lib/site-render.mjs");
 const A = await import("../netlify/lib/site-ai.mjs");
-const UI = src("../index.html"), SITE = src("../netlify/functions/site.mjs"), BG = src("../netlify/functions/site-ai-background.mjs");
+const UI = src("../index.html"), SITE = src("../netlify/functions/site.mjs"), BG = src("../netlify/functions/site-ai-background.mjs") + src("../netlify/lib/site-job.mjs");   // prep shared since 2027-01-02
 
 const PHOTO = "https://x.supabase.co/storage/v1/object/public/client-media/c/photo/car.jpg";
 const cl = { id: "c", name: "Covet Detailing", niche: "Auto Detailing", landingSlug: "covet", businessPhone: "6025550100",
